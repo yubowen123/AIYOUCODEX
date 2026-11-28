@@ -1,40 +1,147 @@
-/* Dedicated decoration owner: hot installs without stopping existing Claude/Codex tasks. */
-import {readFile,stat} from 'node:fs/promises';
-import {createHash} from 'node:crypto';
+/* Hot-reload decoration without interrupting Codex or its running tasks. */
+import { readFile, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-const here=path.dirname(fileURLToPath(import.meta.url));
-const root=process.argv.includes('--runtime-root')?process.argv[process.argv.indexOf('--runtime-root')+1]:path.dirname(here);
-const {readTargets,selectMainCodexTargets,connectCodexTarget}=await import(path.join(root,'scripts/cdp-client.mjs'));
-const {isEnhancementEnabled,ENHANCEMENT_TEARDOWN_EXPRESSION,ENHANCEMENT_RESUME_EXPRESSION}=await import(path.join(root,'lib/enhancement-state.mjs'));
-const sources=path.join(root,'themes/active-theme.js'),sessions=new Map();let cached='',frames='',mtime=0,hash='',stopped=false;
-function managedOrigin(origin){return ['app://-','https://web-sandbox.oaiusercontent.com','http://127.0.0.1:47823','http://localhost:47823'].includes(origin);}
-function managedIframe(t){try{const u=new URL(t.url);return t.type==='iframe'&&((u.origin==='https://web-sandbox.oaiusercontent.com'&&/^\/__codex_asset_console__\/[a-f0-9]{32,128}\/(?:model-arena\/)?(?:index\.html)?$/i.test(u.pathname))||(['http://127.0.0.1:47823','http://localhost:47823'].includes(u.origin)&&['/','/index.html'].includes(u.pathname)));}catch{return false;}}
-for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>{stopped=true;for(const c of sessions.values())c.client.close();});
-while(!stopped){try{
- if(!await isEnhancementEnabled()){
-  for(const c of sessions.values()){
-   if(c.identifier)await c.client.send('Page.removeScriptToEvaluateOnNewDocument',{identifier:c.identifier}).catch(()=>{});
-   await c.client.evaluate(ENHANCEMENT_TEARDOWN_EXPRESSION).catch(()=>{});c.client.close();
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const rootOption = process.argv.indexOf('--runtime-root');
+const root = rootOption === -1 ? path.dirname(here) : process.argv[rootOption + 1];
+const { readTargets, selectMainCodexTargets, connectCodexTarget } = await import(path.join(root, 'scripts/cdp-client.mjs'));
+const {
+  guardEnhancementSource, isEnhancementEnabled, ENHANCEMENT_TEARDOWN_EXPRESSION,
+  ENHANCEMENT_RESUME_EXPRESSION,
+} = await import(path.join(root, 'lib/enhancement-state.mjs'));
+const { themeCatalogActivationSource, registerRendererSource, evaluateRendererSource, removeRendererScripts } =
+  await import(path.join(root, 'lib/renderer-source.mjs'));
+
+const themeFile = path.join(root, 'themes/active-theme.js');
+const frameFile = path.join(root, 'themes/frame-theme.js');
+const taskboardOrigins = ['http://127.0.0.1:47823', 'http://localhost:47823'];
+const assetOrigin = 'https://web-sandbox.oaiusercontent.com';
+const managedOrigins = new Set(['app://-', assetOrigin, ...taskboardOrigins]);
+const sessions = new Map();
+let bundle;
+let stopped = false;
+
+function managedIframe(target) {
+  if (target.type !== 'iframe') return false;
+  try {
+    const url = new URL(target.url);
+    if (url.origin === assetOrigin) {
+      return /^\/__codex_asset_console__\/[a-f0-9]{32,128}\/(?:model-arena\/)?(?:index\.html)?$/i.test(url.pathname);
+    }
+    return taskboardOrigins.includes(url.origin) && ['/', '/index.html'].includes(url.pathname);
+  } catch { return false; }
+}
+
+async function readBundle() {
+  const [theme, frame] = await Promise.all([
+    stat(themeFile), stat(frameFile).catch(error => { if (error.code !== 'ENOENT') throw error; }),
+  ]);
+  const stamp = `${theme.mtimeMs}:${theme.size}:${frame?.mtimeMs}:${frame?.size}`;
+  if (bundle?.stamp === stamp) return bundle;
+  const [themeSource, frameSource] = await Promise.all([
+    readFile(themeFile, 'utf8'), frame ? readFile(frameFile, 'utf8') : '',
+  ]);
+  new Function(themeSource);
+  new Function(frameSource);
+  const hash = JSON.stringify(createHash('sha256').update(themeSource).update(frameSource).digest('hex'));
+  const main = guardEnhancementSource(`if (window.top === window) {
+    ${themeCatalogActivationSource(themeSource)}
+    window.__AIYOUCODEX_THEME_WORKER_HASH__ = ${hash};
+  }`);
+  const frames = guardEnhancementSource(`if (window.top !== window && window.__AIYOUCODEX_FRAME_WORKER_HASH__ !== ${hash}) {
+    ${frameSource}
+    window.__AIYOUCODEX_FRAME_WORKER_HASH__ = ${hash};
+  }`);
+  bundle = { stamp, hash, main, frames };
+  return bundle;
+}
+
+async function syncTarget(target, sources) {
+  let session = sessions.get(target.id);
+  if (!session) {
+    const client = await connectCodexTarget(target);
+    session = { client, identifiers: [], hash: null, contexts: new WeakMap() };
+    sessions.set(target.id, session);
+    await client.send('Page.enable');
+    await client.send('Runtime.enable');
   }
-  sessions.clear();await new Promise(r=>setTimeout(r,1500));continue;
- }
- const meta=await stat(sources);if(meta.mtimeMs!==mtime){cached=await readFile(sources,'utf8');frames=await readFile(path.join(root,'themes/frame-theme.js'),'utf8').catch(()=> '');new Function(cached);hash=createHash('sha256').update(cached+frames).digest('hex');mtime=meta.mtimeMs;}
- const inventory=await readTargets();const targets=[...selectMainCodexTargets(inventory),...inventory.filter(managedIframe)];const ids=new Set(targets.map(t=>t.id));
- for(const [id,c]of sessions)if(!ids.has(id)){c.client.close();sessions.delete(id);}
- for(const target of targets){try{let c=sessions.get(target.id);if(!c){const client=await connectCodexTarget(target);await client.send('Page.enable');await client.send('Runtime.enable');c={client,hash:'',identifier:null,frames:new Map()};sessions.set(target.id,c);}
- const frameTarget=managedIframe(target),sentinel=frameTarget?'__AIYOUCODEX_FRAME_WORKER_HASH__':'__AIYOUCODEX_THEME_WORKER_HASH__';
- const installed=await c.client.evaluate(`window[${JSON.stringify(sentinel)}]||null`);
- if(installed!==hash){
- if(c.identifier)try{await c.client.send('Page.removeScriptToEvaluateOnNewDocument',{identifier:c.identifier});}catch{}
- const body=frameTarget?`${frames}\nwindow.__AIYOUCODEX_FRAME_WORKER_HASH__=${JSON.stringify(hash)};`:`if(window.top===window){${cached}\nwindow.__AIYOUCODEX_THEME_WORKER_HASH__=${JSON.stringify(hash)};}else{${frames}}`;
- const source=`if(!window.__AIYOUCODEX_ENHANCEMENT_DISABLED__&&localStorage.getItem('aiyoucodex.enhancement.disabled')!=='1'){${body}}`;
- if(!await isEnhancementEnabled())continue;
- await c.client.evaluate(ENHANCEMENT_RESUME_EXPRESSION);
- c.identifier=(await c.client.send('Page.addScriptToEvaluateOnNewDocument',{source})).identifier;
- await c.client.evaluate(source);c.hash=hash;console.log(frameTarget?'Frame palette applied':'Theme decoration applied',target.id);}
- for(const ctx of c.client.executionContexts.values())if(ctx.auxData?.isDefault&&managedOrigin(ctx.origin)&&c.frames.get(ctx.id)!==hash&&await isEnhancementEnabled()){const r=await c.client.send('Runtime.evaluate',{expression:`if(!window.__AIYOUCODEX_ENHANCEMENT_DISABLED__&&localStorage.getItem('aiyoucodex.enhancement.disabled')!=='1'){${frames}}`,contextId:ctx.id});if(!r.exceptionDetails)c.frames.set(ctx.id,hash);}
- }catch(e){sessions.get(target.id)?.client.close();sessions.delete(target.id);console.error('Theme attach deferred:',e.message);}}
-}catch(e){console.error('Theme service waiting:',e.message);}
- await new Promise(r=>setTimeout(r,1500));
+  const { client } = session;
+  const isFrame = managedIframe(target);
+  const sentinel = isFrame ? '__AIYOUCODEX_FRAME_WORKER_HASH__' : '__AIYOUCODEX_THEME_WORKER_HASH__';
+  if (session.hash !== sources.hash) {
+    const frameScript = await client.send('Page.addScriptToEvaluateOnNewDocument', { source: sources.frames });
+    const identifiers = [frameScript.identifier];
+    try {
+      if (!isFrame) identifiers.push(...await registerRendererSource(client, sources.main));
+    } catch (error) {
+      await removeRendererScripts(client, identifiers);
+      throw error;
+    }
+    await removeRendererScripts(client, session.identifiers, { except: identifiers });
+    session.identifiers = identifiers;
+    session.hash = sources.hash;
+  }
+  if (await client.evaluate(`window.${sentinel} !== ${sources.hash}`)) {
+    if (!await isEnhancementEnabled()) return;
+    await client.evaluate(ENHANCEMENT_RESUME_EXPRESSION);
+    if (isFrame) await client.evaluate(sources.frames);
+    else await evaluateRendererSource(client, sources.main);
+    if (await client.evaluate(`window.${sentinel} === ${sources.hash}`)) {
+      console.log(isFrame ? 'Frame palette applied' : 'Theme decoration applied', target.id);
+    }
+  }
+  for (const context of client.executionContexts.values()) {
+    if (isFrame || !context.auxData?.isDefault || !managedOrigins.has(context.origin)
+        || session.contexts.get(context) === sources.hash) continue;
+    const result = await client.send('Runtime.evaluate', { expression: sources.frames, contextId: context.id });
+    if (!result.exceptionDetails) session.contexts.set(context, sources.hash);
+  }
+}
+
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {
+  stopped = true;
+  for (const { client } of sessions.values()) client.close();
+});
+
+while (!stopped) {
+  try {
+    if (!await isEnhancementEnabled()) {
+      for (const { client, identifiers } of sessions.values()) {
+        await removeRendererScripts(client, identifiers);
+        await client.evaluate(ENHANCEMENT_TEARDOWN_EXPRESSION).catch(() => {});
+        client.close();
+      }
+      sessions.clear();
+    } else {
+      const sources = await readBundle();
+      const inventory = await readTargets();
+      const targets = [...selectMainCodexTargets(inventory), ...inventory.filter(managedIframe)];
+      const ids = new Set(targets.map(target => target.id));
+      for (const [id, session] of sessions) {
+        if (ids.has(id)) continue;
+        session.client.close();
+        sessions.delete(id);
+      }
+      for (const target of targets) {
+        if (stopped) break;
+        try {
+          await syncTarget(target, sources);
+        } catch (error) {
+          const session = sessions.get(target.id);
+          if (session) {
+            await removeRendererScripts(session.client, session.identifiers);
+            session.client.close();
+            sessions.delete(target.id);
+          }
+          if (!stopped) console.error('Theme attach deferred:', error.message);
+        }
+      }
+    }
+  } catch (error) {
+    if (!stopped) console.error('Theme service waiting:', error.message);
+  }
+  if (!stopped) await new Promise(resolve => setTimeout(resolve, 1500));
 }

@@ -46,3 +46,29 @@ test('managed frame changes palette owner only when parent changes theme',()=>{
  send('pink-candy');assert.deepEqual(window.mounts,['mecha-control','pink-candy']);assert.deepEqual(window.destroyed,['mecha-control']);
  send('unknown');assert.equal(window.__AIYOUCODEX_FRAME_CATALOG__.getState().themeId,'pink-candy');
 });
+
+test('replaying the generated catalog keeps the active theme and preview mounted', () => {
+ const stored=new Map();
+ const localStorage={getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value)};
+ const window={addEventListener(){},removeEventListener(){}};
+ const context=vm.createContext({window,localStorage});
+ const {source}=buildThemeCatalog([mech,pink]);
+ vm.runInContext(source,context);
+ const catalog=window.__AIYOUCODEX_THEME_CATALOG__;
+ const active=window.__AIYOUCODEX_THEME__;
+ catalog.beginPreview();
+ // An already running worker may still record its legacy wrapper hash.
+ window.__AIYOUCODEX_THEME_CATALOG_HASH__='legacy-worker';
+ // The worker and the main injector may both execute these exact bytes.
+ vm.runInContext(source,context);
+ assert.equal(window.__AIYOUCODEX_THEME_CATALOG__,catalog);
+ assert.equal(window.__AIYOUCODEX_THEME__,active);
+ assert.equal(catalog.getState().preview,true);
+ const updated=buildThemeCatalog([{...mech,source:mech.source+'\n// next build'},pink]);
+ vm.runInContext(updated.source,context);
+ assert.notEqual(window.__AIYOUCODEX_THEME_CATALOG__,catalog);
+ assert.notEqual(window.__AIYOUCODEX_THEME__,active);
+ delete window.__AIYOUCODEX_THEME__;
+ vm.runInContext(updated.source,context);
+ assert.equal(window.__AIYOUCODEX_THEME__.getState().themeId,'mecha-control');
+});
