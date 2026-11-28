@@ -30,7 +30,9 @@ test("sidebar activity order survives delayed snapshots, missing index entries, 
   });
   ({ client } = await connectFixtureBrowser({ browser, profile, url: "about:blank" }));
   const fixture = `<style>*{box-sizing:border-box}body{margin:0}#app-shell-sidebar{width:480px;overflow:hidden}
-    [data-app-action-sidebar-scroll]{height:620px;overflow:hidden auto;contain:layout paint}button{min-height:24px}</style>
+    [data-app-action-sidebar-scroll]{height:620px;overflow:hidden auto;contain:layout paint}button{min-height:24px}
+    .pointer-events-none{pointer-events:none}</style>
+    <div hidden><div class="pointer-events-none" data-app-action-sidebar-thread-row></div></div>
     <div id="root"></div><aside id="app-shell-sidebar"><nav><header><button class="sidebar-item">新对话</button></header>
     <div data-app-action-sidebar-scroll><div><section data-app-action-sidebar-section-heading="项目">
     <header><button data-app-action-sidebar-section-toggle aria-expanded="true">项目</button></header><div></div></section>
@@ -46,6 +48,19 @@ test("sidebar activity order survives delayed snapshots, missing index entries, 
   await waitForBrowserState(client, "!!document.querySelector('[data-codex-sidebar-section-tab=" + '"最近"' + "]')", "Recent tab mounts");
   await client.evaluate("document.querySelector('[data-codex-sidebar-section-tab=" + '"最近"' + "]')?.click()");
   await waitForBrowserState(client, "document.querySelectorAll('[data-codex-sidebar-recent-row]').length===30", "First page is bounded");
+  const firstRecent = await client.evaluate(`(()=>{
+    window.addEventListener('message', event => {
+      if (event.source===window && event.data?.type==='navigate-to-route') window.fixtureRecentRoute=event.data.path;
+    });
+    const row=document.querySelector('[data-codex-sidebar-recent-row]'), r=row.getBoundingClientRect();
+    const x=r.x+r.width/2,y=r.y+r.height/2;
+    return {x,y,hit:row.contains(document.elementFromPoint(x,y))};
+  })()`);
+  assert.ok(firstRecent.hit, "The generated Recent row owns its pointer target");
+  const {x,y} = firstRecent;
+  await client.send("Input.dispatchMouseEvent", {type:"mousePressed", x,y, button:"left", clickCount:1});
+  await client.send("Input.dispatchMouseEvent", {type:"mouseReleased", x,y, button:"left", clickCount:1});
+  await waitForBrowserState(client, `window.fixtureRecentRoute==='/local/${ids[2]}'`, "A generated row opens its conversation");
   assert.equal(await client.evaluate("document.querySelector('[data-codex-sidebar-recent-more]').textContent"), "加载更多对话 · 已显示 30 / 33");
   await client.evaluate("document.querySelector('[data-codex-sidebar-recent-more]').click()");
   await waitForBrowserState(client, "document.querySelectorAll('[data-codex-sidebar-recent-row]').length===33", "Older conversations remain accessible");

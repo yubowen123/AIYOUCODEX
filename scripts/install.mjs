@@ -67,7 +67,7 @@ if (options.dryRun) {
     const themePlist = path.join(plan.launchAgentsDir, "com.aiyoucodex.theme-runtime.plist");
     try {
       await access(themePlist);
-      await activateLaunchAgent({domain, label: "com.aiyoucodex.theme-runtime", plistPath: themePlist, launchctlPath: options.launchctlPath, replace: false});
+      await activateLaunchAgent({domain, label: "com.aiyoucodex.theme-runtime", plistPath: themePlist, launchctlPath: options.launchctlPath, replace: themes.installed.length > 0});
     } catch (error) { if (error.code !== "ENOENT") throw error; }
     spawnSync(options.launchctlPath, ["bootout", domain, legacyPlistPath], { stdio: "ignore" });
   }

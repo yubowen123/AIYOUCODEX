@@ -83,5 +83,13 @@
     "completed-unread": "complete",
     "error": "error",
     "read": "poster"
+  },
+  "startup": {
+    "enabled": true,
+    "type": "image",
+    "durationMs": 2200,
+    "fadeMs": 450,
+    "muted": true,
+    "fit": "cover"
   }
 }

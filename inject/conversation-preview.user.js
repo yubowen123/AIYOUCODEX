@@ -132,6 +132,7 @@
   const TIME_CLASS = "codex-conversation-card-time";
   const TAGS_CLASS = "codex-conversation-card-tags";
   const ROW_SELECTOR = "[data-app-action-sidebar-thread-row]";
+  const NATIVE_THREAD_BUTTON_SELECTOR = "button[data-interactive-row-button]";
   const RUNTIME_TOKEN = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
   if (window.__aiyouClaudeInjection__?.getState) {
     const state = window.__aiyouClaudeInjection__.getState(), panel = document.getElementById("aiyoucodex-claude-panel");
@@ -583,6 +584,23 @@
       ${ROW_SELECTOR}[data-codex-execution-state="completed-unread"] { --codex-execution-halo: #24b47e; }
       ${ROW_SELECTOR}[data-codex-execution-state="error"] { --codex-execution-halo: #ef5350; }
       html[data-codex-conversation-view="card"] [data-codex-conversation-preview-title="true"] {
+        display: none !important;
+      }
+      /* Newer native rows open through the title button's full-row hit area. */
+      html[data-codex-conversation-view="card"] [data-codex-conversation-preview-title="true"]:has(> ${NATIVE_THREAD_BUTTON_SELECTOR}) {
+        display: flex !important;
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      html[data-codex-conversation-view="card"] [data-codex-conversation-preview-title="true"] > ${NATIVE_THREAD_BUTTON_SELECTOR} {
+        pointer-events: none;
+      }
+      html[data-codex-conversation-view="card"] [data-codex-conversation-preview-title="true"] > ${NATIVE_THREAD_BUTTON_SELECTOR} > * {
+        opacity: 0;
+        pointer-events: none;
+      }
+      html[data-codex-conversation-view="card"] [data-codex-conversation-preview-title="true"]:has(> ${NATIVE_THREAD_BUTTON_SELECTOR}) > .${SUMMARY_CLASS} {
         display: none !important;
       }
       html[data-codex-conversation-view="card"] .${CARD_CONTENT_CLASS} {
@@ -2790,7 +2808,8 @@
     if (!row || event.target?.closest?.(`.${STATUS_BUTTON_CLASS}, [role="menu"], [data-codex-sidebar-pin-button]`)) return;
     // Exclude row action buttons; only the card/navigation target acknowledges.
     const button = event.target?.closest?.("button");
-    if (button && button !== row && !button.querySelector('[data-thread-title-trigger="true"]')) return;
+    if (button && button !== row && !button.matches(NATIVE_THREAD_BUTTON_SELECTOR)
+      && !button.querySelector('[data-thread-title-trigger="true"]')) return;
     const id = normalizedThreadId(row.getAttribute("data-app-action-sidebar-thread-id"));
     const execution = cardExecution(id, previewForRow(row));
     if (execution.state !== "completed-unread") return;
@@ -8298,6 +8317,8 @@
     row.tabIndex = 0;
     row.className = sourceRow?.className
       || "group relative cursor-interaction text-sm hover:bg-token-list-hover-background focus-visible:outline-offset-[-2px] sidebar-item";
+    // This generated row handles activation itself, without the native title button.
+    row.classList.remove("pointer-events-none");
     row.dataset.appActionSidebarThreadRow = "";
     row.dataset.appActionSidebarThreadId = entry.remote ? entry.threadId : `local:${entry.threadId}`;
     if (entry.remote) row.dataset.codexSidebarRemoteHost = entry.hostId;
