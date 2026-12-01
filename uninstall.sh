@@ -9,6 +9,7 @@ PLIST_PATH="${HOME}/Library/LaunchAgents/com.yubowen.codex-sidebar-enhancer.plis
 LOGIN_PLIST_PATH="${HOME}/Library/LaunchAgents/com.yubowen.aiyoucodex-login.plist"
 THEME_PLIST_PATH="${HOME}/Library/LaunchAgents/com.aiyoucodex.theme-runtime.plist"
 RESET_PLIST_PATH="${HOME}/Library/LaunchAgents/com.yubowen.aiyoucodex-reset-monitor.plist"
+SCREENSHOT_PLIST_PATH="${HOME}/Library/LaunchAgents/com.yubowen.aiyoucodex-screenshot-menu.plist"
 LEGACY_PLIST_PATH="${HOME}/Library/LaunchAgents/com.yubowen.codex-conversation-preview.plist"
 LEGACY_TASKBOARD_MARKER="${INSTALL_DIR}/.legacy-taskboard-disabled"
 
@@ -23,6 +24,7 @@ if [[ "${CODEX_SIDEBAR_SKIP_LAUNCHCTL:-0}" != "1" ]]; then
   launchctl bootout "${DOMAIN}" "${LOGIN_PLIST_PATH}" >/dev/null 2>&1 || true
   launchctl bootout "${DOMAIN}" "${THEME_PLIST_PATH}" >/dev/null 2>&1 || true
   launchctl bootout "${DOMAIN}" "${RESET_PLIST_PATH}" >/dev/null 2>&1 || true
+  launchctl bootout "${DOMAIN}" "${SCREENSHOT_PLIST_PATH}" >/dev/null 2>&1 || true
   launchctl bootout "${DOMAIN}" "${LEGACY_PLIST_PATH}" >/dev/null 2>&1 || true
   if [[ -f "${LEGACY_TASKBOARD_MARKER}" ]]; then
     while IFS= read -r LEGACY_LABEL; do
@@ -52,6 +54,7 @@ fi
 for TARGET in \
   "${PLIST_PATH}" \
   "${RESET_PLIST_PATH}" \
+  "${SCREENSHOT_PLIST_PATH}" \
   "${LOGIN_PLIST_PATH}" \
   "${THEME_PLIST_PATH}" \
   "${LEGACY_PLIST_PATH}" \

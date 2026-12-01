@@ -24,3 +24,20 @@ test('pausing stops only owned children, cancels recovery and resumes once', asy
   assert.deepEqual(supervisor.snapshot(), { enabled: false, children: [], pendingRestarts: 0 });
   assert.equal(created.length, 2);
 });
+
+test('the Windows tray can dispose its icon when the supervisor closes stdin', async () => {
+  const child = new EventEmitter();
+  child.stdin = new EventEmitter();
+  child.stdin.end = () => { child.exitCode = 0; child.emit('exit', 0); child.emit('close', 0); };
+  Object.assign(child, { exitCode: null, signalCode: null, kill: () => assert.fail('unexpected forced shutdown') });
+  const supervisor = createRuntimeSupervisor({
+    definitions: [{ name: 'screenshot-menu', command: 'fixture', args: [], stopOnStdinClose: true }],
+    spawnProcess: (_command, _args, options) => {
+      assert.deepEqual(options.stdio, ['pipe', 'inherit', 'inherit']);
+      return child;
+    },
+  });
+  await supervisor.setEnabled(true);
+  await supervisor.stop();
+  assert.equal(child.exitCode, 0);
+});

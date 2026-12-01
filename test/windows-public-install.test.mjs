@@ -42,6 +42,12 @@ test("Windows public installer creates a user-local runtime and login shortcuts"
     await access(path.join(installDir, "scripts", "injector.mjs"));
     await access(path.join(installDir, "inject", "conversation-preview.user.js"));
     await access(path.join(installDir, "inject", "claude-code.user.js"));
+    const screenshotMenu = spawnSync("powershell.exe", [
+      "-NoProfile", "-ExecutionPolicy", "Bypass", "-Sta", "-File",
+      path.join(installDir, "windows", "screenshot-menu.ps1"), "-SelfTest",
+    ], { encoding: "utf8" });
+    assert.equal(screenshotMenu.status, 0, screenshotMenu.stderr);
+    assert.deepEqual(JSON.parse(screenshotMenu.stdout.trim()), { ok: true, menuItems: 1, captureInvoked: false });
     if (await findNpmCli()) {
       await access(path.join(installDir, "node_modules", "@anthropic-ai", "claude-agent-sdk", "package.json"));
       await access(path.join(installDir, "node_modules", "smol-toml", "package.json"));

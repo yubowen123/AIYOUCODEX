@@ -37,6 +37,12 @@ test("public installer copies a portable runtime and activates it under the curr
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /AIYOUcodex installed/);
     await access(path.join(testHome, "Applications", "AIYOUcodex.app"));
+    if (spawnSync("/usr/bin/xcode-select", ["-p"]).status === 0) {
+      const helper = path.join(testHome, "Applications", "AIYOUcodex.app", "Contents", "Helpers", "AIYOUcodex 截图.app");
+      const signature = spawnSync("/usr/bin/codesign", ["--verify", helper], { encoding: "utf8" });
+      assert.equal(signature.status, 0, signature.stderr);
+      await access(path.join(testHome, "Library", "LaunchAgents", "com.yubowen.aiyoucodex-screenshot-menu.plist"));
+    }
     await access(path.join(installDir, "scripts", "injector.mjs"));
     await access(path.join(installDir, "scripts", "runtime.mjs"));
     await access(path.join(installDir, "lib", "conversation-folders.mjs"));
@@ -143,6 +149,7 @@ test("public uninstaller removes only the installed runtime, LaunchAgent, launch
     assert.deepEqual(remainingHooks.hooks, {}, "Uninstall must not leave dangling native command handlers");
     await assert.rejects(access(installDir));
     await assert.rejects(access(path.join(testHome, "Library", "LaunchAgents", "com.yubowen.codex-sidebar-enhancer.plist")));
+    await assert.rejects(access(path.join(testHome, "Library", "LaunchAgents", "com.yubowen.aiyoucodex-screenshot-menu.plist")));
     await assert.rejects(access(path.join(testHome, "Applications", "AIYOUcodex.app")));
     await assert.rejects(access(path.join(testHome, "Applications", "Codex Sidebar Enhancer.app")));
     await assert.rejects(access(path.join(testHome, "Library", "Logs", "CodexSidebarEnhancer")));
