@@ -43,7 +43,7 @@ runtimeEnvironment = { ...runtimeEnvironment, CODEX_ASSET_CONSOLE_PORT: String(a
 const plan = createRuntimePlan({ root, port: options.port, taskboardPort, environment: runtimeEnvironment });
 let stopping = false;
 
-for (const child of plan.children) await access(child.args[0]);
+for (const child of plan.children) await access(child.entryPath ?? child.args[0]);
 await access(path.join(plan.taskboardRoot, "dist", "web", "index.html"));
 await access(plan.assetConsole.staticRoot);
 await provisionAssetConsoleState(plan.assetConsole);

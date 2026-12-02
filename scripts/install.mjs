@@ -8,6 +8,7 @@ import { activateLaunchAgent } from "../lib/launch-agent.mjs";
 import { installResetMonitorService } from "../lib/reset-monitor-service.mjs";
 import { installBundledThemes } from "../lib/bundled-theme-install.mjs";
 import { installBundledPlugins } from "../lib/bundled-plugin-install.mjs";
+import { installScreenshotMenu } from "../lib/macos-screenshot-menu.mjs";
 
 function parseArgs(argv) {
   const options = { dryRun: false, activate: false, skipLaunchctl: false, launchctlPath: "launchctl" };
@@ -79,11 +80,26 @@ if (options.dryRun) {
       await rm(legacyLauncherPath, { recursive: true, force: true });
     }
   }
+  let screenshotMenu;
+  try {
+    screenshotMenu = await installScreenshotMenu(plan);
+    if (screenshotMenu.status === "installed" && !options.skipLaunchctl) {
+      await activateLaunchAgent({domain: `gui/${process.getuid()}`, label: plan.screenshotMenu.label,
+        plistPath: screenshotMenu.plistPath, launchctlPath: options.launchctlPath});
+    }
+    if (screenshotMenu.status === "requires-swift") {
+      console.error("截图菜单需要预编译的 macOS 安装包或 Xcode 命令行工具。");
+    }
+  } catch (error) {
+    screenshotMenu = { status: "failed" };
+    console.error(`无法启用 AIYOUcodex 截图菜单：${error.message}`);
+  }
   process.stdout.write(`${JSON.stringify({
     activated: true,
     themes,
     plugins,
     resetMonitor,
+    screenshotMenu,
     launchctlSkipped: options.skipLaunchctl,
     label: plan.label,
     plistPath: plan.plistPath,
