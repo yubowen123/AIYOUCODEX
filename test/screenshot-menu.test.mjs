@@ -15,11 +15,12 @@ test('macOS plan starts the screenshot menu in the graphical user session', () =
   const plan = createInstallPlan({ home: '/tmp/Example & Home', nodePath: '/custom/bin/node' });
   const { label, bundle, plistPath, launchPlist } = plan.screenshotMenu;
   assert.equal(label, 'com.yubowen.aiyoucodex-screenshot-menu');
-  assert.ok(bundle.startsWith(plan.launcherPath + '/Contents/Helpers/'));
+  assert.equal(bundle, path.join(plan.launcherPath, 'Contents', 'Helpers', 'AIYOUcodex 截图.app'));
   assert.ok(plan.launcherScript.includes(plistPath));
   assert.match(launchPlist, /Example &amp; Home/);
   assert.match(launchPlist, /<key>LimitLoadToSessionType<\/key><string>Aqua<\/string>/);
-  assert.match(launchPlist, /\/custom\/bin\/node[\s\S]+scripts\/snow-shot-capture\.mjs/);
+  assert.ok(launchPlist.includes('/custom/bin/node'));
+  assert.ok(launchPlist.includes(path.join('scripts', 'snow-shot-capture.mjs')));
 });
 
 test('the Snow Shot bridge opens a visible session, or signals that its service is disabled', {
