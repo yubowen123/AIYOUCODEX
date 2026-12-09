@@ -1,4 +1,87 @@
 import AppKit
+import Carbon
+
+private struct ScreenshotBinding: Codable {
+    let keyCode: UInt32
+    let modifiers: UInt32
+    let name: String
+
+    var label: String {
+        let symbols = [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")]
+        return symbols.filter { modifiers & UInt32($0.0) != 0 }.map { $0.1 }.joined() + name
+    }
+
+    init?(event: NSEvent) {
+        let flags = event.modifierFlags
+        guard flags.contains(.control) || flags.contains(.command),
+              let characters = event.charactersIgnoringModifiers,
+              characters.unicodeScalars.count == 1,
+              let scalar = characters.unicodeScalars.first else { return nil }
+        if CharacterSet.alphanumerics.contains(scalar) {
+            name = characters.uppercased()
+        } else if (0xF704...0xF717).contains(scalar.value) {
+            name = "F\(scalar.value - 0xF704 + 1)"
+        } else {
+            return nil
+        }
+        keyCode = UInt32(event.keyCode)
+        let mapping: [(NSEvent.ModifierFlags, Int)] = [
+            (.control, controlKey), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey)
+        ]
+        modifiers = mapping.reduce(0) { $0 | (flags.contains($1.0) ? UInt32($1.1) : 0) }
+    }
+}
+
+private final class ScreenshotHotKey {
+    private static let signature: OSType = 0x41495343
+    private var handler: EventHandlerRef?
+    private var registeredKey: EventHotKeyRef?
+    private var activeID: UInt32 = 0
+    private(set) var binding: ScreenshotBinding?
+    var action: (() -> Void)?
+
+    init() {
+        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, pointer in
+            guard let event, let pointer else { return OSStatus(eventNotHandledErr) }
+            let owner = Unmanaged<ScreenshotHotKey>.fromOpaque(pointer).takeUnretainedValue()
+            var key = EventHotKeyID()
+            let status = GetEventParameter(event, OSType(kEventParamDirectObject), OSType(typeEventHotKeyID),
+                                           nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
+            guard status == noErr, key.signature == ScreenshotHotKey.signature,
+                  owner.registeredKey != nil, key.id == owner.activeID else { return OSStatus(eventNotHandledErr) }
+            owner.action?()
+            return noErr
+        }, 1, &eventType, Unmanaged.passUnretained(self).toOpaque(), &handler)
+    }
+
+    func apply(_ next: ScreenshotBinding?) -> Bool {
+        guard let next else {
+            if let registeredKey { UnregisterEventHotKey(registeredKey) }
+            registeredKey = nil
+            binding = nil
+            return true
+        }
+        if binding?.keyCode == next.keyCode, binding?.modifiers == next.modifiers { return true }
+        guard handler != nil else { return false }
+        // Register the replacement first so a conflict cannot discard the current binding.
+        let nextID: UInt32 = activeID == 1 ? 2 : 1
+        let id = EventHotKeyID(signature: Self.signature, id: nextID)
+        var replacement: EventHotKeyRef?
+        guard RegisterEventHotKey(next.keyCode, next.modifiers, id, GetApplicationEventTarget(),
+                                  0, &replacement) == noErr, let replacement else { return false }
+        if let registeredKey { UnregisterEventHotKey(registeredKey) }
+        registeredKey = replacement
+        activeID = nextID
+        binding = next
+        return true
+    }
+
+    deinit {
+        if let registeredKey { UnregisterEventHotKey(registeredKey) }
+        if let handler { RemoveEventHandler(handler) }
+    }
+}
 
 final class ScreenshotMenu: NSObject, NSApplicationDelegate {
     private let launcher: URL
@@ -7,6 +90,10 @@ final class ScreenshotMenu: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var captureItems: [NSMenuItem] = []
     private var captureTask: Process?
+    private let hotKey = ScreenshotHotKey()
+    private let preference = "screenshotKeyboardShortcut"
+    private var shortcutItem: NSMenuItem?
+    private var configuringShortcut = false
 
     init(launcher: String, node: String, bridge: String) {
         self.launcher = URL(fileURLWithPath: launcher)
@@ -32,9 +119,68 @@ final class ScreenshotMenu: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         captureItems.append(add("Snow Shot 截图与标注", #selector(captureWithSnowShot), to: menu))
         menu.addItem(.separator())
+        shortcutItem = add("配置截图快捷键…", #selector(configureShortcut), to: menu)
         _ = add("打开 AIYOUcodex", #selector(openLauncher), to: menu)
         item.menu = menu
         statusItem = item
+        hotKey.action = { [weak self] in
+            guard let self, !self.configuringShortcut else { return }
+            self.captureRegion()
+        }
+        restoreShortcut()
+    }
+
+    private func savedShortcut() -> ScreenshotBinding? {
+        guard let data = UserDefaults.standard.data(forKey: preference) else { return nil }
+        return try? JSONDecoder().decode(ScreenshotBinding.self, from: data)
+    }
+
+    private func restoreShortcut() {
+        let saved = savedShortcut()
+        if hotKey.apply(saved) {
+            shortcutItem?.title = saved.map { "配置截图快捷键…（\($0.label)）" } ?? "配置截图快捷键…"
+        } else {
+            shortcutItem?.title = "配置截图快捷键…（未生效）"
+        }
+    }
+
+    @objc private func configureShortcut() {
+        guard !configuringShortcut else { return }
+        configuringShortcut = true
+        defer { configuringShortcut = false }
+        let alert = NSAlert()
+        alert.messageText = "区域截图快捷键"
+        alert.informativeText = "按下 Control 或 Command 加字母、数字或功能键。可以同时按 Option 和 Shift。"
+        alert.addButton(withTitle: "保存")
+        alert.addButton(withTitle: "清除")
+        alert.addButton(withTitle: "取消")
+        var draft = savedShortcut()
+        alert.buttons[0].isEnabled = draft != nil
+        let input = NSTextField(labelWithString: draft?.label ?? "等待输入")
+        input.frame = NSRect(x: 0, y: 0, width: 300, height: 24)
+        alert.accessoryView = input
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.window === alert.window,
+                  !event.modifierFlags.intersection([.control, .command, .option]).isEmpty else { return event }
+            draft = ScreenshotBinding(event: event)
+            alert.buttons[0].isEnabled = draft != nil
+            input.stringValue = draft?.label ?? "请选择支持的按键组合"
+            return nil
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        let response = alert.runModal()
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        if response == .alertSecondButtonReturn {
+            UserDefaults.standard.removeObject(forKey: preference)
+            restoreShortcut()
+        } else if response == .alertFirstButtonReturn, let draft {
+            guard hotKey.apply(draft) else {
+                showAlert("无法使用此快捷键", "请尝试其他组合。当前设置已保留。")
+                return
+            }
+            UserDefaults.standard.set(try? JSONEncoder().encode(draft), forKey: preference)
+            restoreShortcut()
+        }
     }
 
     private func add(_ title: String, _ action: Selector, to menu: NSMenu) -> NSMenuItem {

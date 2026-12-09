@@ -63,6 +63,7 @@ test("public package contains every managed runtime and excludes local-only outp
     "scripts/snow-shot-capture.mjs",
     "packaging/macos/ScreenshotMenu.swift",
     "windows/screenshot-menu.ps1",
+    "windows/ScreenshotShortcut.cs",
     "scripts/reset-announcements.mjs",
     "lib/reset-announcements.mjs",
     "lib/reset-monitor.mjs",
