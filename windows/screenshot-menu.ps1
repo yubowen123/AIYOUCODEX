@@ -21,9 +21,11 @@ function Open-ScreenshotTool {
 $menu = New-Object Windows.Forms.ContextMenuStrip
 $tray = New-Object Windows.Forms.NotifyIcon
 $timer = New-Object Windows.Forms.Timer
+$shortcut = $null
 try {
   $capture = $menu.Items.Add("截图并复制（区域、窗口或全屏）")
   $capture.add_Click({ Open-ScreenshotTool })
+  $configure = $menu.Items.Add("配置截图快捷键…")
   $tray.add_MouseClick({
     param($sender, $eventArgs)
     if ($eventArgs.Button -eq [Windows.Forms.MouseButtons]::Left) { Open-ScreenshotTool }
@@ -37,11 +39,28 @@ try {
   } catch {}
 
   if ($SelfTest) {
-    if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne "STA" -or $menu.Items.Count -ne 1 -or -not $tray.Icon) {
+    Add-Type -Path (Join-Path $PSScriptRoot "ScreenshotShortcut.cs") -ReferencedAssemblies @("System.Windows.Forms.dll", "System.Drawing.dll")
+    $validShortcut = [Aiyou.ScreenshotShortcut]::IsSupported("Control, Shift, S")
+    $reservedShortcut = [Aiyou.ScreenshotShortcut]::IsSupported("Control, F12")
+    if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne "STA" -or $menu.Items.Count -ne 2 -or -not $tray.Icon -or -not $validShortcut -or $reservedShortcut) {
       throw "Screenshot tray setup did not succeed."
     }
     [pscustomobject]@{ ok = $true; menuItems = $menu.Items.Count; captureInvoked = $false } | ConvertTo-Json -Compress
     return
+  }
+
+  try {
+    Add-Type -Path (Join-Path $PSScriptRoot "ScreenshotShortcut.cs") -ReferencedAssemblies @("System.Windows.Forms.dll", "System.Drawing.dll")
+    $shortcut = New-Object Aiyou.ScreenshotShortcut
+    $configure.Text = $shortcut.MenuText
+    $shortcut.add_Pressed({ Open-ScreenshotTool })
+    $configure.add_Click({
+      $shortcut.Configure()
+      $configure.Text = $shortcut.MenuText
+    })
+  } catch {
+    $configure.Enabled = $false
+    Write-Warning "AIYOUcodex screenshot shortcut registration could not start: $($_.Exception.Message)"
   }
 
   $owner = [Diagnostics.Process]::GetProcessById($OwnerProcessId)
@@ -57,6 +76,7 @@ try {
     [Windows.Forms.Application]::Run()
   }
 } finally {
+  if ($shortcut) { $shortcut.Dispose() }
   $tray.Visible = $false
   $timer.Dispose()
   $tray.Dispose()
