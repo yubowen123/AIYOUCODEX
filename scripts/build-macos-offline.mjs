@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertNoPrivateConfigPaths, assertNoPrivateContent } from "./verify-public-boundary.mjs";
 import { findNpmCli } from "./setup-claude-dependencies.mjs";
+import { buildScreenshotMenu, PREBUILT_SCREENSHOT_MENU } from "../lib/macos-screenshot-menu.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2), value = key => {
@@ -47,6 +48,9 @@ for (const name of paths) {
   const target = path.join(payload, name); await mkdir(path.dirname(target), { recursive: true });
   await copyFile(source, target); await chmod(target, info.mode & 0o777);
 }
+const screenshotMenu = path.join(payload, PREBUILT_SCREENSHOT_MENU);
+await buildScreenshotMenu(root, screenshotMenu, arch);
+verifyBinary(screenshotMenu, "Screenshot menu");
 const npm = (await findNpmCli({ nodePath: runtime })) ?? (await findNpmCli());
 if (!npm) throw new Error("Build requires npm; end-user installation does not");
 runTarget(runtime, [npm, "ci", ...(args.includes("--online") ? [] : ["--offline"]), "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: payload, stdio: "inherit" });

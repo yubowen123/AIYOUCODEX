@@ -49,9 +49,13 @@ test("Windows Taskboard data remains outside the replaceable installation direct
   });
 
   const dataDir = plan.children[1].env.CODEX_TASKBOARD_DATA_DIR;
-  assert.equal(plan.children.length, 4);
+  assert.equal(plan.children.length, 5);
   assert.equal(plan.children[2].name, 'reset-monitor');
   assert.equal(plan.children[2].args[0], path.win32.join(root, 'scripts', 'reset-monitor-worker.mjs'));
+  const screenshot = plan.children.find(child => child.name === "screenshot-menu");
+  assert.match(screenshot.command, /\\WindowsPowerShell\\v1\.0\\powershell\.exe$/i);
+  assert.equal(screenshot.entryPath, path.win32.join(root, "windows", "screenshot-menu.ps1"));
+  assert.deepEqual(screenshot.args.slice(-4), ["-File", screenshot.entryPath, "-OwnerProcessId", String(process.pid)]);
   assert.equal(dataDir, "C:\\Users\\tester\\AppData\\Local\\CodexSidebarEnhancer\\Data\\Taskboard");
   assert.equal(dataDir.startsWith(root), false);
 });

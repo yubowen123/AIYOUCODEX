@@ -19,7 +19,19 @@ test("card appearance maps native states, preserves alpha, previews and persists
 }, async t => {
   const profile = await mkdtemp(path.join(process.env.AIYOU_TEST_OUTPUT||tmpdir(), "aiyou-card-appearance-"));
   const id = "11111111-1111-4111-8111-111111111111";
-  const fixture = `<style>body{margin:0}aside{width:650px}button{min-height:28px}</style><aside id="app-shell-sidebar"><nav><div>Codex<button title="新聊天">新聊天</button></div><div data-app-action-sidebar-scroll><section data-app-action-sidebar-section-heading="Recents"><header><button data-app-action-sidebar-section-toggle aria-expanded="true">Recents</button></header><div role="list"><div role="listitem"><div role="button" tabindex="0" data-app-action-sidebar-thread-row data-app-action-sidebar-thread-id="local:${id}" data-app-action-sidebar-thread-title="Halo task"><div data-thread-title-trigger="true"><span data-thread-title="true">Halo task</span></div></div></div></div></section></div></nav></aside>`;
+  const fixture = `<style>
+    body{margin:0}aside{width:650px}button{min-height:28px}
+    [data-app-action-sidebar-thread-row]{position:relative;isolation:isolate;pointer-events:none}
+    [data-interactive-row-button]{flex:1;pointer-events:auto}
+    [data-interactive-row-button]::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:auto}
+    </style><aside id="app-shell-sidebar"><nav><div>Codex<button title="新聊天">新聊天</button></div>
+    <div data-app-action-sidebar-scroll><section data-app-action-sidebar-section-heading="Recents">
+    <header><button data-app-action-sidebar-section-toggle aria-expanded="true">Recents</button></header>
+    <div role="list"><div role="listitem"><div data-app-action-sidebar-thread-row
+    data-app-action-sidebar-thread-id="local:${id}" data-app-action-sidebar-thread-title="Halo task">
+    <div data-thread-title-trigger="true"><button data-interactive-row-button
+    onclick="this.setAttribute('aria-current','page')"><span data-thread-title="true">Halo task</span></button></div>
+    </div></div></div></section></div></nav></aside>`;
   const server = createServer((req, res) => { res.setHeader("content-type", "text/html;charset=utf-8"); res.end(fixture); });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const browser = spawn(executable, ["--headless=new", "--no-sandbox", "--no-first-run", "--disable-extensions", "--window-size=1200,900", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
@@ -56,6 +68,8 @@ test("card appearance maps native states, preserves alpha, previews and persists
     await client.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
   }
   await install();
+  await click(row);
+  assert.equal(await client.evaluate("document.querySelector('[data-interactive-row-button]').getAttribute('aria-current')"), "page");
   const built=await buildThemePackage('themes/mecha-control');
   // Use the real compiled CSS and runtime, with inert media for this host-free fixture.
   const bundle=JSON.parse(built.compiled.match(/window\.__AIYOUCODEX_THEME_BUNDLE__=(.*);\n/)[1]);
@@ -63,6 +77,27 @@ test("card appearance maps native states, preserves alpha, previews and persists
   const runtimeStart=built.compiled.indexOf(';\n',start)+2;
   bundle.poster='';bundle.staticImage='';bundle.media={};bundle.videos=null;
   await client.evaluate(built.compiled.slice(0,start)+'window.__AIYOUCODEX_THEME_BUNDLE__='+JSON.stringify(bundle)+';\n'+built.compiled.slice(runtimeStart));
+  await t.test("native chat backing lets the Mecha workspace artwork show through", async () => {
+    const surfaces = await client.evaluate(`(() => {
+      const fixture = document.createElement('div');
+      fixture.setAttribute('data-aiyou-workspace', '');
+      fixture.style.setProperty('--aiyou-fill-chat', 'rgba(12, 21, 30, 0.5)');
+      fixture.innerHTML = '<style>[data-app-shell-surface-backing]{background:#0c151e;pointer-events:none}</style>'
+        + '<div data-app-shell-surface-backing></div><div data-aiyou-theme-host>'
+        + '<div data-app-shell-surface-backing></div><p>Conversation text</p></div>';
+      document.body.append(fixture);
+      try {
+        const backing = getComputedStyle(fixture.children[1]);
+        const host = fixture.lastElementChild;
+        return { backing: backing.backgroundColor, pointer: backing.pointerEvents,
+          chat: getComputedStyle(host).backgroundColor,
+          nested: getComputedStyle(host.firstElementChild).backgroundColor,
+          textOpacity: getComputedStyle(host.lastElementChild).opacity };
+      } finally { fixture.remove(); }
+    })()`);
+    assert.deepEqual(surfaces, { backing: "rgba(0, 0, 0, 0)", pointer: "none",
+      chat: "rgba(12, 21, 30, 0.5)", nested: "rgb(12, 21, 30)", textOpacity: "1" });
+  });
   const theme='window.__AIYOUCODEX_THEME__';
   await client.evaluate(`${theme}.configure({cards:{styles:{running:{border:'#ff0000',background:'#223344',borderWidth:4,flow:'#00ff00',flowEnabled:true},completed:{border:'#00ff00'},interrupted:{border:'#ff00ff'},pending:{border:'#aaaaaa'}}},alpha:{card:.5,overall:.8,border:.4}})`);
   await state('active',false);await expect('running');

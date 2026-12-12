@@ -5,6 +5,7 @@ html[data-aiyou-theme="mecha-control"] [data-aiyou-workspace] [data-aiyou-worksp
 html[data-aiyou-theme="mecha-control"] [data-aiyou-workspace] :is(.messaging-root,.messaging-root .workspace,.thread-pane,.conversation-viewport,.messages-scroll):not([data-aiyou-theme-host]) {background:transparent!important}
 /* The chat host is a separate backing layer; descendants and foreground never
    inherit its alpha. Contextual selectors also override the dark prepaint. */
+html[data-aiyou-theme="mecha-control"] [data-aiyou-workspace] > [data-app-shell-surface-backing] {background:transparent!important}
 html[data-aiyou-theme="mecha-control"] [data-aiyou-workspace] [data-aiyou-theme-host],
 html[data-aiyou-theme="mecha-control"] [data-aiyou-workspace][data-aiyou-theme-host],
 html[data-aiyou-theme="mecha-control"] #aiyoucodex-claude-panel[data-aiyou-theme-host] {background:var(--aiyou-fill-chat)!important}

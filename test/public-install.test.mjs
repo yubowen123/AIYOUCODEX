@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { access, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -37,6 +37,12 @@ test("public installer copies a portable runtime and activates it under the curr
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /AIYOUcodex installed/);
     await access(path.join(testHome, "Applications", "AIYOUcodex.app"));
+    if (spawnSync("/usr/bin/xcode-select", ["-p"]).status === 0) {
+      const helper = path.join(testHome, "Applications", "AIYOUcodex.app", "Contents", "Helpers", "AIYOUcodex 截图.app");
+      const signature = spawnSync("/usr/bin/codesign", ["--verify", helper], { encoding: "utf8" });
+      assert.equal(signature.status, 0, signature.stderr);
+      await access(path.join(testHome, "Library", "LaunchAgents", "com.yubowen.aiyoucodex-screenshot-menu.plist"));
+    }
     await access(path.join(installDir, "scripts", "injector.mjs"));
     await access(path.join(installDir, "scripts", "runtime.mjs"));
     await access(path.join(installDir, "lib", "conversation-folders.mjs"));
@@ -87,6 +93,11 @@ test("public installer copies a portable runtime and activates it under the curr
     await assert.rejects(access(path.join(installDir, ".git")));
     await assert.rejects(access(path.join(installDir, "codex-folder-switcher-verification.png")));
     const previousRuntime = await readFile(path.join(installDir, "scripts", "runtime.mjs"), "utf8");
+    const mechaCss = path.join("themes", "mecha-control", "customization.css");
+    const bundledCss = await readFile(path.join(projectRoot, mechaCss));
+    await writeFile(path.join(installDir, mechaCss), "/* CSS from the earlier installed release */\n");
+    const personalMedia = path.join("themes", "personal-media.marker");
+    await writeFile(path.join(installDir, personalMedia), "personal");
     const upgraded = spawnSync("/bin/bash", ["install.sh"], {
       cwd: projectRoot, encoding: "utf8", env: { ...process.env, HOME: testHome, CODEX_HOME: path.join(testHome, ".codex"),
         npm_config_cache: dependencyCache, npm_config_prefer_offline: "true",
@@ -94,6 +105,8 @@ test("public installer copies a portable runtime and activates it under the curr
         CODEX_SIDEBAR_NODE: process.execPath, CODEX_SIDEBAR_SKIP_LAUNCHCTL: "1", CODEX_SIDEBAR_SKIP_OPEN: "1" },
     });
     assert.equal(upgraded.status, 0, upgraded.stderr);
+    assert.deepEqual(await readFile(path.join(installDir, mechaCss)), bundledCss);
+    assert.equal(await readFile(path.join(installDir, personalMedia), "utf8"), "personal");
     const backups = (await readdir(path.dirname(installDir))).filter((name) => name.startsWith(".codex-sidebar-enhancer-previous-"));
     assert.equal(backups.length, 1, "An update must retain the previous runtime until live acceptance");
     assert.equal(await readFile(path.join(path.dirname(installDir), backups[0], "scripts", "runtime.mjs"), "utf8"), previousRuntime);
@@ -136,6 +149,7 @@ test("public uninstaller removes only the installed runtime, LaunchAgent, launch
     assert.deepEqual(remainingHooks.hooks, {}, "Uninstall must not leave dangling native command handlers");
     await assert.rejects(access(installDir));
     await assert.rejects(access(path.join(testHome, "Library", "LaunchAgents", "com.yubowen.codex-sidebar-enhancer.plist")));
+    await assert.rejects(access(path.join(testHome, "Library", "LaunchAgents", "com.yubowen.aiyoucodex-screenshot-menu.plist")));
     await assert.rejects(access(path.join(testHome, "Applications", "AIYOUcodex.app")));
     await assert.rejects(access(path.join(testHome, "Applications", "Codex Sidebar Enhancer.app")));
     await assert.rejects(access(path.join(testHome, "Library", "Logs", "CodexSidebarEnhancer")));

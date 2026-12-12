@@ -92,11 +92,11 @@ if [[ "${PREBUNDLED}" == "1" ]]; then
   /usr/bin/rsync -a "${SOURCE_DIR}/node_modules/" "${STAGING_DIR}/node_modules/"
 fi
 
-# Preserve the installed theme catalog, packages and personal local media.
-# New public source does not replace the user's selected skin or theme settings.
+# Keep local catalogs, packages and media. Shipped theme source and the
+# service template stay at the version provided by the incoming package.
 if [[ -d "${INSTALL_DIR}/themes" ]]; then
   mkdir -p "${STAGING_DIR}/themes"
-  /usr/bin/rsync -a "${INSTALL_DIR}/themes/" "${STAGING_DIR}/themes/"
+  /usr/bin/rsync -a --ignore-existing "${INSTALL_DIR}/themes/" "${STAGING_DIR}/themes/"
 fi
 
 # Validate the staged package before replacing a usable installation. This is

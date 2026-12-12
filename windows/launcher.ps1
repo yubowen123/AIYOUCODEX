@@ -56,7 +56,7 @@ function Start-Injector {
     Select-Object -First 1
   if ($alreadyRunning) { return }
   New-Item -ItemType Directory -Path $logsDir -Force | Out-Null
-  Start-Process -FilePath $nodePath -ArgumentList @($injectorPath, "--port", [string]$port, "--watch") `
+  Start-Process -FilePath $nodePath -ArgumentList @("`"$injectorPath`"", "--port", [string]$port, "--watch") `
     -WorkingDirectory $installDir -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $logsDir "injector.log") `
     -RedirectStandardError (Join-Path $logsDir "injector.error.log")
