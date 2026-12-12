@@ -133,7 +133,7 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
     assert.equal(message.presentationIntent, 'split');
     assert.equal('browserTabId' in message, false, 'Avoid stale tab identities; host reuses or recreates the URL');
   }
-  await client.evaluate(`window.__CODEX_SIDEBAR_MANAGED_SHORTCUTS__=[{id:'private-example',name:'Private tool',url:'https://example.test',icon:'tv',openMode:'in-app'}]`);
+  await client.evaluate(`window.__CODEX_SIDEBAR_MANAGED_SHORTCUTS__=[{id:'private-example',name:'Private tool',url:'https://example.test',icon:'tv',openMode:'in-app'}]; window.__codexConversationPreviewInjection__.refresh()`);
   await waitForBrowserState(client, `!!${grid}?.querySelector('[data-codex-sidebar-shortcut-name="Private tool"]')`, 'Private entry preserved');
   await client.evaluate(`document.querySelector('[data-codex-sidebar-shortcut-name="项目管理"]').click()`);
   assert.equal(await client.evaluate("document.documentElement.getAttribute('data-codex-taskboard-open')"), 'true');
@@ -248,6 +248,38 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await client.evaluate(`document.getElementById('native-rail').style.display='none'`);
   await waitForBrowserState(client, insideFallback, 'A retained but hidden native rail must not capture shortcuts');
   await verifyFallback();
+  await client.evaluate(`(() => {
+    const scroller = document.querySelector('[data-app-action-sidebar-scroll]');
+    scroller.insertAdjacentHTML('afterbegin', '<div id="updated-nav" data-sidebar-nav-list><button data-sidebar-destination="builtin:space">资料空间</button><button data-sidebar-destination="builtin:pull-requests">代码审查</button><button data-sidebar-destination="builtin:skills">插件</button><button id="native-more" aria-haspopup="menu" aria-expanded="false" aria-controls="native-more-menu">更多</button></div>');
+    const profile = document.getElementById('profile');
+    profile.setAttribute('aria-label','打开个人资料菜单');
+    profile.setAttribute('aria-haspopup','menu');
+    profile.insertAdjacentHTML('afterend','<button aria-label="用量" aria-description="每周用量：剩余 41%" aria-haspopup="menu">Usage</button>');
+    document.querySelector('#native-header').insertAdjacentHTML('beforeend','<button id="aiyou-theme-trigger">主题与动效</button>');
+    window.nativeRailClicks = [];
+    for (const button of document.querySelectorAll('#updated-nav [data-sidebar-destination]')) {
+      button.onclick = () => nativeRailClicks.push(button.dataset.sidebarDestination);
+    }
+    const more = document.getElementById('native-more');
+    more.onkeydown = event => {
+      if (event.key !== 'ArrowDown') return;
+      more.setAttribute('aria-expanded','true');
+      document.body.insertAdjacentHTML('beforeend','<div data-radix-popper-content-wrapper style="position:fixed;top:0;left:0"><div id="native-more-menu" role="menu">Original menu</div></div>');
+    };
+  })()`);
+  await waitForBrowserState(client, `${fallbackRail}.contains(document.getElementById('aiyou-theme-trigger')) && !!${fallbackRail}.querySelector('[data-aiyou-rail-native-button="usage"]')`, 'Current host mounts theme, account and usage in the rail');
+  const currentNav = await client.evaluate(`(() => {
+    const rail=${fallbackRail};
+    return { keys:[...rail.querySelectorAll('[data-aiyou-rail-native-button]')].map(e=>e.dataset.aiyouRailNativeButton),
+      oldNavHidden:document.getElementById('updated-nav').getBoundingClientRect().height===0,
+      oldUsageBar:!!document.getElementById('codex-conversation-usage-status'),
+      usage:rail.querySelector('[data-aiyou-rail-usage-value]').textContent };
+  })()`);
+  assert.deepEqual(currentNav, {keys:['space','review','plugins','more','profile','usage'],oldNavHidden:true,oldUsageBar:false,usage:'41%'});
+  await client.evaluate(`for (const key of ['space','review','plugins','more']) document.querySelector(\`[data-aiyou-rail-native-button="\${key}"]\`).click()`);
+  assert.deepEqual(await client.evaluate('nativeRailClicks'), ['builtin:space','builtin:pull-requests','builtin:skills']);
+  await waitForBrowserState(client, `!!document.querySelector('[data-aiyou-rail-menu] #native-more-menu')`, 'Original overflow menu is anchored to its rail button');
+  await client.evaluate(`document.getElementById('native-more').setAttribute('aria-expanded','false');document.getElementById('native-more-menu').parentElement.remove()`);
   if (process.env.AIYOUCODEX_TEST_SCREENSHOT) {
     const { data } = await client.send('Page.captureScreenshot', {format:'png'});
     await writeFile(process.env.AIYOUCODEX_TEST_SCREENSHOT, Buffer.from(data, 'base64'));
