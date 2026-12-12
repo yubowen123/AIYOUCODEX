@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-10-14.1-deepseek-search";
+  const RUNTIME_VERSION = "2026-12-12.1-navigation-rail";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -145,6 +145,10 @@
   let destroyed = false;
   const sectionTabRoots = new WeakSet();
   const nativeActionProxyStates = new WeakMap();
+  const railNativeButtons = new Map();
+  const concealedRailSources = new Set();
+  let railNativeMenu = null;
+  let railThemeOrigin = null;
   let taskContextButton = null;
   let workspaceFolderButton = null;
   let workspaceFolderMenu = null;
@@ -982,6 +986,53 @@
         overflow-y: auto;
       }
       [data-aiyoucodex-icon-rail="true"]:not([data-app-navigation-rail]) > :not(#${SHORTCUT_GRID_ID}) { flex-shrink: 0; }
+      [data-aiyoucodex-icon-rail="true"][data-aiyoucodex-fallback-icon-rail] {
+        box-sizing: border-box;
+        flex: 0 0 46px;
+        align-self: stretch;
+        width: 46px;
+        min-width: 0;
+        overflow: hidden;
+        border-inline-end: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+        -webkit-app-region: no-drag;
+      }
+      [data-aiyoucodex-fallback-icon-rail] > #${SHORTCUT_GRID_ID}[data-codex-shortcut-layout="rail"] {
+        box-sizing: border-box;
+        min-height: 0;
+        overscroll-behavior: contain;
+      }
+      [data-aiyou-rail-native-source] { display: none !important; }
+      [data-aiyou-rail-native-controls] {
+        display: flex; flex-direction: column; align-items: center; gap: 3px;
+        padding: 4px 0; color: var(--aiyou-muted, var(--color-text-secondary, currentColor));
+      }
+      [data-aiyou-rail-native-controls="navigation"] {
+        max-height: 42%; overflow-y: auto; scrollbar-width: none;
+        border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+      }
+      [data-aiyou-rail-native-controls="footer"] {
+        border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+      }
+      [data-aiyou-rail-native-controls] button {
+        display: grid; place-items: center; flex: 0 0 32px; width: 36px; height: 32px;
+        padding: 0; border: 1px solid transparent; border-radius: 9px;
+        background: transparent; color: inherit; cursor: pointer; -webkit-app-region: no-drag;
+      }
+      [data-aiyou-rail-native-controls] button:is(:hover, [aria-current="page"], [aria-expanded="true"]) {
+        background: var(--aiyou-fill-control, var(--color-token-list-hover-background, Canvas));
+        color: var(--aiyou-text, var(--color-text-primary, CanvasText));
+      }
+      [data-aiyou-rail-native-controls] button:focus-visible { outline: 2px solid var(--aiyou-focus, Highlight); }
+      [data-aiyou-rail-native-controls] button:disabled { opacity: .45; cursor: default; }
+      [data-aiyou-rail-native-controls] svg { display: block; width: 19px; height: 19px; }
+      [data-aiyou-rail-native-controls] img { display: block; width: 22px; height: 22px; border-radius: 50%; }
+      [data-aiyou-rail-native-controls] [data-aiyou-rail-usage-value] { font: 600 11px system-ui; }
+      [data-aiyou-rail-native-controls] [data-aiyou-rail-native-button="space-create"] {
+        flex-basis: 20px; height: 20px;
+      }
+      [data-aiyou-rail-native-controls] [data-aiyou-rail-native-button="space-create"] svg { width: 14px; height: 14px; }
+      [data-aiyoucodex-fallback-icon-rail] > #aiyou-theme-trigger { align-self: center; }
+      [data-aiyou-rail-menu] { transform: var(--aiyou-rail-menu-position) !important; }
       #${SHORTCUT_GRID_ID}[data-codex-shortcut-layout="rail"] {
         display: flex !important;
         flex: 1 1 0;
@@ -1974,6 +2025,10 @@
       #${RESET_NOTICE_ID} strong { font-size: 11px; font-weight: 700; line-height: 13px; }
       #${RESET_NOTICE_ID}:hover { background: color-mix(in srgb, currentColor 10%, Canvas); }
       #${RESET_NOTICE_ID}:focus-visible { outline: 2px solid #3878ef; outline-offset: 2px; }
+      #app-shell-sidebar:has([data-aiyoucodex-fallback-icon-rail]) #${USAGE_ID} {
+        flex: 0 1 112px !important;
+        min-width: 64px !important;
+      }
       #${RESET_DIALOG_ID} {
         width: min(520px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 48px)); box-sizing: border-box;
         border: 1px solid color-mix(in srgb, CanvasText 14%, transparent); border-radius: 22px;
@@ -6804,7 +6859,7 @@
   function nativeSidebarSourceAvailable(node) {
     // The host retains product headers and scrollers with display:none. Our
     // own concealed headings/panels remain valid action sources, however.
-    const ownedHidden = '[data-codex-sidebar-shortcut-source-hidden], [data-codex-sidebar-shortcut-source-group-hidden], [data-codex-sidebar-section-heading-hidden], [data-codex-sidebar-section-panel], [data-codex-sidebar-folder-panel], [data-codex-sidebar-folder-heading-hidden], [data-codex-sidebar-pinned-outside-hidden], [data-codex-sidebar-recent-native-hidden], [data-codex-sidebar-priority-native-hidden], [data-codex-sidebar-native-alias-hidden], [data-codex-sidebar-semantic-duplicate-hidden]';
+    const ownedHidden = '[data-aiyou-rail-native-source], [data-codex-sidebar-shortcut-source-hidden], [data-codex-sidebar-shortcut-source-group-hidden], [data-codex-sidebar-section-heading-hidden], [data-codex-sidebar-section-panel], [data-codex-sidebar-folder-panel], [data-codex-sidebar-folder-heading-hidden], [data-codex-sidebar-pinned-outside-hidden], [data-codex-sidebar-recent-native-hidden], [data-codex-sidebar-priority-native-hidden], [data-codex-sidebar-native-alias-hidden], [data-codex-sidebar-semantic-duplicate-hidden]';
     for (let current = node; current; current = current.parentElement) {
       if (current.matches('[data-app-shell-active-page="false"]')) return false;
       if (current.matches(ownedHidden)) continue;
@@ -6830,21 +6885,26 @@
   // sr-only text, not aria-label, and host zoom scales their geometry. Neither
   // a minimum labelled-button count nor fixed pixel bounds is a valid gate.
   function nativeIconRail() {
-    const declared = Array.from(document.querySelectorAll('nav[data-app-navigation-rail]'))
+    const sidebar = sidebarRoot();
+    const frame = sidebar?.closest('[data-app-shell-frame]');
+    const declared = Array.from((frame || document).querySelectorAll('nav[data-app-navigation-rail]'))
       .find((node) => {
         const rect = node.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0 && getComputedStyle(node).visibility !== "hidden";
+        return rect.width > 0 && rect.height > 0 && nativeSidebarSourceAvailable(node);
       });
     if (declared) return declared;
     // Compatibility for older hosts without the semantic landmark.
+    // In a current shell, unrelated narrow toolbars are not navigation rails.
+    if (frame?.hasAttribute("data-app-shell-feature-navigation")) return null;
     const own = `#${SHORTCUT_GRID_ID}, #${SHORTCUT_SETTINGS_ID}`;
-    const actions = Array.from(document.querySelectorAll("button[aria-label], a[aria-label]"))
+    const actions = Array.from((frame || document).querySelectorAll("button[aria-label], a[aria-label]"))
       .filter((node) => !node.closest(own) && node.getBoundingClientRect().left < 105);
     const candidates = new Set();
     for (const action of actions) {
       for (let node = action.parentElement; node && node !== document.body; node = node.parentElement) {
         const rect = node.getBoundingClientRect();
-        if (rect.left > 30 || rect.width < 42 || rect.width > 105) continue;
+        if (node.contains(sidebar) || node.closest(own) || node.hasAttribute("data-aiyoucodex-fallback-icon-rail")
+          || !nativeSidebarSourceAvailable(node) || rect.left > 30 || rect.width < 42 || rect.width > 105) continue;
         if (rect.height < Math.min(250, window.innerHeight * .35)) continue;
         const visibleActions = Array.from(node.querySelectorAll("button[aria-label], a[aria-label]"))
           .filter((button) => !button.closest(own) && button.getBoundingClientRect().height > 0);
@@ -6864,6 +6924,22 @@
       if (scroller) return scroller;
     }
     return rail;
+  }
+
+  function fallbackIconRailLane() {
+    const sidebar = sidebarRoot();
+    const frame = sidebar?.closest('[data-app-shell-frame]');
+    const scroller = nativeSidebarContentRoot();
+    if (!frame?.hasAttribute("data-app-shell-feature-navigation") || !sidebar || scroller === sidebar || !scroller
+      || !nativeSidebarSourceAvailable(sidebar)) return null;
+    // The new shell may turn off its own rail while retaining a horizontal
+    // sidebar content lane. Derive the lane from the active conversation
+    // scroller; the host's generated class names can change on every update.
+    return Array.from(sidebar.children).find((child) => {
+      if (!child.contains(scroller)) return false;
+      const style = getComputedStyle(child);
+      return /^(?:inline-)?flex$/u.test(style.display) && style.flexDirection === "row";
+    }) || null;
   }
 
   function shortcutGroupButtons(group) {
@@ -6908,6 +6984,7 @@
   function nativeShortcutSources() {
     const newConversation = findNativeShortcutButton("新对话");
     const rail = nativeIconRail();
+    const fallbackLane = rail ? null : fallbackIconRailLane();
     const managedItems = normalizedManagedShortcuts();
     const enhancementItems = [
       { id: "agent-workspace", name: "Agent 工作区", kind: "enhancement", icon: "agent", activate: () => window.__aiyouAgentWorkspace__?.open?.() },
@@ -6923,9 +7000,9 @@
         } },
     ];
     const settingsItem = { id: "settings", name: "设置", kind: "settings" };
-    if (rail) {
+    if (rail || fallbackLane) {
       const catalogItems = orderedShortcuts([
-        { name: "新对话", kind: "native", icon: "newChat", button: newConversation },
+        ...(newConversation ? [{ name: "新对话", kind: "native", icon: "newChat", button: newConversation }] : []),
         ...managedItems,
         ...enhancementItems,
         ...normalizedCustomShortcuts(),
@@ -6933,10 +7010,13 @@
       ]);
       const items = catalogItems.filter((item) => item.kind === "settings"
         || !shortcutSettings.hidden.includes(shortcutItemKey(item)));
-      return { mode: "rail", rail, mountHost: nativeIconRailMount(rail),
+      return { mode: "rail", rail, mountHost: rail ? nativeIconRailMount(rail) : null, fallbackLane,
         newConversationRow: newConversationShortcutMount(newConversation)?.newConversationRow,
         sourceItems: [], catalogItems, items };
     }
+    // Do not flash a legacy header grid while the current shell is mounting
+    // its sidebar (or while the sidebar is collapsed).
+    if (sidebarRoot()?.closest('[data-app-shell-frame][data-app-shell-feature-navigation]')) return null;
     const mount = newConversationShortcutMount(newConversation);
     if (!mount) return null;
     const { header, newConversationRow, quickButton } = mount;
@@ -7114,9 +7194,186 @@
     }
   }
 
+  function positionRailNativeMenu() {
+    if (!railNativeMenu) return;
+    const { source, button, wrapper: previous } = railNativeMenu;
+    if (!button.isConnected || !source.isConnected || source.getAttribute("aria-expanded") !== "true") {
+      previous?.removeAttribute("data-aiyou-rail-menu");
+      previous?.style.removeProperty("--aiyou-rail-menu-position");
+      railNativeMenu = null;
+      if (button.isConnected && (!document.activeElement || document.activeElement === source || document.activeElement === document.body)) {
+        button.focus({ preventScroll: true });
+      }
+      return;
+    }
+    const menu = document.getElementById(source.getAttribute("aria-controls") || "");
+    const wrapper = menu?.closest("[data-radix-popper-content-wrapper]");
+    if (!wrapper) return;
+    const rect = button.getBoundingClientRect();
+    const { width, height } = wrapper.getBoundingClientRect();
+    const left = Math.max(8, Math.min(rect.right + 6, innerWidth - width - 8));
+    const top = Math.max(8, Math.min(rect.top, innerHeight - height - 8));
+    wrapper.style.setProperty("--aiyou-rail-menu-position", `translate(${left}px, ${top}px)`);
+    wrapper.setAttribute("data-aiyou-rail-menu", "");
+    railNativeMenu.wrapper = wrapper;
+  }
+
+  function mountRailNativeControls(rail, grid) {
+    const sidebar = sidebarRoot();
+    if (!sidebar) return;
+    const scroller = nativeSidebarContentRoot();
+    const actionSelector = "button, a[href]";
+    const navButtons = Array.from(scroller?.querySelectorAll("[data-sidebar-nav-list] button") || [])
+      .filter(nativeSidebarSourceAvailable);
+    const labelled = (buttons, labels) => buttons.find(button => labels.includes(normalizedNativeLabel(
+      button.getAttribute("aria-label") || button.textContent,
+    )));
+    const footerButtons = Array.from(sidebar.querySelectorAll('button[aria-haspopup="menu"]'))
+      .filter(button => !scroller?.contains(button) && !rail.contains(button) && nativeSidebarSourceAvailable(button));
+    const groups = [
+      ["navigation", [
+        ["space", "资料空间", navButtons.find(button => button.dataset.sidebarDestination === "builtin:space")],
+        ["space-create", "在资料空间中创建", labelled(navButtons, ["在资料空间中创建", "create in space", "create in spaces"])],
+        ["review", "代码审查", navButtons.find(button => button.dataset.sidebarDestination === "builtin:pull-requests")],
+        ["plugins", "插件", navButtons.find(button => button.dataset.sidebarDestination === "builtin:skills")],
+        ["more", "更多", labelled(navButtons.filter(button => button.getAttribute("aria-haspopup") === "menu"), ["更多", "more"])],
+      ]],
+      ["footer", [
+        ["profile", "个人资料", labelled(footerButtons, ["打开个人资料菜单", "个人资料", "open profile menu", "profile menu"])],
+        ["usage", "用量", labelled(footerButtons, ["用量", "usage"])],
+      ]],
+    ];
+    const activeSources = new Set(groups.flatMap(([, actions]) => actions.map(([, , source]) => source).filter(Boolean)));
+    const nextConcealed = new Set();
+    for (const source of activeSources) {
+      // Keep the React nodes mounted. Collapse a wrapper only when all of
+      // its actions have visible replacements and it owns no sidebar region.
+      let row = source;
+      const list = source.closest("[data-sidebar-nav-list]");
+      if (list && Array.from(list.querySelectorAll(actionSelector)).every(button => activeSources.has(button))) row = list;
+      else if (!list) for (let parent = row.parentElement; parent && parent !== sidebar && !parent.contains(scroller)
+        && getComputedStyle(parent).display !== "contents"
+        && Array.from(parent.querySelectorAll(actionSelector)).every(button => activeSources.has(button)); parent = parent.parentElement) row = parent;
+      nextConcealed.add(row);
+    }
+    for (const row of concealedRailSources) {
+      if (!nextConcealed.has(row)) {
+        row.removeAttribute("data-aiyou-rail-native-source");
+        concealedRailSources.delete(row);
+      }
+    }
+    for (const row of nextConcealed) {
+      row.setAttribute("data-aiyou-rail-native-source", "");
+      concealedRailSources.add(row);
+    }
+    for (const [kind, items] of groups) {
+      let group = rail.querySelector(`:scope > [data-aiyou-rail-native-controls="${kind}"]`);
+      const entries = items.filter(([, , source]) => source);
+      if (!entries.length) {
+        group?.remove();
+        for (const [key] of items) railNativeButtons.delete(key);
+        continue;
+      }
+      if (!group) {
+        group = document.createElement("div");
+        group.dataset.aiyouRailNativeControls = kind;
+        group.setAttribute("role", "group");
+        group.setAttribute("aria-label", kind === "navigation" ? "Codex 导航" : "个人与用量");
+        if (kind === "navigation") grid.before(group);
+        else grid.after(group);
+      }
+      let cursor = group.firstElementChild;
+      for (const [key, fallback, source] of items) {
+        const previous = railNativeButtons.get(key);
+        if (!source) {
+          if (cursor === previous?.button) cursor = cursor.nextElementSibling;
+          previous?.button.remove();
+          railNativeButtons.delete(key);
+          continue;
+        }
+        const label = source.getAttribute("aria-label") || source.textContent.trim() || fallback;
+        const usageDetail = key === "usage" ? source.getAttribute("aria-description") : "";
+        let button = previous?.button;
+        if (previous?.source !== source || button?.parentElement !== group) {
+          if (cursor === button) cursor = button?.nextElementSibling || null;
+          button?.remove();
+          button = document.createElement("button");
+          button.type = "button";
+          button.dataset.aiyouRailNativeButton = key;
+          const icon = source.querySelector("img, svg")?.cloneNode(true);
+          if (icon) {
+            // Source SVGs can contain masks with document-global ids.
+            const prefix = "aiyou-rail-" + key + "-";
+            for (const def of icon.querySelectorAll("[id]")) {
+              const id = def.id;
+              def.id = prefix + id;
+              for (const node of icon.querySelectorAll("*")) {
+                for (const name of node.getAttributeNames()) {
+                  const value = node.getAttribute(name);
+                  if (value === `url(#${id})`) node.setAttribute(name, `url(#${def.id})`);
+                  if (value === `#${id}`) node.setAttribute(name, `#${def.id}`);
+                }
+              }
+            }
+            icon.setAttribute("aria-hidden", "true");
+            button.append(icon);
+          } else button.textContent = label.slice(0, 1);
+          if (key === "usage") {
+            const value = document.createElement("span");
+            value.dataset.aiyouRailUsageValue = "";
+            value.setAttribute("aria-hidden", "true");
+            button.append(value);
+          }
+          button.onclick = () => {
+            if (!source.isConnected || source.disabled) return;
+            if (source.getAttribute("aria-haspopup") !== "menu") { source.click(); return; }
+            railNativeMenu = { source, button, wrapper: null };
+            source.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+            requestAnimationFrame(positionRailNativeMenu);
+            scheduleSync();
+          };
+          railNativeButtons.set(key, { source, button });
+        }
+        if (button !== cursor) group.insertBefore(button, cursor);
+        cursor = button.nextElementSibling;
+        button.title = usageDetail || label;
+        button.setAttribute("aria-label", label);
+        button.disabled = source.disabled || source.getAttribute("aria-disabled") === "true";
+        if (source.hasAttribute("aria-current")) button.setAttribute("aria-current", source.getAttribute("aria-current"));
+        else button.removeAttribute("aria-current");
+        if (source.getAttribute("aria-haspopup") === "menu") {
+          button.setAttribute("aria-haspopup", "menu");
+          button.setAttribute("aria-expanded", source.getAttribute("aria-expanded") || "false");
+        }
+        if (key === "usage") {
+          const value = usageDetail?.match(/\d{1,3}\s*%/u)?.[0] || "";
+          setTextIfChanged(button.querySelector("[data-aiyou-rail-usage-value]"), value);
+          if (usageDetail) button.setAttribute("aria-description", usageDetail);
+          else button.removeAttribute("aria-description");
+        }
+      }
+    }
+    const themeTrigger = document.getElementById("aiyou-theme-trigger");
+    if (themeTrigger && themeTrigger.parentElement !== rail) {
+      railThemeOrigin = { button: themeTrigger, parent: themeTrigger.parentElement, next: themeTrigger.nextSibling };
+      rail.appendChild(themeTrigger);
+    }
+    positionRailNativeMenu();
+  }
+
   function clearShortcutEnhancement() {
     if (shortcutDrag?.container.id === SHORTCUT_GRID_ID) clearShortcutDrag();
+    if (railThemeOrigin?.parent.isConnected && railThemeOrigin.button.closest("[data-aiyoucodex-fallback-icon-rail]")) {
+      const { button, parent, next } = railThemeOrigin;
+      parent.insertBefore(button, next?.parentNode === parent ? next : null);
+    }
+    railThemeOrigin = null;
     document.getElementById(SHORTCUT_GRID_ID)?.remove();
+    document.querySelectorAll('[data-aiyoucodex-fallback-icon-rail]').forEach((node) => node.remove());
+    for (const row of concealedRailSources) row.removeAttribute("data-aiyou-rail-native-source");
+    concealedRailSources.clear();
+    railNativeButtons.clear();
+    positionRailNativeMenu();
     document.querySelectorAll('[data-aiyoucodex-icon-rail]').forEach((node) => node.removeAttribute('data-aiyoucodex-icon-rail'));
     document.querySelectorAll("[data-codex-sidebar-shortcut-source-hidden]").forEach((node) => {
       node.removeAttribute("data-codex-sidebar-shortcut-source-hidden");
@@ -7148,7 +7405,10 @@
     shortcutSourcesMissingSince = 0;
     let grid = document.getElementById(SHORTCUT_GRID_ID);
     const railMode = sources.mode === "rail";
-    const mountHost = railMode ? sources.mountHost : sources.header;
+    const fallbackLane = sources.fallbackLane;
+    let rail = sources.rail || Array.from(fallbackLane?.children || [])
+      .find((node) => node.hasAttribute("data-aiyoucodex-fallback-icon-rail"));
+    let mountHost = railMode ? sources.mountHost || rail : sources.header;
     const needsRebuild = grid?.dataset.codexPreviewRuntime !== RUNTIME_TOKEN
       || !shortcutRoots.has(grid)
       || grid?.parentElement !== mountHost
@@ -7160,6 +7420,13 @@
       || sources.items.some((item) => shortcutSources.get(shortcutItemKey(item)) !== (item.button || item.id || item.url || item.kind));
     if (needsRebuild) {
       clearShortcutEnhancement();
+      if (fallbackLane) {
+        rail = document.createElement("nav");
+        rail.setAttribute("aria-label", "AIYOUcodex 快捷入口");
+        rail.setAttribute("data-aiyoucodex-fallback-icon-rail", "");
+        fallbackLane.prepend(rail);
+        mountHost = rail;
+      }
       grid = document.createElement("div");
       grid.id = SHORTCUT_GRID_ID;
       grid.setAttribute("role", "group");
@@ -7174,8 +7441,8 @@
     if (railMode) {
       // Leave every native rail control in place; only our own tools are added.
       if (grid.parentElement !== mountHost) mountHost.appendChild(grid);
-      grid.dataset.codexShortcutRailScroll = mountHost !== sources.rail ? "native" : "self";
-      sources.rail.setAttribute("data-aiyoucodex-icon-rail", "true");
+      grid.dataset.codexShortcutRailScroll = mountHost !== rail ? "native" : "self";
+      rail.setAttribute("data-aiyoucodex-icon-rail", "true");
       document.querySelectorAll("[data-codex-sidebar-shortcut-source-hidden], [data-codex-sidebar-shortcut-source-group-hidden]")
         .forEach((node) => {
           node.removeAttribute("data-codex-sidebar-shortcut-source-hidden");
@@ -7183,6 +7450,7 @@
         });
       sources.newConversationRow?.setAttribute("data-codex-sidebar-shortcut-source-hidden", "true");
       for (const item of sources.items) updateShortcutCard(grid, item);
+      if (fallbackLane) mountRailNativeControls(rail, grid);
       return;
     }
     // Replace the action row in normal flow. Appending to an inferred parent
@@ -9037,7 +9305,7 @@
 
   function updateUsageState() {
     const status = document.getElementById(USAGE_ID);
-    if (!status) return;
+    if (!status) { updateResetNotice(); return; }
     const parts = String(usage.text || "剩余量 --").trim().match(/^(.*)\s+(\S+)$/u);
     const label = parts?.[1] || "剩余量";
     const value = parts?.[2] || "--";
@@ -9375,6 +9643,12 @@
 
   function ensureUsageStatus(host, switchButton) {
     let status = document.getElementById(USAGE_ID);
+    if (railNativeButtons.get("usage")?.button.isConnected) {
+      status?.remove();
+      ensureResetNotice(host, switchButton);
+      updateResetNotice();
+      return;
+    }
     if (status?.dataset.codexPreviewRuntime !== RUNTIME_TOKEN) {
       status?.remove();
       status = null;
@@ -9989,7 +10263,7 @@
   function observeHost() {
     if (!destroyed && observer) observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true,
-      attributeFilter: ["style", "hidden", "data-app-shell-active-page", "data-state", "aria-expanded", "aria-label", "aria-disabled", "disabled", "title", "data-app-action-sidebar-project-id", "data-app-action-sidebar-project-label", "data-app-action-sidebar-thread-id", "data-app-action-sidebar-thread-title"],
+      attributeFilter: ["style", "hidden", "data-app-shell-active-page", "data-app-shell-feature-navigation", "data-app-shell-sidebar-open", "data-app-navigation-rail", "data-state", "aria-expanded", "aria-label", "aria-disabled", "disabled", "title", "data-app-action-sidebar-project-id", "data-app-action-sidebar-project-label", "data-app-action-sidebar-thread-id", "data-app-action-sidebar-thread-title"],
     });
   }
 
@@ -10002,9 +10276,9 @@
       // scrollers/headers. Ignore unrelated animation style mutations.
       if (["style", "hidden", "data-app-shell-active-page"].includes(record.attributeName)) {
         const sidebar = sidebarRoot();
-        return Boolean(target && sidebar?.contains(target)
+        return Boolean(target && (target.matches('[data-app-navigation-rail]') || sidebar?.contains(target)
           && (target.matches('[data-app-action-sidebar-scroll]')
-            || target.querySelector('[data-app-action-sidebar-scroll], button[aria-label="搜索"], button[aria-label="Search"]')));
+            || target.querySelector('[data-app-action-sidebar-scroll], button[aria-label="搜索"], button[aria-label="Search"]'))));
       }
       // Our synchronous renderer is disconnected from this observer. Removed
       // descendants here therefore need repair even inside an enhanced root.
