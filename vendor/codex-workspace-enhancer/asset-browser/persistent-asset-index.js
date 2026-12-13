@@ -1,5 +1,5 @@
 import path from "node:path";
-import { promises as fs } from "node:fs";
+import { createReadStream, promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { createPathPrefixMatcher } from "./asset-index-update-utils.js";
@@ -49,6 +49,90 @@ function normalizeState(value) {
   };
 }
 
+// Keep the v1 JSON format readable by older clients. A large library (or even
+// one project) can exceed V8's maximum string length. Stream the project-level
+// arrays, leaving only small metadata and array references for the final parse.
+const INDEX_CHUNK_SIZE = 256 * 1024;
+
+async function readIndex(filePath) {
+  let header = "", row = "", depth = 0, quoted = false, escaped = false;
+  const arrays = [];
+  let list = null;
+  for await (const text of createReadStream(filePath, { encoding: "utf8", highWaterMark: INDEX_CHUNK_SIZE })) {
+    let start = 0;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (c === "\\") escaped = true;
+        else if (c === '"') quoted = false;
+        continue;
+      }
+      if (c === '"') quoted = true;
+      else if (c === "{" || c === "[") {
+        if (depth === 3 && c === "[") {
+          header += text.slice(start, i) + "[" + arrays.length + "]";
+          list = [];
+          arrays.push(list);
+          start = i + 1;
+        }
+        depth++;
+      } else if (list && depth === 4 && (c === "," || c === "]")) {
+        row += text.slice(start, i);
+        // Only an empty array may omit a value. A trailing comma is corrupt.
+        if (c === "," || list.length || !/^[ \t\r\n]*$/.test(row)) list.push(JSON.parse(row));
+        row = "";
+        start = i + 1;
+        if (c === "]") {
+          list = null;
+          depth--;
+        }
+      } else if (c === "}" || c === "]") {
+        if (list && depth === 4) throw new SyntaxError("Invalid asset index array");
+        depth--;
+      }
+    }
+    if (list) row += text.slice(start);
+    else header += text.slice(start);
+  }
+  if (list) throw new SyntaxError("Truncated asset index array");
+  const state = JSON.parse(header.replace(/^\uFEFF/, ""));
+  for (const project of Object.values(state?.projects || {})) {
+    if (!project || typeof project !== "object") continue;
+    for (const key of ["folders", "assets"]) {
+      if (Array.isArray(project[key])) project[key] = arrays[project[key][0]];
+    }
+  }
+  return normalizeState(state);
+}
+
+async function writeIndex(filePath, state) {
+  const file = await fs.open(filePath, "wx");
+  try {
+    let chunk = '{"schemaVersion":' + JSON.stringify(state.schemaVersion) + ',"projects":{';
+    let first = true;
+    for (const [id, { assets, ...metadata }] of Object.entries(state.projects)) {
+      chunk += (first ? "" : ",") + JSON.stringify(id) + ':{';
+      first = false;
+      const fields = JSON.stringify(metadata).slice(1, -1);
+      chunk += (fields ? fields + "," : "") + '"assets":[';
+      let comma = "";
+      for (const asset of assets) {
+        chunk += comma + (JSON.stringify(asset) ?? "null");
+        comma = ",";
+        if (chunk.length >= INDEX_CHUNK_SIZE) {
+          await file.writeFile(chunk, "utf8");
+          chunk = "";
+        }
+      }
+      chunk += "]}";
+    }
+    await file.writeFile(chunk + "}}\n", "utf8");
+  } finally {
+    await file.close();
+  }
+}
+
 export class PersistentAssetIndex {
   constructor({ filePath }) {
     if (!filePath) throw new Error("Asset index path is required");
@@ -63,8 +147,7 @@ export class PersistentAssetIndex {
   async load() {
     if (this.state) return this.state;
     if (!this.loadPromise) {
-      this.loadPromise = fs.readFile(this.filePath, "utf8")
-        .then((raw) => normalizeState(JSON.parse(raw.replace(/^\uFEFF/, ""))))
+      this.loadPromise = readIndex(this.filePath)
         .catch((error) => { if (error.code === "ENOENT") return emptyState(); throw error; })
         .then((state) => {
           this.state = state;
@@ -222,7 +305,7 @@ export class PersistentAssetIndex {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
     const temporary = path.join(path.dirname(this.filePath), `.${path.basename(this.filePath)}.${process.pid}.${randomUUID()}.tmp`);
     try {
-      await fs.writeFile(temporary, `${JSON.stringify(state)}\n`, "utf8");
+      await writeIndex(temporary, state);
       await fs.rename(temporary, this.filePath);
     } finally {
       await fs.rm(temporary, { force: true }).catch(() => {});

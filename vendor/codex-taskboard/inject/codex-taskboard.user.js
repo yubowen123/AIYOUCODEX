@@ -1285,7 +1285,15 @@
     if (!mount) return;
     const { surface } = mount;
 
-    if (page.parentElement !== surface) surface.appendChild(page);
+    if (page.parentElement !== surface) {
+      // The native layout can change docks during a toggle. Re-appending a
+      // connected iframe navigates it, losing the in-progress board draft.
+      if (page.isConnected && surface.isConnected && typeof surface.moveBefore === "function") {
+        surface.moveBefore(page, null);
+      } else {
+        surface.appendChild(page);
+      }
+    }
     page.hidden = false;
     syncPanelHeaderInset();
     watchPanelLayout();

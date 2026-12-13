@@ -1,6 +1,6 @@
 # macOS 完整离线安装包
 
-在「关于本机」查看处理器：显示 **英特尔 / Intel** 就选 `intel-x64`，显示 **Apple 芯片（M 系列）** 就选 `apple-silicon-arm64`。两种安装包均需 macOS 14 或更新版本。先安装并登录[官方 ChatGPT 桌面端](https://chatgpt.com/download/)（[系统要求](https://help.openai.com/en/articles/9275200-downloading-the-chatgpt-macos-app)），再解压对应的 ZIP，双击 `安装 AIYOUcodex.command`。安装完成后从 Spotlight 或 `~/Applications/AIYOUcodex.app` 启动。
+在「关于本机」查看处理器：显示 **英特尔 / Intel** 就选 `intel-x64`，显示 **Apple 芯片（M 系列）** 就选 `apple-silicon-arm64`。两种安装包均需 macOS 13.5 或更新版本。先安装并登录[官方 ChatGPT 桌面端](https://chatgpt.com/download/)（[系统要求](https://help.openai.com/en/articles/9275200-downloading-the-chatgpt-macos-app)），再解压对应的 ZIP，双击 `安装 AIYOUcodex.command`。安装完成后从 Spotlight 或 `~/Applications/AIYOUcodex.app` 启动。
 
 [GitHub Actions](https://github.com/yubowen123/AIYOUCODEX/actions/workflows/macos-offline.yml) 里，成功的构建提供两种 ZIP 和各自的 SHA-256 校验文件。下载 Actions 构建产物需要登录 GitHub。
 

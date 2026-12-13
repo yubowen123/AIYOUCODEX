@@ -63,6 +63,11 @@ test("Windows public installer creates a user-local runtime and login shortcuts"
     const config = JSON.parse(await readFile(path.join(installDir, "windows", "config.json"), "utf8"));
     assert.equal(path.resolve(config.nodePath), path.resolve(process.execPath));
     assert.equal(config.port, 9231);
+    await access(path.join(installDir, "themes", "active-theme.js"));
+    const themeCatalog = JSON.parse(await readFile(path.join(installDir, "themes", "catalog.json"), "utf8"));
+    for (const id of ["mecha-control", "pink-candy", "beach-vacation"]) {
+      assert.ok(themeCatalog.entries.some(theme => theme.id === id), id);
+    }
     await access(path.join(startupDir, "AIYOUcodex.lnk"));
     await access(path.join(startMenuDir, "AIYOUcodex.lnk"));
 

@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-12-12.1-navigation-rail";
+  const RUNTIME_VERSION = "2026-12-13.6-lazy-search";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -157,13 +157,16 @@
   let workspaceFolderMessage = "";
   let observer = null;
   let syncTimer = null;
+  let historySyncTimer = null;
   let syncing = false;
+  let nativeSourceAvailability = null;
   let lastSyncAt = null;
   let syncCount = 0;
   let componentErrors = {};
   const snapshotSignatures = new Map();
   let anchorRetryTimer = null;
   let previews = new Map();
+  let previewActivityByThread = null;
   let shortcutSources = new Map();
   const shortcutRoots = new WeakSet();
   let shortcutSourcesMissingSince = 0;
@@ -288,6 +291,11 @@
   let activeSectionTab = null;
   let activeFolderId = null;
   let folderSearchQuery = "";
+  let folderSearchDraft = "";
+  let folderSearchTimer = null;
+  let folderSearchComposing = false;
+  const folderSearchSegmenter = new Intl.Segmenter("zh", { granularity: "word" });
+  let folderSearchTermsCache = { query: null, terms: [] };
   let layaSearchStatus = { ready: false, enabled: false, message: "正在检查本地部署" };
   let layaSearchResults = null;
   let layaSearchSequence = 0;
@@ -332,6 +340,7 @@
   let threadStatuses = {};
   let openStatusButton = null;
   let hoveredPreviewRow = null;
+  let previewHoverFrame = null;
   try {
     const savedShortcutSettings = JSON.parse(localStorage.getItem(SHORTCUT_SETTINGS_STORAGE_KEY) || "null");
     if (savedShortcutSettings && typeof savedShortcutSettings === "object") {
@@ -1716,9 +1725,15 @@
       #${FOLDER_SWITCHER_ID} .codex-sidebar-laya-search button[aria-checked="true"] { border-color:#66bba2; background:#66bba222; }
       #${FOLDER_SWITCHER_ID} .codex-sidebar-laya-search button:disabled { opacity:.45; cursor:default; }
       #${FOLDER_SWITCHER_ID} [data-laya-search-status] { flex:1; min-width:0; opacity:.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-      #${FOLDER_SWITCHER_ID} [data-laya-search-evidence] { font-size:11px; max-height:210px; overflow:auto; border-top:1px solid #64748b33; margin-top:5px; }
-      #${FOLDER_SWITCHER_ID} [data-laya-search-evidence] button { text-align:left; color:inherit; background:none; border:0; padding:7px 0 2px; cursor:pointer; font-weight:600; }
-      #${FOLDER_SWITCHER_ID} [data-laya-search-evidence] p { margin:0 0 7px; opacity:.75; line-height:1.5; overflow-wrap:anywhere; }
+      #${FOLDER_SWITCHER_ID} [data-laya-search-evidence] { font-size:11px; margin-top:7px; border-top:1px solid var(--aiyou-card-border,var(--color-border-default,color-mix(in srgb, currentColor 12%, transparent))); }
+      #${FOLDER_SWITCHER_ID} [data-laya-search-evidence] summary { padding:9px 2px; cursor:pointer; font-weight:600; color:inherit; }
+      #${FOLDER_SWITCHER_ID} [data-laya-search-evidence-list] { max-height:320px; overflow:auto; overscroll-behavior:contain; display:grid; gap:7px; padding-bottom:4px; }
+      #${FOLDER_SWITCHER_ID} [data-laya-search-hit] { border:1px solid var(--aiyou-card-border,var(--color-border-default,color-mix(in srgb, currentColor 12%, transparent))); border-radius:var(--aiyou-radius-card,var(--aiyou-card-radius,10px)); background:var(--aiyou-fill-card,var(--aiyou-fill-control,var(--aiyou-surface,var(--color-background-control-opaque,Canvas)))); color:var(--aiyou-text,var(--color-text-primary,CanvasText)); padding:9px; min-width:0; }
+      #${FOLDER_SWITCHER_ID} [data-laya-search-evidence] button { display:block; width:100%; text-align:left; color:inherit; background:none; border:0; padding:0 0 4px; cursor:pointer; font:inherit; font-weight:600; overflow-wrap:anywhere; }
+      #${FOLDER_SWITCHER_ID} [data-laya-search-evidence] button:focus-visible { outline:2px solid var(--color-token-accent-foreground, Highlight); outline-offset:2px; border-radius:4px; }
+      #${FOLDER_SWITCHER_ID} [data-laya-search-evidence] p { margin:3px 0; line-height:1.5; overflow-wrap:anywhere; }
+      #${FOLDER_SWITCHER_ID} [data-laya-search-hit-source], #${FOLDER_SWITCHER_ID} [data-laya-search-hit-excerpt] { opacity:.75; }
+      #${FOLDER_SWITCHER_ID} [data-laya-search-hit-reasons] { margin:4px 0; padding-left:16px; line-height:1.5; }
       #${FOLDER_SWITCHER_ID} .codex-sidebar-folder-search-row {
         display: grid;
         min-width: 0;
@@ -2902,11 +2917,11 @@
     const tags = card.querySelector(`.${TAGS_CLASS}`);
     const titleValue = row.getAttribute("data-app-action-sidebar-thread-title") || "未命名对话";
     const summaryValue = preview?.summary || "正在提炼本次对话的核心内容…";
-    title.textContent = titleValue;
-    title.title = titleValue;
-    time.textContent = preview?.lastCommunication || "正在读取时间";
-    summary.textContent = summaryValue;
-    summary.title = summaryValue;
+    setTextIfChanged(title, titleValue);
+    if (title.title !== titleValue) title.title = titleValue;
+    setTextIfChanged(time, preview?.lastCommunication || "正在读取时间");
+    setTextIfChanged(summary, summaryValue);
+    if (summary.title !== summaryValue) summary.title = summaryValue;
 
     const subjectFallback = titleValue
       .replace(/^(创建|构建|优化|更新|安装|调研|查找|梳理|整理|生成|制作)+/u, "")
@@ -3604,6 +3619,14 @@
     return showWorkspaceSection(panel);
   }
 
+  function readNativeConversationRegistry(atom, scopes) {
+    const node = scopes.get(atom.scope.id);
+    // Newer Codex signals belong to the AppScope graph. Older providers
+    // expose the same read operation through their atom store.
+    const reader = typeof node?.graph?.get === "function" ? node.graph : node?.store;
+    return typeof reader?.get === "function" ? reader.get(atom.resolve(node, scopes)) : null;
+  }
+
   function nativeConversationManagers() {
     const atom = window.__aiyouNativeRemoteCatalogAdapter__?.atom;
     if (!atom?.scope?.id || typeof atom.resolve !== "function") return [];
@@ -3612,12 +3635,122 @@
     const queue = key ? [root[key]] : [];
     for (let count = 0; queue.length && count < 256; count++) {
       const fiber = queue.shift(), scopes = fiber?.memoizedProps?.value;
-      const node = scopes instanceof Map && scopes.get(atom.scope.id);
-      if (node?.store) { const managers = node.store.get(atom.resolve(node, scopes)); if (Array.isArray(managers)) return managers; }
+      if (scopes instanceof Map) {
+        const managers = readNativeConversationRegistry(atom, scopes);
+        if (Array.isArray(managers)) return managers;
+      }
       if (fiber?.child) queue.push(fiber.child);
       if (fiber?.sibling) queue.push(fiber.sibling);
     }
     return [];
+  }
+
+  async function nativeConversationService(hostId) {
+    // The registry remains host-scoped across Vite and Rspack host builds.
+    try {
+      const manager = nativeConversationManagers().find(value => value.getHostId?.() === hostId);
+      if (manager) return manager;
+    } catch { /* A stale metadata adapter must not block fresh discovery. */ }
+    const cacheKey = "__aiyouNativeConversationActionAtoms__";
+    if (!window[cacheKey]) window[cacheKey] = (async () => {
+      const known = [...document.querySelectorAll('link[rel="modulepreload"]')].map(node => node.href)
+        .concat(performance.getEntriesByType("resource").map(entry => entry.name));
+      const candidates = new Set(known.filter(url => /\/app-(?:initial|shared)-[a-f0-9]+\.js$/.test(url)));
+      const entry = [...document.scripts].map(node => node.src).find(url => /\/assets\/index-[a-f0-9]+\.js$/.test(url));
+      const read = async url => {
+        const parsed = new URL(url, location.href);
+        const page = new URL(location.href);
+        if (parsed.protocol !== page.protocol || parsed.host !== page.host || !/^\/assets\/[\w.-]+\.js$/.test(parsed.pathname)) throw new Error("原生会话模块地址无效");
+        const response = await fetch(parsed.href);
+        if (!response.ok) throw new Error("原生会话模块暂不可读");
+        return response.text();
+      };
+      const atoms = [];
+      const addAtom = atom => {
+        if (atom?.scope?.id && typeof atom.resolve === "function" && !atoms.includes(atom)) atoms.push(atom);
+      };
+      const isHostSelector = value => {
+        if (typeof value !== "function") return false;
+        const body = Function.prototype.toString.call(value);
+        return /\.forHost\s*(?:\?\.)?\s*\(/.test(body) && /\.rpc\b/.test(body);
+      };
+      // Rspack's already-loaded ESM entry exports its runtime rather than
+      // individual atoms. Read only executed selector modules from that runtime
+      // cache: requiring arbitrary factories or calling the selector itself can
+      // start native watchers / create a pending RPC proxy as a side effect.
+      const entries = [...new Set([...document.scripts].map(node => node.src))].filter(url => {
+        try {
+          const parsed = new URL(url, location.href), page = new URL(location.href);
+          return parsed.protocol === page.protocol && parsed.host === page.host && /^\/assets\/[\w.-]+\.js$/.test(parsed.pathname);
+        } catch { return false; }
+      }).slice(0, 8);
+      for (const url of entries) {
+        const source = await read(url);
+        if (!source.includes("__webpack_require__")) continue;
+        const runtime = (await import(url)).__webpack_require__;
+        if (typeof runtime !== "function" || !runtime.c || !runtime.m) continue;
+        for (const [id, cached] of Object.entries(runtime.c).slice(0, 8192)) {
+          if (!isHostSelector(runtime.m[id])) continue;
+          for (const value of Object.values(cached?.exports || {})) addAtom(value);
+        }
+        if (atoms.length) return atoms;
+      }
+      // The new bootstrap only preloads app-shared. Follow its bounded main
+      // entry reference to find app-initial without hardcoding build hashes.
+      if (entry && ![...candidates].some(url => /\/app-initial-/.test(url))) {
+        const entrySource = await read(entry);
+        const main = entrySource.match(/\.\/app-main-[a-f0-9]+\.js/)?.[0];
+        if (main) {
+          const mainUrl = new URL(main, entry).href;
+          const mainSource = await read(mainUrl);
+          const initial = mainSource.match(/\.\/app-initial-[a-f0-9]+\.js/)?.[0];
+          if (initial) candidates.add(new URL(initial, mainUrl).href);
+        }
+      }
+      for (const url of [...candidates].sort((a, b) => Number(/\/app-initial-/.test(b)) - Number(/\/app-initial-/.test(a)))) {
+        const source = await read(url);
+        const module = await import(url);
+        const aliases = new Map([...source.matchAll(/(?:^|[,;{}])([\w$]+) as ([\w$]+)/g)].map(match => [match[1], match[2]]));
+        const legacy = source.match(/getAll\(\)\{return this\.scope\.get\(([\w$]+)\)\}getDefault\(/)?.[1];
+        const symbols = new Set(legacy ? [legacy] : []);
+        // Inspect only the native host-routing selector's referenced atoms,
+        // never resolve the thousands of unrelated exported application atoms.
+        for (const value of Object.values(module)) {
+          if (!isHostSelector(value)) continue;
+          const body = Function.prototype.toString.call(value);
+          for (const match of body.matchAll(/\.get\(([\w$]+)\)/g)) symbols.add(match[1]);
+        }
+        for (const symbol of symbols) {
+          const atom = module[aliases.get(symbol)];
+          addAtom(atom);
+        }
+        if (atoms.length) break;
+      }
+      if (!atoms.length) throw new Error("当前 Codex 的原生会话服务尚未识别");
+      return atoms;
+    })().catch(error => { delete window[cacheKey]; throw error; });
+    const atoms = await window[cacheKey];
+    const root = document.getElementById("root");
+    const key = root && Object.keys(root).find(value => value.startsWith("__reactContainer"));
+    const queue = key ? [root[key]] : [];
+    for (let count = 0; queue.length && count < 256; count++) {
+      const fiber = queue.shift(), scopes = fiber?.memoizedProps?.value;
+      if (scopes instanceof Map) for (const atom of atoms) {
+        try {
+          const registry = readNativeConversationRegistry(atom, scopes);
+          const service = Array.isArray(registry)
+            ? registry.find(value => value.getHostId?.() === hostId)
+            : typeof registry?.forHost === "function" ? registry.forHost(hostId) : null;
+          // Never fall back to a different host, even when UUIDs are identical.
+          if (typeof service?.archiveConversation === "function" && typeof service?.setThreadTitle === "function") return service;
+        } catch { /* An unready provider can coexist with the current scope. */ }
+      }
+      if (fiber?.child) queue.push(fiber.child);
+      if (fiber?.sibling) queue.push(fiber.sibling);
+    }
+    // Allow a subsequent action to discover a replaced or newly loaded scope.
+    delete window[cacheKey];
+    throw new Error("原生会话服务尚未连接，请稍后重试");
   }
 
   function conversationIdentity(target) {
@@ -3628,7 +3761,7 @@
 
   async function applyConversationAction(target, action, value) {
     const identity = conversationIdentity(target);
-    const manager = nativeConversationManagers().find(manager => manager.getHostId?.() === identity.hostId);
+    const manager = ["rename", "archive"].includes(action) ? await nativeConversationService(identity.hostId) : null;
     if (action === "pin") {
       const host = await nativeProjectHost();
       if (typeof host.pinnedThreads?.set !== "function" || typeof host.pinnedThreads?.list !== "function") throw new Error("原生置顶服务尚未加载");
@@ -3657,7 +3790,8 @@
       if (typeof manager?.archiveConversation !== "function") throw new Error("原生归档服务尚未加载");
       // Use the native lifecycle (including running-thread coordination). A card
       // archive must never delete a user's managed checkout as a side effect.
-      await manager.archiveConversation(identity.threadId,{useAppServerPins:true,cleanupWorktree:false,source:"aiyou_sidebar_context_menu"});
+      const archived = await manager.archiveConversation(identity.threadId,{useAppServerPins:true,cleanupWorktree:false,source:"aiyou_sidebar_context_menu"});
+      if (archived === false) throw new Error("归档状态尚未确认，请刷新核对");
       archivedConversationIds.add(identity.id);
       nativeRecentCatalog.delete(identity.id);
       setRecentCatalog(recentCatalog);
@@ -4053,7 +4187,7 @@
     return { ok: true, visible: customShortcutPageIsVisible(), created: record.created };
   }
 
-  function currentCodexTaskContext() {
+  function activeCodexRouteContext() {
     // Retained tabs may leave no selected native sidebar row. Resolve the active
     // page's route, never a hidden tab or a conversation title match.
     const page = document.querySelector('[data-app-shell-active-page="true"]');
@@ -4070,6 +4204,12 @@
       // A known active route that is not local must not inherit a stale sidebar selection.
       if (typeof route.pathname === "string") return { threadId: "", threadTitle: "" };
     }
+    return null;
+  }
+
+  function currentCodexTaskContext() {
+    const routeContext = activeCodexRouteContext();
+    if (routeContext) return routeContext;
     const active = document.querySelector('[data-app-action-sidebar-thread-active="true"], [data-app-action-sidebar-thread-selected="true"], [data-app-action-sidebar-thread-row][aria-current="page"]');
     return {
       threadId: normalizedThreadId(active?.getAttribute("data-app-action-sidebar-thread-id") || ""),
@@ -6840,9 +6980,9 @@
     const navigation = sidebar?.querySelector('[data-app-action-sidebar-scroll]')
       ?.closest('nav, [role="navigation"]') || sidebar;
     return Array.from(navigation?.querySelectorAll("button") || []).find((button) =>
-      nativeSidebarSourceAvailable(button)
-      && !button.closest(`#${SHORTCUT_GRID_ID}, #${SECTION_TABS_ID}, #${FOLDER_SWITCHER_ID}, [data-app-action-sidebar-thread-id], [data-app-action-sidebar-section-heading], footer, [role="contentinfo"]`)
-      && shortcutLabel(button) === canonicalName,
+      !button.closest(`#${SHORTCUT_GRID_ID}, #${SECTION_TABS_ID}, #${FOLDER_SWITCHER_ID}, [data-app-action-sidebar-thread-id], [data-app-action-sidebar-section-heading], footer, [role="contentinfo"]`)
+      && shortcutLabel(button) === canonicalName
+      && nativeSidebarSourceAvailable(button),
     );
   }
 
@@ -6860,13 +7000,29 @@
     // The host retains product headers and scrollers with display:none. Our
     // own concealed headings/panels remain valid action sources, however.
     const ownedHidden = '[data-aiyou-rail-native-source], [data-codex-sidebar-shortcut-source-hidden], [data-codex-sidebar-shortcut-source-group-hidden], [data-codex-sidebar-section-heading-hidden], [data-codex-sidebar-section-panel], [data-codex-sidebar-folder-panel], [data-codex-sidebar-folder-heading-hidden], [data-codex-sidebar-pinned-outside-hidden], [data-codex-sidebar-recent-native-hidden], [data-codex-sidebar-priority-native-hidden], [data-codex-sidebar-native-alias-hidden], [data-codex-sidebar-semantic-duplicate-hidden]';
+    if (!node?.isConnected) return false;
+    const visited = [];
+    let available = true;
     for (let current = node; current; current = current.parentElement) {
-      if (current.matches('[data-app-shell-active-page="false"]')) return false;
+      const cached = nativeSourceAvailability?.get(current);
+      if (cached !== undefined) {
+        available = cached;
+        break;
+      }
+      if (nativeSourceAvailability) visited.push(current);
+      if (current.getAttribute("data-app-shell-active-page") === "false") {
+        available = false;
+        break;
+      }
       if (current.matches(ownedHidden)) continue;
       const style = getComputedStyle(current);
-      if (current.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+      if (current.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") {
+        available = false;
+        break;
+      }
     }
-    return Boolean(node?.isConnected);
+    for (const current of visited) nativeSourceAvailability.set(current, available);
+    return available;
   }
 
   function nativeSidebarContentRoot() {
@@ -7029,12 +7185,12 @@
     // navigation groups after a host update. Never remove React-owned nodes.
     const overflowGroup = overflowButton || null;
     const navigationButtons = navigationGroup ? shortcutGroupButtons(navigationGroup)
-      : ["拉取请求", "站点", "已安排", "插件", "项目管理"].map(findNativeShortcutButton).filter(Boolean);
+      : ["拉取请求", "站点", "已安排", "插件", "任务大厅", "项目管理"].map(findNativeShortcutButton).filter(Boolean);
     const sourceItems = [
       { name: "新对话", button: newConversation, quickButton },
       ...navigationButtons.map((button) => ({ name: shortcutLabel(button), button, quickButton: null })),
     ].filter((item, index, values) => item.name && values.findIndex((candidate) => candidate.name === item.name) === index);
-    const builtInItems = sourceItems.filter((item) => !HIDDEN_SHORTCUT_NAMES.has(item.name) && item.name !== "项目管理");
+    const builtInItems = sourceItems.filter((item) => !HIDDEN_SHORTCUT_NAMES.has(item.name) && !["项目管理", "任务大厅"].includes(item.name));
     const catalogItems = orderedShortcuts([
       ...builtInItems.slice(0, 1),
       ...managedItems,
@@ -7068,7 +7224,7 @@
     }
     // Own built-in artwork: native nodes may carry hidden/mask/size styles.
     const builtInIcon = {
-      "新对话": "newChat", "项目管理": "project", "Agent 工作区": "agent",
+      "新对话": "newChat", "任务大厅": "project", "项目管理": "project", "Agent 工作区": "agent",
       "Skills 分组": "skills", "资产控制台": "assets", "模型竞技场": "arena",
       "拉取请求": "pullRequest", "已安排": "scheduled", "插件": "plugins", "站点": "sites",
     }[name];
@@ -7085,6 +7241,7 @@
     button.dataset.codexSidebarShortcutCard = "true";
     button.dataset.codexSidebarShortcutName = item.name;
     button.dataset.codexShortcutSortKey = shortcutItemKey(item);
+    if (item.id === "project-management") button.setAttribute("aria-controls", "codex-taskboard-page");
     if (item.url) button.dataset.codexSidebarShortcutUrl = item.url;
     if (item.kind === "settings") button.dataset.codexSidebarShortcutSettings = "true";
     if (item.custom) button.dataset.codexSidebarShortcutCustom = item.id;
@@ -7176,7 +7333,7 @@
       || item.button.getAttribute("data-active") === "true"
       || state === "open" || state === "active" || state === "selected";
     button.dataset.active = String(active);
-    if (item.name === "项目管理") {
+    if (item.name === "任务大厅" || item.name === "项目管理") {
       button.setAttribute("aria-expanded", String(active));
       button.setAttribute("aria-controls", "codex-taskboard-page");
     }
@@ -7492,10 +7649,17 @@
         .find((candidate) => !candidate.closest(`#${SECTION_TABS_ID}`) && sectionLabel(candidate) === canonicalName);
     if (!button) return null;
     const section = nativeSection || button.closest("[data-app-action-sidebar-section], section");
-    let heading = button.parentElement;
-    while (heading && heading.parentElement !== section
-      && !heading.classList.contains("group/nav-section-title")) heading = heading.parentElement;
-    if (!heading || !section) return null;
+    if (!section) return null;
+    // In newer shells the section's first child wraps both the heading and
+    // the list. Never conceal the shared container or proxy its row actions.
+    const content = `[role="list"], [data-sidebar-nav-list], [data-app-action-sidebar-project-row], [data-app-action-sidebar-project-list-id], ${ROW_SELECTOR}, #${FOLDER_SWITCHER_ID}`;
+    let heading = button;
+    while (heading.parentElement && heading.parentElement !== section) {
+      const parent = heading.parentElement;
+      if (parent.matches(content) || parent.querySelector(content)) break;
+      heading = parent;
+      if (heading.classList.contains("group/nav-section-title")) break;
+    }
     return { name: canonicalName, button, heading, section, panelHost: null, actions: null };
   }
 
@@ -7544,10 +7708,10 @@
       ...Array.from(document.querySelectorAll("button[data-app-action-sidebar-project-create]")),
     ]);
     return Array.from(candidates).filter((button) => {
-      if (!isNativeSidebarActionSource(button) || button.closest(ROW_SELECTOR)) return false;
+      if (button.closest(ROW_SELECTOR)) return false;
       const label = normalizedNativeLabel(button.getAttribute("aria-label") || button.title || button.textContent);
-      return (sidebar?.contains(button) && labels.has(label))
-        || button.hasAttribute("data-app-action-sidebar-project-create");
+      return (labels.has(label) || button.hasAttribute("data-app-action-sidebar-project-create"))
+        && isNativeSidebarActionSource(button);
     });
   }
 
@@ -7587,9 +7751,9 @@
   }
 
   function isNativeSidebarActionSource(button) {
-    return Boolean(nativeSidebarSourceAvailable(button) && !button.closest(
+    return Boolean(button && !button.closest(
       `[data-codex-native-action-proxies], #${SECTION_TABS_ID}, #${FOLDER_SWITCHER_ID}, #${SHORTCUT_GRID_ID}, #${SHORTCUT_SETTINGS_ID}, #${SKILL_ORGANIZER_ID}, [data-codex-workspace-side-panel]`,
-    ));
+    ) && nativeSidebarSourceAvailable(button));
   }
 
   function nativePrioritySource() {
@@ -7610,9 +7774,9 @@
       "添加新项目", "add new project", "create project",
     ]);
     const buttons = Array.from(root.querySelectorAll("button")).filter((button) => {
-      if (!isNativeSidebarActionSource(button)) return false;
       const label = normalizedNativeLabel(button.getAttribute("aria-label") || button.title || button.textContent);
-      return labels.has(label) || button.hasAttribute("data-app-action-sidebar-project-create");
+      return (labels.has(label) || button.hasAttribute("data-app-action-sidebar-project-create"))
+        && isNativeSidebarActionSource(button);
     });
     return Array.from(new Set([...buttons, ...nativeGlobalProjectActionButtons()]));
   }
@@ -7675,7 +7839,13 @@
       item.section.setAttribute("role", "tabpanel");
       item.section.setAttribute("aria-labelledby", `codex-sidebar-section-tab-${part}`);
       item.section.dataset.codexSidebarSectionPanel = item.name;
-      if (item.heading) item.heading.dataset.codexSidebarSectionHeadingHidden = "true";
+      if (item.heading) {
+        // A previously empty wrapper can acquire its list after expansion.
+        for (const previous of item.section.querySelectorAll("[data-codex-sidebar-section-heading-hidden]")) {
+          if (previous !== item.heading) previous.removeAttribute("data-codex-sidebar-section-heading-hidden");
+        }
+        item.heading.dataset.codexSidebarSectionHeadingHidden = "true";
+      }
       if (syncNative && !item.virtual) {
         const keepMountedForVirtualTab = activeSectionTab === "中断" && item.name === "最近";
         setNativeSectionExpanded(item, selected || keepMountedForVirtualTab);
@@ -7925,7 +8095,8 @@
     if (!recent?.section?.isConnected || !container) return;
     const available = recentCatalog
       .filter((entry) => !pinnedThreadIds.has(normalizedThreadId(entry.threadId)))
-      .sort((a, b) => threadActivityTime(b.threadId, b.updatedAt) - threadActivityTime(a.threadId, a.updatedAt));
+      .map((entry) => ({ entry, activity: threadActivityTime(entry.threadId, entry.updatedAt) }))
+      .sort((a, b) => b.activity - a.activity);
     const entries = available.slice(0, recentVisibleCount);
     let list = document.getElementById(RECENT_LIST_ID);
     if (!entries.length && !subagentThreadIds.size && !archivedConversationIds.size) {
@@ -7948,14 +8119,14 @@
       list.className = "flex flex-col";
       container.appendChild(list);
     }
-    const signature = `${available.length}:` + entries.map((entry) => `${entry.threadId}:${threadActivityTime(entry.threadId, entry.updatedAt)}:${entry.title}`).join("\n");
+    const signature = `${available.length}:` + entries.map(({ entry, activity }) => `${entry.threadId}:${activity}:${entry.title}`).join("\n");
     const currentOrder = Array.from(list.querySelectorAll("[data-codex-sidebar-recent-row]"))
       .map((row) => normalizedThreadId(row.getAttribute("data-app-action-sidebar-thread-id")))
       .join("\n");
-    const expectedOrder = entries.map((entry) => normalizedThreadId(entry.threadId)).join("\n");
+    const expectedOrder = entries.map(({ entry }) => normalizedThreadId(entry.threadId)).join("\n");
     if (list.dataset.signature !== signature || currentOrder !== expectedOrder) {
       list.dataset.signature = signature;
-      list.replaceChildren(...entries.map((entry) => createCatalogThreadRow(entry, "recent")));
+      list.replaceChildren(...entries.map(({ entry }) => createCatalogThreadRow(entry, "recent")));
       if (available.length > entries.length) {
         const more = document.createElement("button");
         more.type = "button";
@@ -8101,8 +8272,7 @@
     for (const [id] of remoteProjectCatalog) if (!projects.has(id)) projects.set(id, []);
     return Array.from(projects, ([id, sourceEntries]) => {
       if (excludedIds.has(id)) return null;
-      const { entries: catalogEntries } = dedupeFolderCatalogEntries(sourceEntries
-        .filter((entry) => !pinnedThreadIds.has(normalizedThreadId(entry.threadId))));
+      const { entries: catalogEntries } = dedupeFolderCatalogEntries(sourceEntries);
       const remote = remoteProjectCatalog.get(id);
       const label = remote?.label || localProjectCatalog.get(id)?.label || sourceEntries.find((entry) => entry.projectName)?.projectName || id;
       const lastUsed = catalogEntries.reduce((latest, entry) => {
@@ -8142,19 +8312,15 @@
       while (listRoot && listRoot.getAttribute("role") !== "list") listRoot = listRoot.parentElement;
       if (!id || !label || !folder || !listRoot) return [];
       const panelHost = topLevelPanelHost(folder, listRoot);
-      const actionButtons = Array.from(row.querySelectorAll("button")).filter((button) =>
-        isNativeSidebarActionSource(button) && (isProjectActionsLabel(button.getAttribute("aria-label"), label)
-          || isFolderCreateLabel(button.getAttribute("aria-label"), label)),
-      );
+      const actionButtons = Array.from(row.querySelectorAll("button")).filter((button) => {
+        const action = button.getAttribute("aria-label");
+        return (isProjectActionsLabel(action, label) || isFolderCreateLabel(action, label)) && isNativeSidebarActionSource(button);
+      });
       const rowActions = commonAncestor(actionButtons);
       const threadTitles = Array.from(folder.querySelectorAll(ROW_SELECTOR))
-        .filter((thread) => !pinnedThreadIds.has(normalizedThreadId(
-          thread.getAttribute("data-app-action-sidebar-thread-id"),
-        )))
         .map((thread) => thread.getAttribute("data-app-action-sidebar-thread-title") || "")
         .filter(Boolean);
-      const rawCatalogEntries = (searchCatalogByProject.get(id) || [])
-        .filter((entry) => !pinnedThreadIds.has(normalizedThreadId(entry.threadId)));
+      const rawCatalogEntries = searchCatalogByProject.get(id) || [];
       const { entries: catalogEntries, suppressedIds: duplicateThreadIds } = dedupeFolderCatalogEntries(rawCatalogEntries);
       const catalogTitles = catalogEntries.map((entry) => entry.title);
       const catalogLastUsed = catalogEntries.reduce((latest, entry) => {
@@ -8204,33 +8370,46 @@
       .replace(/[\s\p{P}\p{S}]+/gu, "");
   }
 
-  function fuzzyFolderScore(value, query) {
-    const text = normalizeFolderSearch(value);
-    const needle = normalizeFolderSearch(query);
-    if (!needle) return 0;
-    if (!text) return Infinity;
-    if (text === needle) return 0;
-    if (text.startsWith(needle)) return 10 + text.length - needle.length;
-    const includedAt = text.indexOf(needle);
-    if (includedAt >= 0) return 30 + includedAt + (text.length - needle.length) / 100;
-    let cursor = -1;
-    let gaps = 0;
-    for (const character of needle) {
-      const next = text.indexOf(character, cursor + 1);
-      if (next < 0) return Infinity;
-      if (cursor >= 0) gaps += next - cursor - 1;
-      cursor = next;
-    }
-    return 80 + gaps + (text.length - needle.length) / 100;
+  function ordinaryFolderSearchScore(value, query) {
+    const text = String(value || "").normalize("NFKC").toLocaleLowerCase();
+    const rawQuery = String(query || "").normalize("NFKC").toLocaleLowerCase();
+    if (!normalizeFolderSearch(rawQuery)) return 0;
+    if (folderSearchTermsCache.query !== rawQuery) folderSearchTermsCache = {
+      query: rawQuery, terms: [...folderSearchSegmenter.segment(rawQuery)]
+        .filter(part => part.isWordLike).map(part => part.segment),
+    };
+    const terms = folderSearchTermsCache.terms;
+    if (!terms.length || !terms.every(term => {
+      // A named product must match a whole name: AIYOU is not AIYOUcodex.
+      if (/^[a-z0-9_]+$/i.test(term)) {
+        const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`(^|[^a-z0-9_])${escaped}($|[^a-z0-9_])`, "i").test(text);
+      }
+      return text.includes(term);
+    })) return Infinity;
+    const needle = normalizeFolderSearch(rawQuery), compact = normalizeFolderSearch(text);
+    if (compact === needle) return 0;
+    if (compact.startsWith(needle)) return 10 + compact.length - needle.length;
+    const at = compact.indexOf(needle);
+    return at >= 0 ? 30 + at : 50 + Math.max(0, compact.length - needle.length) / 100;
+  }
+
+  function currentLayaFolderResults(query = folderSearchQuery) {
+    return layaSearchStatus.enabled && layaSearchResults?.query === query
+      && Array.isArray(layaSearchResults.results) ? layaSearchResults.results : null;
   }
 
   function rankedFolders(items, query = folderSearchQuery) {
     const needle = normalizeFolderSearch(query);
-    const semantic = layaSearchStatus.enabled && layaSearchResults?.query === query
-      ? new Map(layaSearchResults.results.map((row, index) => [row.projectId, index])) : new Map();
+    const results = currentLayaFolderResults(query);
+    const semantic = new Map((results || []).map((row, index) => [row.projectId, index]));
     return items
       .map((item) => ({ ...item, searchScore: needle
-        ? Math.min(fuzzyFolderScore(item.searchText, needle), semantic.has(item.id) ? 50 + semantic.get(item.id) : Infinity) : 0 }))
+        ? results !== null ? semantic.has(item.id) ? semantic.get(item.id) : Infinity
+          : Math.min(ordinaryFolderSearchScore(item.label, query),
+            ...(item.catalogEntries || []).map(entry => ordinaryFolderSearchScore(entry.title, query)),
+            ...(item.threadTitles || []).map(title => ordinaryFolderSearchScore(title, query)))
+        : 0 }))
       .filter((item) => Number.isFinite(item.searchScore))
       .sort((left, right) => needle
         ? left.searchScore - right.searchScore || right.lastUsed - left.lastUsed || left.sourceIndex - right.sourceIndex
@@ -8286,16 +8465,41 @@
   function catalogMatchesForFolder(item, query = folderSearchQuery) {
     const needle = normalizeFolderSearch(query);
     if (!needle) return [];
-    const semantic = layaSearchStatus.enabled && layaSearchResults?.query === query
-      ? layaSearchResults.results.find(row => row.projectId === item?.id) : null;
-    const hits = new Map((semantic?.hits || []).map((hit, index) => [normalizedThreadId(hit.threadId), index]));
-    const pool = semantic ? (searchCatalogByProject.get(item?.id) || item?.catalogEntries || []) : (item?.catalogEntries || []);
+    const results = currentLayaFolderResults(query);
+    const semantic = results?.find(row => row.projectId === item?.id);
+    if (results !== null && !semantic) return [];
+    const hits = new Map((semantic?.hits || []).map((hit, index) => [normalizedThreadId(hit.threadId), { index, score: hit.score }]));
+    const pool = searchCatalogByProject.get(item?.id) || item?.catalogEntries || [];
+    const folderScore = ordinaryFolderSearchScore(item?.label, query);
     return pool
-      .map((entry) => ({ ...entry, searchScore: Math.min(fuzzyFolderScore(entry.title, needle),
-        hits.has(normalizedThreadId(entry.threadId)) ? 50 + hits.get(normalizedThreadId(entry.threadId)) : Infinity) }))
+      .filter(entry => entry.projectId === item?.id)
+      .map((entry) => ({ ...entry, searchScore: results !== null
+        ? hits.get(normalizedThreadId(entry.threadId))?.index ?? Infinity
+        : Math.min(ordinaryFolderSearchScore(entry.title, query), folderScore),
+        layaHitScore: hits.get(normalizedThreadId(entry.threadId))?.score }))
       .filter((entry) => Number.isFinite(entry.searchScore))
       .sort((left, right) => left.searchScore - right.searchScore
         || Date.parse(right.updatedAt || "") - Date.parse(left.updatedAt || ""));
+  }
+
+  function allFolderSearchEntries(items) {
+    const seen = new Set();
+    const entries = rankedFolders(items).flatMap(item => catalogMatchesForFolder(item))
+      .filter(entry => {
+        const key = `${entry.projectId}:${normalizedThreadId(entry.threadId)}`;
+        if (seen.has(key)) return false;
+        seen.add(key); return true;
+      });
+    return orderLayaSearchHits(entries, entry => entry.layaHitScore);
+  }
+
+  function orderLayaSearchHits(rows, scoreFor) {
+    // Scores come from one backend query and are comparable across projects.
+    // Older responders may omit a score; preserve their original slots/order.
+    const scored = rows.filter(row => Number.isFinite(scoreFor(row)))
+      .sort((left, right) => scoreFor(right) - scoreFor(left));
+    let index = 0;
+    return rows.map(row => Number.isFinite(scoreFor(row)) ? scored[index++] : row);
   }
 
   function revealFolderSearchMatch(item) {
@@ -8550,9 +8754,7 @@
       host.hidden = false;
       return;
     }
-    syncNativeActionProxies(host, () => nativeFolderActionButtons(
-      nativeFolderSources()?.items.find((candidate) => candidate.id === activeFolderId),
-    ), "folder");
+    syncNativeActionProxies(host, () => nativeFolderActionButtons(item), "folder");
     host.hidden = false;
     syncCurrentFolderNewChatButton(item);
   }
@@ -8672,6 +8874,17 @@
       const clientId = normalizedThreadId(entry.clientThreadId || entry.temporaryThreadId);
       if (isTemporaryThreadId(clientId)) catalogEntriesByClientId.set(clientId, entry);
     }
+    // The active page's exact local route can acknowledge the unique active
+    // temporary native row. Sidebar fallback, titles and preview IDs cannot.
+    const activeRouteId = normalizedThreadId(activeCodexRouteContext()?.threadId);
+    const activeTemporaryRows = nativeRows.filter(({ row, threadId }) =>
+      isTemporaryThreadId(threadId) && (row.getAttribute("data-app-action-sidebar-thread-active") === "true"
+        || row.getAttribute("aria-current") === "page"));
+    const activeEntry = item.catalogEntries.find((entry) => normalizedThreadId(entry.threadId) === activeRouteId);
+    if (activeEntry && activeTemporaryRows.length === 1
+      && !catalogEntriesByClientId.has(activeTemporaryRows[0].threadId)) {
+      catalogEntriesByClientId.set(activeTemporaryRows[0].threadId, activeEntry);
+    }
     const temporaryNativeCatalogId = new Map();
     const nativeAliasByCatalogId = new Map();
     const claimedCatalogIds = new Set();
@@ -8688,7 +8901,7 @@
     const catalogById = new Map();
     const desired = item.catalogEntries.flatMap((entry, sourceIndex) => {
       const threadId = normalizedThreadId(entry.threadId);
-      if (!threadId || pinnedThreadIds.has(threadId) || catalogById.has(threadId)) return [];
+      if (!threadId || catalogById.has(threadId)) return [];
       catalogById.set(threadId, entry);
       const listItem = nativeById.get(threadId)
         || nativeAliasByCatalogId.get(threadId)
@@ -8752,7 +8965,7 @@
     return createCatalogThreadRow(entry, "all");
   }
 
-  function ensureAllProjectsPanel(root, entries) {
+  function ensureAllProjectsPanel(root, entries, { searching = false, label = "全部项目" } = {}) {
     let panel = document.getElementById(ALL_PROJECTS_PANEL_ID);
     if (panel?.dataset.codexPreviewRuntime !== RUNTIME_TOKEN || panel?.parentElement !== root.parentElement) {
       panel?.remove();
@@ -8763,15 +8976,21 @@
       panel.setAttribute("aria-labelledby", `codex-sidebar-folder-tag-${ALL_FOLDER_ID}`);
       root.parentElement.insertBefore(panel, root.nextElementSibling);
     }
-    const signature = entries.map((entry) => `${entry.threadId}:${entry.updatedAt || ""}:${entry.title}`).join("\n");
+    const signature = `${searching}:${searching && layaSearchPending}:${label}:` + entries.map((entry) => `${entry.projectId}:${entry.threadId}:${entry.updatedAt || ""}:${entry.title}`).join("\n");
     if (panel.dataset.signature !== signature) {
       panel.dataset.signature = signature;
       const list = document.createElement("div");
       list.setAttribute("role", "list");
-      list.setAttribute("aria-label", "全部项目，按最近请求排序");
+      list.setAttribute("aria-label", searching ? `${label}，按搜索相关度排序` : "全部项目，按最近请求排序");
       list.dataset.codexSidebarAllProjectList = "true";
       list.className = "flex flex-col";
       list.replaceChildren(...entries.map(createAllProjectRow));
+      if (searching && !entries.length) {
+        const empty = document.createElement("p");
+        empty.dataset.codexSidebarSearchEmpty = "true";
+        empty.textContent = layaSearchPending ? "正在匹配历史内容…" : "没有找到匹配的对话，请尝试更具体的名称或描述。";
+        list.append(empty);
+      }
       panel.replaceChildren(list);
     }
     return panel;
@@ -8842,7 +9061,9 @@
     tag.setAttribute("aria-controls", item.id === ALL_FOLDER_ID
       ? ALL_PROJECTS_PANEL_ID
       : `codex-sidebar-folder-panel-${item.id}`);
-    tag.setAttribute("aria-label", item.id === ALL_FOLDER_ID ? "显示全部项目" : `显示文件夹 ${item.label}`);
+    tag.setAttribute("aria-label", item.id === ALL_FOLDER_ID
+      ? normalizeFolderSearch(folderSearchQuery) ? "显示全部搜索结果" : "显示全部项目"
+      : `显示文件夹 ${item.label}`);
     tag.title = item.remote ? `远程机器项目 · ${item.label}\n${item.remotePath}\n${item.hostId}` : item.label;
     tag.textContent = item.label;
     if (item.remote) {
@@ -8857,8 +9078,10 @@
   }
 
   function clearFolderSearch() {
+    clearTimeout(folderSearchTimer); folderSearchTimer = null;
     const input = document.querySelector(`#${FOLDER_SWITCHER_ID} [data-codex-sidebar-folder-search]`);
     if (input) input.value = "";
+    folderSearchDraft = "";
     folderSearchQuery = "";
     cancelLayaSearch();
     folderSearchExpansionPending = null;
@@ -8871,19 +9094,36 @@
   }
 
   function handleFolderSearchInput(event) {
-    const nextQuery = event.currentTarget.value;
+    folderSearchDraft = event.currentTarget.value;
+    clearTimeout(folderSearchTimer); folderSearchTimer = null;
+    // Invalidate in-flight responses immediately, but keep the displayed result
+    // until the draft is submitted. Background snapshots must not rewrite it.
+    cancelLayaSearch({ preserveResults: true });
+    const clear = document.querySelector(`#${FOLDER_SWITCHER_ID} [data-codex-sidebar-folder-clear]`);
+    if (clear) clear.hidden = !folderSearchDraft;
+    if (folderSearchComposing || event.isComposing) return;
+    if (!folderSearchDraft) { clearFolderSearch(); return; }
+    folderSearchTimer = setTimeout(submitFolderSearch, 2000);
+  }
+
+  function submitFolderSearch() {
+    clearTimeout(folderSearchTimer); folderSearchTimer = null;
+    if (destroyed || folderSearchComposing) return;
+    const nextQuery = folderSearchDraft;
+    if (!normalizeFolderSearch(nextQuery)) { clearFolderSearch(); return; }
     if (!normalizeFolderSearch(folderSearchQuery) && normalizeFolderSearch(nextQuery)) folderPreSearchId = activeFolderId;
     folderSearchQuery = nextQuery;
     scheduleLayaSearch();
     const items = Array.from(folderSources.values());
-    const results = rankedFolders(items, folderSearchQuery);
-    activeFolderId = results[0]?.id || null;
+    activeFolderId = ALL_FOLDER_ID;
     updateFolderSwitcherState(items);
   }
 
-  function cancelLayaSearch() {
+  function cancelLayaSearch({ preserveResults = false } = {}) {
     clearTimeout(layaSearchTimer); layaSearchTimer = null;
-    layaSearchSequence++; layaSearchResults = null; layaSearchPending = false; layaSearchNotice = "";
+    layaSearchSequence++;
+    if (!preserveResults) layaSearchResults = null;
+    layaSearchPending = false; layaSearchNotice = "";
   }
 
   function requestLayaSearch(action, data = {}) {
@@ -8916,13 +9156,15 @@
 
   function scheduleLayaSearch() {
     cancelLayaSearch();
-    if (!layaSearchStatus.enabled || !normalizeFolderSearch(folderSearchQuery)) return;
+    if (!layaSearchStatus.enabled || !normalizeFolderSearch(folderSearchQuery)
+      || folderSearchComposing || folderSearchDraft !== folderSearchQuery) return;
     const sequence = layaSearchSequence, query = folderSearchQuery;
     layaSearchPending = true;
     layaSearchTimer = setTimeout(async () => {
       try {
         const response = await requestLayaSearch("search", { query });
-        if (destroyed || sequence !== layaSearchSequence || query !== folderSearchQuery || !layaSearchStatus.enabled) return;
+        if (destroyed || sequence !== layaSearchSequence || query !== folderSearchQuery
+          || query !== folderSearchDraft || folderSearchComposing || !layaSearchStatus.enabled) return;
         if (response.status) setLayaSearchData(response.status);
         if (!response.fallback && layaSearchStatus.enabled && response.query === query) layaSearchResults = response;
         else layaSearchNotice = "已回到普通搜索";
@@ -8932,7 +9174,7 @@
       } finally {
         if (sequence === layaSearchSequence && !destroyed) { layaSearchPending = false; updateFolderSwitcherState(Array.from(folderSources.values())); }
       }
-    }, 320);
+    }, 0);
   }
 
   async function changeLayaSearch(action) {
@@ -8948,38 +9190,70 @@
 
   function updateLayaSearchUI(root, items) {
     const toggle = root.querySelector("[data-laya-search-toggle]"); if (!toggle) return;
-    toggle.disabled = !layaSearchStatus.ready || layaSearchControlPending;
+    toggle.disabled = layaSearchControlPending || (!layaSearchStatus.ready && !layaSearchStatus.canEnable);
     toggle.setAttribute("aria-checked", String(layaSearchStatus.enabled));
     toggle.textContent = `Laya 检索${layaSearchStatus.enabled ? "：开" : "：关"}`;
-    toggle.title = layaSearchStatus.ready ? "使用本地 Laya 匹配历史内容" : "只有本地 Laya 成功推理后才能开启";
+    toggle.title = layaSearchStatus.ready ? "使用本地 Laya 匹配历史内容" : layaSearchStatus.canEnable ? "点击加载本地 Laya 并检查历史索引" : "只有本地 Laya 成功推理后才能开启";
     const status = root.querySelector("[data-laya-search-status]");
     status.textContent = layaSearchControlPending ? "正在检查…" : layaSearchPending ? "正在匹配历史内容…"
       : layaSearchNotice || (layaSearchStatus.checking && !layaSearchStatus.indexReady
         ? `梳理历史 ${layaSearchStatus.progress?.scanned || 0}/${layaSearchStatus.progress?.total || 0}` : layaSearchStatus.message);
     root.querySelector("[data-laya-search-refresh]").disabled = layaSearchControlPending;
     const evidence = root.querySelector("[data-laya-search-evidence]");
-    const row = layaSearchStatus.enabled && layaSearchResults?.query === folderSearchQuery
-      ? layaSearchResults.results.find(item => item.projectId === activeFolderId) : null;
-    const item = items.find(item => item.id === activeFolderId);
-    const catalog = item ? searchCatalogByProject.get(item.id) || item.catalogEntries || [] : [];
-    const signature = JSON.stringify([row, catalog.map(entry => [entry.threadId, entry.title])]);
-    evidence.hidden = !row?.hits?.length;
+    const rows = currentLayaFolderResults() || [];
+    const seen = new Set(), best = [];
+    for (const row of rows) {
+      const item = items.find(item => item.id === row.projectId);
+      if (!item) continue;
+      const catalog = searchCatalogByProject.get(item.id) || item.catalogEntries || [];
+      for (const hit of row.hits || []) {
+        // The model cannot supply a route or title. Resolve both from the exact
+        // project/UUID pair already present in the authoritative local catalog.
+        const entry = catalog.find(entry => entry.projectId === row.projectId
+          && normalizedThreadId(entry.threadId) === normalizedThreadId(hit.threadId));
+        const key = `${row.projectId}:${normalizedThreadId(hit.threadId)}`;
+        if (!entry || !conversationRoute(entry) || seen.has(key)) continue;
+        seen.add(key); best.push({ hit, entry, projectId: row.projectId, projectName: item.label });
+      }
+    }
+    const top = orderLayaSearchHits(best, row => row.hit.score).slice(0, 3);
+    const signature = JSON.stringify([folderSearchQuery, top]);
+    evidence.hidden = !top.length;
     if (evidence.dataset.signature === signature) return;
-    evidence.dataset.signature = signature; evidence.replaceChildren();
-    for (const hit of row?.hits || []) {
-      // Link only to an authoritative catalog entry in this exact project.
-      const entry = catalog.find(entry => entry.projectId === row.projectId && normalizedThreadId(entry.threadId) === normalizedThreadId(hit.threadId));
-      if (!entry) continue;
-      const block = document.createElement("div");
+    evidence.dataset.signature = signature;
+    const summary = document.createElement("summary");
+    summary.textContent = `最匹配的 ${top.length} 条 · 匹配依据`;
+    const list = document.createElement("div"); list.dataset.layaSearchEvidenceList = "true";
+    for (const { hit, entry, projectId, projectName } of top) {
+      const block = document.createElement("div"); block.dataset.layaSearchHit = "true";
       const title = document.createElement("button"); title.type = "button"; title.textContent = entry.title;
+      title.dataset.layaSearchHitOpen = entry.threadId;
       title.title = "定位这条对话";
       title.onclick = () => {
-        selectFolder(row.projectId);
+        selectFolder(projectId);
         openAllProject(entry);
       };
-      const text = document.createElement("p"); text.textContent = hit.snippet.slice(0, 180);
-      block.append(title, text); evidence.append(block);
+      const source = document.createElement("p"); source.dataset.layaSearchHitSource = "true";
+      source.textContent = projectName + (Number.isInteger(hit.line) && hit.line > 0 ? ` · 记录第 ${hit.line} 行` : "");
+      block.append(title, source);
+      const terms = Array.isArray(hit.matchedTerms) ? hit.matchedTerms.filter(term => typeof term === "string").slice(0, 12) : [];
+      if (terms.length) {
+        const keywords = document.createElement("p"); keywords.dataset.layaSearchHitTerms = "true";
+        keywords.textContent = `命中：${terms.join("、")}`; block.append(keywords);
+      }
+      const reasons = Array.isArray(hit.matchReasons) ? hit.matchReasons.filter(reason => typeof reason === "string").slice(0, 3) : [];
+      if (reasons.length) {
+        const why = document.createElement("ul"); why.dataset.layaSearchHitReasons = "true";
+        for (const reason of reasons) {
+          const li = document.createElement("li"); li.textContent = reason.slice(0, 160); why.append(li);
+        }
+        block.append(why);
+      }
+      const text = document.createElement("p"); text.dataset.layaSearchHitExcerpt = "true";
+      text.textContent = String(hit.snippet || "").slice(0, 500);
+      block.append(text); list.append(block);
     }
+    evidence.replaceChildren(summary, list);
   }
 
   function createFolderSwitcher() {
@@ -8997,7 +9271,7 @@
     searchIcon.innerHTML = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
     const input = document.createElement("input");
     input.type = "search";
-    input.value = folderSearchQuery;
+    input.value = folderSearchDraft;
     input.placeholder = "搜索文件夹或项目";
     input.autocomplete = "off";
     input.spellcheck = false;
@@ -9006,8 +9280,22 @@
     input.setAttribute("aria-label", "搜索文件夹或项目");
     input.setAttribute("aria-controls", "codex-sidebar-folder-tags");
     input.oninput = handleFolderSearchInput;
+    input.addEventListener('compositionstart', () => {
+      folderSearchComposing = true;
+      clearTimeout(folderSearchTimer); folderSearchTimer = null;
+      cancelLayaSearch({ preserveResults: true });
+    });
+    input.addEventListener('compositionend', (event) => {
+      folderSearchComposing = false;
+      handleFolderSearchInput(event);
+    });
     input.onkeydown = (event) => {
-      if (event.key === "Escape" && input.value) {
+      if (folderSearchComposing || event.isComposing || event.keyCode === 229) return;
+      if (event.key === "Enter") {
+        event.preventDefault(); event.stopPropagation();
+        folderSearchDraft = input.value;
+        submitFolderSearch();
+      } else if (event.key === "Escape" && input.value) {
         event.preventDefault();
         clearFolderSearch();
       } else if (event.key === "ArrowDown") {
@@ -9125,7 +9413,7 @@
     const layaRefresh = document.createElement("button"); layaRefresh.type = "button"; layaRefresh.dataset.layaSearchRefresh = "true";
     layaRefresh.textContent = "检查"; layaRefresh.title = "检查本地 Laya 部署并刷新历史索引"; layaRefresh.onclick = () => changeLayaSearch("refresh");
     laya.append(layaToggle, layaStatus, layaRefresh);
-    const evidence = document.createElement("div"); evidence.dataset.layaSearchEvidence = "true"; evidence.hidden = true;
+    const evidence = document.createElement("details"); evidence.dataset.layaSearchEvidence = "true"; evidence.hidden = true; evidence.open = true;
     root.append(searchRow, laya, tags, meta, evidence);
     return root;
   }
@@ -9137,50 +9425,57 @@
     const searching = Boolean(normalizeFolderSearch(folderSearchQuery));
     if (!searching && activeFolderId !== ALL_FOLDER_ID && !items.some((item) => item.id === activeFolderId)) {
       activeFolderId = items.find((item) => item.active)?.id || ranked[0]?.id || null;
-    } else if (searching && !ranked.some((item) => item.id === activeFolderId)) {
-      activeFolderId = ranked[0]?.id || null;
+    } else if (searching && activeFolderId !== ALL_FOLDER_ID && !ranked.some((item) => item.id === activeFolderId)) {
+      activeFolderId = ALL_FOLDER_ID;
     }
-    const allSelected = !searching && activeFolderId === ALL_FOLDER_ID;
+    const allSelected = activeFolderId === ALL_FOLDER_ID;
+    // The project catalogue supplies search and ordering independently of native
+    // folder expansion. Only materialize the selected folder's conversation list.
+    let catalogPanel = null;
 
     for (const item of items) {
       const selected = item.id === activeFolderId;
       if (item.virtual) {
-        const entries = searching ? catalogMatchesForFolder(item) : item.catalogEntries;
-        const panel = ensureVirtualFolderPanel(root, item, entries);
-        panel.hidden = allSelected || !selected;
+        if (selected && !searching) catalogPanel = ensureVirtualFolderPanel(root, item, item.catalogEntries);
         continue;
       }
-      item.panelHost.hidden = allSelected || !selected;
+      item.panelHost.hidden = searching || allSelected || !selected;
       item.panelHost.dataset.codexSidebarFolderPanel = item.label;
       item.panelHost.dataset.codexSidebarFolderPanelId = item.id;
       item.folder.id = `codex-sidebar-folder-panel-${item.id}`;
       item.folder.setAttribute("aria-labelledby", `codex-sidebar-folder-tag-${item.id}`);
       item.row.dataset.codexSidebarFolderHeadingHidden = "true";
       for (const row of item.folder.querySelectorAll(ROW_SELECTOR)) {
-        const pinned = pinnedThreadIds.has(normalizedThreadId(
-          row.getAttribute("data-app-action-sidebar-thread-id"),
-        ));
         const listItem = row.closest('[role="listitem"]') || row;
-        if (pinned) listItem.dataset.codexSidebarPinnedOutsideHidden = "true";
-        else listItem.removeAttribute("data-codex-sidebar-pinned-outside-hidden");
+        // A named project includes all its conversations, including pins.
+        listItem.removeAttribute("data-codex-sidebar-pinned-outside-hidden");
       }
-      // Request every native folder behind the single visible panel. Non-empty
-      // folders mount their threads, while empty folders safely remain closed.
-      // This completes recent-use sorting and project-title search even when
-      // Codex originally rendered a populated folder in its collapsed state.
-      setNativeFolderExpanded(item);
-      if (selected) reconcileNativeFolderCatalog(item);
+      if (selected && !searching) {
+        setNativeFolderExpanded(item);
+        reconcileNativeFolderCatalog(item);
+        // Expansion and mounting the native list are separate host updates.
+        // Use the selected project's index until its rows can take over.
+        if (item.catalogEntries.length && !item.folder.querySelector(ROW_SELECTOR)) {
+          item.folder.removeAttribute("id");
+          catalogPanel = ensureVirtualFolderPanel(root, item, item.catalogEntries);
+        }
+      } else if (searching && !snapshotSignatures.has("searchCatalog") && !item.catalogEntries.length) {
+        setNativeFolderExpanded(item);
+      }
     }
 
-    const entries = allProjectEntries();
-    if (allSelected) ensureAllProjectsPanel(root, entries);
+    for (const panel of root.parentElement.querySelectorAll("[data-codex-sidebar-virtual-folder-panel]")) {
+      if (panel !== catalogPanel) panel.remove();
+    }
+    const entries = searching ? allFolderSearchEntries(items) : allSelected ? allProjectEntries() : [];
+    if (allSelected || searching) ensureAllProjectsPanel(root, searching && !allSelected
+      ? entries.filter(entry => entry.projectId === activeFolderId) : entries,
+    { searching, label: allSelected ? "全部搜索结果" : items.find(item => item.id === activeFolderId)?.label || "搜索结果" });
     else document.getElementById(ALL_PROJECTS_PANEL_ID)?.remove();
 
     const tags = root.querySelector("[data-codex-sidebar-folder-tags]");
-    const tagItems = searching
-      ? ranked
-      : [{ id: ALL_FOLDER_ID, label: "全部", lastUsed: entries[0]?.time || 0 }, ...ranked];
-    const signature = tagItems.map((item) => `${item.id}:${item.label}:${item.lastUsed}:${item.remotePath || ""}`).join("\n");
+    const tagItems = [{ id: ALL_FOLDER_ID, label: "全部", lastUsed: entries[0]?.time || 0 }, ...ranked];
+    const signature = `${searching}:` + tagItems.map((item) => `${item.id}:${item.label}:${item.lastUsed}:${item.remotePath || ""}`).join("\n");
     if (tags.dataset.signature !== signature) {
       tags.dataset.signature = signature;
       tags.replaceChildren(...tagItems.map(createFolderTag));
@@ -9193,15 +9488,12 @@
     }
 
     const input = root.querySelector("[data-codex-sidebar-folder-search]");
-    if (input.value !== folderSearchQuery) input.value = folderSearchQuery;
+    if (input.value !== folderSearchDraft) input.value = folderSearchDraft;
     const clear = root.querySelector("[data-codex-sidebar-folder-clear]");
-    clear.hidden = !folderSearchQuery;
+    clear.hidden = !folderSearchDraft;
     const result = root.querySelector("[data-codex-sidebar-folder-result]");
-    const matchingConversationCount = ranked.reduce(
-      (count, item) => count + catalogMatchesForFolder(item).length,
-      0,
-    );
-    setTextIfChanged(result, allSelected
+    const matchingConversationCount = searching ? entries.length : 0;
+    setTextIfChanged(result, allSelected && !searching
       ? `全部 ${entries.length} 个对话 · 最近请求优先`
       : !ranked.length
       ? "没有匹配的项目"
@@ -9216,13 +9508,13 @@
     moveActiveFolderActions(activeItem);
     syncCurrentFolderNewChatButton(activeItem);
     updateLayaSearchUI(root, items);
-    revealFolderSearchMatch(activeItem);
+    if (!searching) revealFolderSearchMatch(activeItem);
   }
 
-  function clearFolderEnhancement() {
+  function clearFolderEnhancement({ keepSwitcher = false } = {}) {
     restoreFolderActions();
     syncCurrentFolderNewChatButton(null);
-    document.getElementById(FOLDER_SWITCHER_ID)?.remove();
+    if (!keepSwitcher) document.getElementById(FOLDER_SWITCHER_ID)?.remove();
     document.getElementById(ALL_PROJECTS_PANEL_ID)?.remove();
     document.querySelectorAll("[data-codex-sidebar-virtual-folder-panel]").forEach((panel) => panel.remove());
     document.querySelectorAll('[data-codex-sidebar-pinned-outside-hidden="true"]').forEach((node) => {
@@ -9279,18 +9571,27 @@
       || root?.parentElement !== host
       || root?.dataset.sourceIds !== signature
       || root?.dataset.sourceMode !== sources.sourceMode
-      || ["[data-codex-sidebar-folder-sort]", "[data-codex-sidebar-project-create]", "[data-codex-sidebar-folder-new-chat]"].some((selector) =>
+      || ["[data-codex-sidebar-folder-sort]", "[data-codex-sidebar-project-create]"].some((selector) =>
         typeof root?.querySelector(selector)?.onclick !== "function")
       || sources.items.some((item) => item.virtual
         ? !folderSources.get(item.id)?.virtual
         : folderSources.get(item.id)?.row !== item.row);
     if (needsRebuild) {
-      clearFolderEnhancement();
-      root = createFolderSwitcher();
+      // Project/catalog refreshes rebuild panels, not the input being edited.
+      // Keeping its DOM node also preserves the native IME session and caret.
+      const keepSwitcher = root?.dataset.codexPreviewRuntime === RUNTIME_TOKEN
+        && root.parentElement === host
+        && typeof root.querySelector('[data-codex-sidebar-folder-search]')?.oninput === 'function'
+        && ["[data-codex-sidebar-folder-sort]", "[data-codex-sidebar-project-create]"].every((selector) =>
+          typeof root.querySelector(selector)?.onclick === 'function');
+      clearFolderEnhancement({ keepSwitcher });
+      if (!keepSwitcher) root = createFolderSwitcher();
       root.dataset.sourceIds = signature;
       root.dataset.sourceMode = sources.sourceMode;
-      if (project.virtual) host.insertBefore(root, host.firstChild);
-      else host.insertBefore(root, project.heading.nextElementSibling);
+      if (!keepSwitcher) {
+        if (project.virtual) host.insertBefore(root, host.firstChild);
+        else host.insertBefore(root, project.heading.nextElementSibling);
+      }
       folderSources = new Map(sources.items.map((item) => [item.id, item]));
       if (!activeFolderId || (activeFolderId !== ALL_FOLDER_ID && !folderSources.has(activeFolderId))) {
         activeFolderId = sources.sourceMode === "virtual"
@@ -9763,9 +10064,13 @@
 
   function handlePreviewPointerOver(event) {
     const row = event.target?.closest?.(ROW_SELECTOR);
-    if (!row) return;
+    if (!row || row === hoveredPreviewRow) return;
     hoveredPreviewRow = row;
-    scheduleSync();
+    if (previewHoverFrame != null) return;
+    previewHoverFrame = requestAnimationFrame(() => {
+      previewHoverFrame = null;
+      if (!destroyed && hoveredPreviewRow?.isConnected) syncFeature("tooltip", enhanceTooltip);
+    });
   }
 
   function handlePreviewPointerOut(event) {
@@ -9867,8 +10172,11 @@
     // mutations, then immediately resume observing native asynchronous updates.
     // Native expansion requests explicitly schedule their follow-up pass.
     observer?.disconnect();
+    // Native ancestors are shared by many candidates. Keep the visibility
+    // cache local to this synchronous pass so React's later changes are read.
+    nativeSourceAvailability = new WeakMap();
     try { renderFeatures(); lastSyncAt = Date.now(); syncCount += 1; }
-    finally { syncing = false; observeHost(); }
+    finally { nativeSourceAvailability = null; syncing = false; observeHost(); }
   }
 
   function renderFeatures() {
@@ -9887,8 +10195,8 @@
     syncFeature("sections", ensureSectionTabs);
     syncFeature("folders", ensureFolderSwitcher);
     syncFeature("history", ensureRecoveredConversationHistory);
-    const rows = visibleRows();
-    const anchor = !layoutAnchored
+    const rows = layoutAnchored ? [] : visibleRows();
+    const anchor = rows.length
       ? rows.find((row) => row.getAttribute("aria-current") === "page")
         || rows.find((row) => row.getAttribute("data-app-action-sidebar-thread-active") === "true")
         || rows.find((row) => {
@@ -9912,7 +10220,10 @@
 
   function setPreviews(items) {
     for (const preview of Array.isArray(items) ? items : []) {
-      if (preview?.key) previews.set(preview.key, preview);
+      if (preview?.key) {
+        previews.set(preview.key, preview);
+        previewActivityByThread = null;
+      }
     }
     scheduleSync();
   }
@@ -9978,11 +10289,15 @@
   function threadActivityTime(rawId, fallback = "") {
     const id = normalizedThreadId(rawId);
     const entry = recentCatalogByThread.get(id) || searchCatalogByThread.get(id);
-    let time = Math.max(Date.parse(fallback) || 0, Date.parse(entry?.updatedAt || "") || 0);
-    for (const preview of previews.values()) {
-      if (normalizedThreadId(preview.threadId) === id) time = Math.max(time, Date.parse(preview.updatedAt || "") || 0);
+    if (!previewActivityByThread) {
+      previewActivityByThread = new Map();
+      for (const preview of previews.values()) {
+        const threadId = normalizedThreadId(preview.threadId);
+        const time = Date.parse(preview.updatedAt || "") || 0;
+        if (time > (previewActivityByThread.get(threadId) || 0)) previewActivityByThread.set(threadId, time);
+      }
     }
-    return time;
+    return Math.max(Date.parse(fallback) || 0, Date.parse(entry?.updatedAt || "") || 0, previewActivityByThread.get(id) || 0);
   }
 
   function setInterruptedCatalog(items) {
@@ -10143,7 +10458,7 @@
       recent: {count:recentCatalog.length,excludedSubagents:subagentThreadIds.size,visibleSubagents:recentCatalog.filter(entry => subagentThreadIds.has(normalizedThreadId(entry.threadId))).length},
       components: {
         sidebar: state("sidebar", sidebarRoot()),
-        header: state("header", document.getElementById(USAGE_ID)),
+        header: state("header", document.getElementById(USAGE_ID) || railNativeButtons.get("usage")?.button.isConnected),
         shortcuts: state("shortcuts", document.getElementById(SHORTCUT_GRID_ID)),
         sections: state("sections", document.getElementById(SECTION_TABS_ID), nativeActivityViewOpen()),
         folders: state("folders", document.getElementById(FOLDER_SWITCHER_ID), activeSectionTab !== "项目" || emptyFolders),
@@ -10260,6 +10575,18 @@
     }, 80);
   }
 
+  function scheduleHistorySync() {
+    if (destroyed || historySyncTimer != null || !conversationHistory?.messages?.length) return;
+    historySyncTimer = setTimeout(() => {
+      historySyncTimer = null;
+      // A pending full refresh already includes history.
+      if (destroyed || syncTimer != null) return;
+      observer?.disconnect();
+      try { syncFeature("history", ensureRecoveredConversationHistory); }
+      finally { observeHost(); }
+    }, 160);
+  }
+
   function observeHost() {
     if (!destroyed && observer) observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true,
@@ -10272,6 +10599,10 @@
     const owned = `#aiyoucodex-skill-details, #${WORKSPACE_FOLDER_BUTTON_ID}, #${WORKSPACE_FOLDER_MENU_ID}, .codex-skill-context-menu, #aiyoucodex-native-shortcut-notice, #${SHORTCUT_GRID_ID}, #${SECTION_TABS_ID}, #${FOLDER_SWITCHER_ID}, #${SHORTCUT_SETTINGS_ID}, #${SKILL_ORGANIZER_ID}, #${CUSTOM_SHORTCUT_PAGE_ID}, #${ASSET_CONSOLE_PAGE_ID}, #${EFFICIENCY_PANEL_ID}, #${TASK_CONTEXT_BUTTON_ID}, #${USAGE_ID}, #${TOGGLE_ID}, #${FALLBACK_TOOLTIP_ID}, .${CARD_CONTENT_CLASS}, .${SUMMARY_CLASS}, .${STATUS_BUTTON_CLASS}`;
     if (records.some((record) => {
       const target = record.target?.nodeType === 1 ? record.target : record.target?.parentElement;
+      if (target?.closest('[data-thread-find-target="conversation"], [data-codex-composer-root]')) {
+        if (record.type === "childList" && target.closest('[data-thread-find-target="conversation"]')) scheduleHistorySync();
+        return false;
+      }
       // Product switches can change only inline display on retained sibling
       // scrollers/headers. Ignore unrelated animation style mutations.
       if (["style", "hidden", "data-app-shell-active-page"].includes(record.attributeName)) {
@@ -10350,6 +10681,7 @@
   }
 
   function destroy() {
+    clearTimeout(folderSearchTimer); folderSearchTimer = null;
     window.removeEventListener("message", onModuleFrameReady);
     for (const target of [...moduleLoadingTargets]) clearModuleLoadingState(target);
     clearInterval(moduleLoadingMotionTimer); moduleLoadingMotionTimer = null;
@@ -10382,6 +10714,8 @@
     skillOrganizerOpenTimer = null;
     observer?.disconnect();
     clearTimeout(syncTimer);
+    clearTimeout(historySyncTimer);
+    if (previewHoverFrame != null) cancelAnimationFrame(previewHoverFrame);
     clearTimeout(anchorRetryTimer);
     document.removeEventListener("pointerover", handlePreviewPointerOver, true);
     document.removeEventListener("pointerout", handlePreviewPointerOut, true);

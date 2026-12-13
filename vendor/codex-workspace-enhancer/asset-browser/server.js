@@ -2515,9 +2515,9 @@ const assetWatchers = new RecoveringAssetWatchers({
   },
 });
 
-async function ensureWatchers() {
+async function ensureWatchers(options) {
   const config = await loadConfig();
-  await assetWatchers.reconcile(config.projects.flatMap((project) => project.folders));
+  await assetWatchers.reconcile(config.projects.flatMap((project) => project.folders), options);
 }
 
 async function calibrateInitializedAssetIndexes() {
@@ -3204,10 +3204,12 @@ for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
   process.exit(0);
 });
 
-ensureWatchers().catch((error) => console.warn("Asset watcher setup:", error.message));
-// These are service lifecycle tasks, never tied to opening the library page.
-// Calibration compares stat metadata and retains cached previews for unchanged files.
-calibrateInitializedAssetIndexes().catch((error) => console.warn("Asset startup calibration:", error.message));
+// Watch before scanning so a change after a directory was enumerated cannot
+// slip through. Initial registration and calibration share one directory pass.
+ensureWatchers({ startupCalibration: true })
+  .catch((error) => console.warn("Asset watcher setup:", error.message))
+  .then(() => calibrateInitializedAssetIndexes())
+  .catch((error) => console.warn("Asset startup calibration:", error.message));
 setInterval(() => ensureWatchers().catch((error) => console.warn("Asset watcher recovery:", error.message)), 30000).unref();
 setInterval(() => calibrateInitializedAssetIndexes().catch((error) => console.warn("Asset periodic calibration:", error.message)), 10 * 60 * 1000).unref();
 

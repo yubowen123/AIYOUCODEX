@@ -169,6 +169,65 @@ test("background sync enrolls new/active threads, leaves untouched historical di
   assert.equal(path.basename((await f.folders.read()).threads[A].path), "更名");
 });
 
+test("folder sync shares one index pass across missing, compressed and partial rollouts and retries delayed files", async (t) => {
+  const f = await fixture(t);
+  const sessions = path.join(f.root, "sessions"); await mkdir(sessions);
+  const updatedAt = new Date(Date.now() + 10_000).toISOString();
+  const rows = Array.from({ length: 48 }, (_, i) => ({
+    threadId: `00000000-1111-4111-8111-${String(i).padStart(12, "0")}`, title: `会话${i}`, updatedAt,
+  }));
+  const catalog = [...rows, { threadId: A, title: "压缩记录", updatedAt }];
+  await writeFile(path.join(f.root, "session_index.jsonl"), catalog.map(({ threadId, title }) =>
+    JSON.stringify({ id: threadId, thread_name: title })).join("\n"));
+  const rollout = id => path.join(sessions, `rollout-${id}.jsonl`);
+  const header = id => JSON.stringify({ type: "session_meta", payload: { id, cwd: f.workspace } }) + "\n";
+  await writeFile(rollout(A) + ".zst", header(A));
+  await writeFile(rollout(rows[0].threadId), "");
+  await writeFile(rollout(rows[1].threadId), header(rows[1].threadId));
+  const repository = new PreviewRepository({ codexHome: f.root });
+  const rebuild = repository.rebuildIndex.bind(repository);
+  let rebuilds = 0;
+  repository.rebuildIndex = async () => { rebuilds++; await rebuild(); };
+  const sync = createConversationFolderSync({ folders: f.folders, repository });
+  await sync(catalog, f.record(B, "当前对话"));
+  assert.equal(rebuilds, 1, "cold batch must not rescan for every absent rollout or header");
+  const first = (await f.folders.read()).threads;
+  assert.deepEqual(Object.keys(first).sort(), [rows[1].threadId, B]);
+  const delayed = rows[2].threadId;
+  await writeFile(rollout(delayed), header(delayed));
+  await writeFile(rollout(rows[0].threadId), header(rows[0].threadId));
+  repository.lastIndexRefreshAt = -Infinity;
+  await sync(catalog);
+  assert.equal(rebuilds, 2, "unchanged catalog gets one shared retry for late files");
+  const next = (await f.folders.read()).threads;
+  assert.ok(next[delayed] && next[rows[0].threadId]);
+  assert.equal(next[A], undefined, "a compressed rollout alone never authorizes folder creation");
+  await sync(catalog);
+  assert.equal(rebuilds, 2, "another immediate poll must not rescan permanent misses");
+});
+
+test("archived folders do not force recurring refreshes but resume after the shared index sees a raw rollout", async (t) => {
+  const f = await fixture(t);
+  const sessions = path.join(f.root, "sessions"); await mkdir(sessions);
+  const rollout = path.join(sessions, `rollout-${A}.jsonl`);
+  const title = "归档对话";
+  await writeFile(path.join(f.root, "session_index.jsonl"), JSON.stringify({ id: A, thread_name: title }));
+  await writeFile(rollout + ".zst", "");
+  const catalog = [{ threadId: A, title, updatedAt: new Date(Date.now() + 10_000).toISOString() }];
+  const repository = new PreviewRepository({ codexHome: f.root });
+  const sync = createConversationFolderSync({ folders: f.folders, repository });
+  await sync(catalog);
+  const priorIndex = repository.filesById;
+  repository.lastIndexRefreshAt = -Infinity;
+  await sync(catalog);
+  assert.equal(repository.filesById, priorIndex, "compressed-only rows cannot schedule a retry");
+  assert.equal((await f.folders.read()).threads[A], undefined);
+  await writeFile(rollout, JSON.stringify({ type: "session_meta", payload: { id: A, cwd: f.workspace } }) + "\n");
+  await repository.refreshIndex();
+  await sync(catalog);
+  assert.equal((await f.folders.read()).threads[A]?.title, title);
+});
+
 test("repository idle check is bounded and treats unknown/active state as unsafe for rename", async (t) => {
   const f = await fixture(t);
   const sessions = path.join(f.root, "sessions"); await mkdir(sessions);

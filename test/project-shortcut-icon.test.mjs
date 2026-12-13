@@ -86,8 +86,19 @@ test("project icons do not depend on the native icon format or label nesting", {
     `document.querySelector('#codex-sidebar-shortcut-grid[data-codex-shortcut-layout="rail"] [data-codex-sidebar-shortcut-name="项目管理"]') && !document.getElementById('codex-taskboard-entry')`,
     "The new icon rail replaces the legacy project card");
   const runtimeSource = await readFile(new URL("../vendor/codex-taskboard/scripts/codex-injector.mjs", import.meta.url), "utf8");
-  assert.match(runtimeSource, /entryMounted: Boolean\(document\.getElementById\("codex-taskboard-entry"\)[\s\S]*?data-codex-shortcut-layout/,
-    "The resident injector must accept the rail shortcut as a healthy entry");
+  const selector = runtimeSource.match(/const taskboardEntrySelector = '([^']+)';/u)?.[1];
+  assert.ok(selector);
+  assert.equal(runtimeSource.split('JSON.stringify(taskboardEntrySelector)').length - 1, 2, "Startup and heartbeat must share the readiness probe");
+  assert.equal(await client.evaluate(`document.querySelector(${JSON.stringify(selector)})?.getAttribute("aria-controls")`), "codex-taskboard-page");
+  assert.deepEqual(await client.evaluate(`(() => {
+    const grid = document.createElement("div");
+    grid.innerHTML = '<div id="codex-sidebar-shortcut-grid" data-codex-shortcut-layout="rail"><button></button></div>';
+    const button = grid.querySelector("button");
+    return ["项目管理", "任务大厅", "另一个工具"].map(label => {
+      button.dataset.codexSidebarShortcutName = label;
+      return grid.querySelector(${JSON.stringify(selector)}) === button;
+    });
+  })()`), [true, true, false]);
   assert.equal(await client.evaluate("document.querySelectorAll('[data-codex-sidebar-shortcut-name=\"项目管理\"]').length"), 1);
   await client.evaluate("document.querySelector('[data-codex-sidebar-shortcut-name=\"项目管理\"]').click()");
   assert.equal(await client.evaluate("document.documentElement.getAttribute('data-codex-taskboard-open')"), "true",

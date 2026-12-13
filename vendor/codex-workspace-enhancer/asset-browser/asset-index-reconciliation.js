@@ -70,13 +70,13 @@ export class RecoveringAssetWatchers {
     this.reconcilePromise = Promise.resolve();
   }
 
-  reconcile(roots) {
-    const next = this.reconcilePromise.catch(() => {}).then(() => this.#reconcile(roots));
+  reconcile(roots, { startupCalibration = false } = {}) {
+    const next = this.reconcilePromise.catch(() => {}).then(() => this.#reconcile(roots, startupCalibration));
     this.reconcilePromise = next;
     return next;
   }
 
-  async #reconcile(roots) {
+  async #reconcile(roots, startupCalibration) {
     const desired = new Set(roots.map((root) => path.resolve(root)));
     for (const root of this.handles.keys()) if (!desired.has(root)) this.close(root);
     for (const root of desired) {
@@ -105,7 +105,9 @@ export class RecoveringAssetWatchers {
         };
         watcher.on("error", lost);
         watcher.on("close", () => lost());
-        this.onDirty(root);
+        // Only the initial attachment is covered by the upcoming full scan.
+        // Live events and lost handles must still enqueue their own updates.
+        if (!startupCalibration) this.onDirty(root);
       } catch (error) { this.onError(error); this.onDirty(root); }
     }
   }

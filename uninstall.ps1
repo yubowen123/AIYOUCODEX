@@ -33,7 +33,7 @@ try {
 
 if (Test-Path -LiteralPath $legacyMarker -PathType Leaf) {
   try {
-    $entries = @(Get-Content -LiteralPath $legacyMarker -Raw | ConvertFrom-Json)
+    $entries = @(Get-Content -LiteralPath $legacyMarker -Raw -Encoding UTF8 | ConvertFrom-Json)
     foreach ($entry in $entries) {
       if ($entry.original -and $entry.disabled -and (Test-Path -LiteralPath $entry.disabled -PathType Leaf)) {
         Move-Item -LiteralPath $entry.disabled -Destination $entry.original -Force
@@ -45,7 +45,7 @@ if (Test-Path -LiteralPath $legacyMarker -PathType Leaf) {
 $hookSetup = Join-Path $fullInstallDir "scripts\setup-efficiency-hooks.mjs"
 if (Test-Path -LiteralPath $hookSetup -PathType Leaf) {
   try {
-    $runtimeConfig = Get-Content -LiteralPath (Join-Path $fullInstallDir "windows\config.json") -Raw | ConvertFrom-Json
+    $runtimeConfig = Get-Content -LiteralPath (Join-Path $fullInstallDir "windows\config.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     $conversationCodexHome = Get-Setting "CODEX_HOME" (Join-Path ([Environment]::GetFolderPath("UserProfile")) ".codex")
     & $runtimeConfig.nodePath $hookSetup --remove --apply --config (Join-Path $conversationCodexHome "hooks.json")
     if ($LASTEXITCODE -ne 0) { Write-Warning "Review AIYOUCODEX handlers in native /hooks." }

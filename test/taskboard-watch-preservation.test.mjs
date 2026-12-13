@@ -42,6 +42,7 @@ function injectorHarness({ initiallyInjected = false } = {}) {
     waitForFrame: async () => true, writeFile: async () => {}, Buffer, setTimeout,
     codexTargets: async () => [target], console: { error: (line) => logs.push(line) },
   });
+  vm.runInContext(source.match(/^const taskboardEntrySelector = .*;$/m)[0], context);
   vm.runInContext(source.slice(source.indexOf("async function readInjectionStatus("), source.indexOf("async function currentInjectionSource(")), context);
   const connections = new Map();
   const injectAll = (options = {}) => context.injectAll(9231, injectionSource, sourceHash, false, null, connections, options.keepAlive ?? true, {}, options.attachExisting ?? false, "test-startup");
@@ -116,11 +117,15 @@ test("managed attach still starts a missing Taskboard service while external att
   const context = vm.createContext({
     process: { env: { CODEX_TASKBOARD_MANAGE_SERVICE: "1" } }, taskboardServiceAction,
     taskboardHealthUrl: "http://synthetic/health", isReachable: async () => false,
+    taskboardPortBusy: async () => true,
     waitUntilReachable: async () => {}, console: { error() {} },
     startTaskboard: () => { starts++; return { once() {}, unref() {}, exitCode: null, killed: false, kill() {} }; },
   });
   vm.runInContext(source.slice(source.indexOf("function createTaskboardSupervisor("), source.indexOf("function codexPids(")), context);
   const managed = context.createTaskboardSupervisor({ detached: false, attachExisting: true });
+  assert.equal((await managed.ensure()).restarted, false);
+  assert.equal(starts, 0, "a slow external service still owns the port");
+  context.taskboardPortBusy = async () => false;
   const result = await managed.ensure();
   assert.equal(result.restarted, true);
   assert.equal(starts, 1);

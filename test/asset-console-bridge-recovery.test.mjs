@@ -77,6 +77,23 @@ test('only a known BlobNotFound editor document reloads after its owned transpor
   await bridge.dispose();
 });
 
+test('a paused OpenChatCut frame installs network interception and resumes before running host JavaScript', async t => {
+  const client = new EditorClient({retained:false});
+  const bridge = new AssetConsoleBridge({staticRoot, tokenPath:'/unused-in-unit-test'});
+  t.after(() => bridge.dispose());
+  await bridge.install(client);
+  await bridge.embedOpenChatCut('http://127.0.0.1:5199/#/editor/project-a');
+  bridge.openChatCutProxy.allowedFrameId = 'editor-frame';
+  await client.listeners.get('Target.attachedToTarget')({
+    sessionId:'paused-editor', waitingForDebugger:true,
+    targetInfo:{type:'iframe', targetId:'editor-frame', url:''},
+  });
+  const commands = client.calls.filter(x=>x.sessionId==='paused-editor').map(x=>x.method);
+  const resume = commands.indexOf('Runtime.runIfWaitingForDebugger');
+  assert.ok(commands.includes('Fetch.enable') && commands.indexOf('Fetch.enable') < resume);
+  assert.ok(resume < commands.indexOf('Runtime.evaluate'), 'synchronous host evaluation would otherwise deadlock CDP');
+});
+
 test('a confirmed restarted service gets a fresh owned route and repeated recovery events share it', async () => {
   const bridge = new AssetConsoleBridge({ staticRoot, tokenPath: '/unused-in-unit-test' });
   const client = new EditorClient();

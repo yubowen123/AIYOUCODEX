@@ -47,7 +47,7 @@ test("managed shortcut path supports an explicit environment override", () => {
 
 test("the injector reads the external profile and publishes only normalized entries to the renderer", async () => {
   const source = await readFile(new URL("../scripts/injector.mjs", import.meta.url), "utf8");
-  assert.match(source, /import \{ readManagedShortcuts \} from "\.\.\/lib\/managed-shortcuts\.mjs"/);
+  assert.match(source, /import \{ readManagedShortcuts, managedShortcutsPath \} from "\.\.\/lib\/managed-shortcuts\.mjs"/);
   assert.match(source, /readManagedShortcuts\(\)/);
   assert.match(source, /window\.__CODEX_SIDEBAR_MANAGED_SHORTCUTS__ = \$\{JSON\.stringify\(managedShortcuts\)\}/);
   assert.doesNotMatch(source, /Runtime\.addBinding|Page\.setBypassCSP/);

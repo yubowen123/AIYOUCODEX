@@ -45,7 +45,7 @@ test("Taskboard status uses the authenticated runtime URL and returns active thr
       },
     });
     assert.deepEqual(result, { available: true, activeThreadIds: ["thread-active"] });
-    assert.deepEqual(requests, ["http://127.0.0.1:47823/private-token-1234/api/tasks"]);
+    assert.deepEqual(requests, ["http://127.0.0.1:47823/private-token-1234/api/tasks?status=in_progress"]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

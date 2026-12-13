@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdtemp, mkdir, utimes, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, mkdir, rename, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -484,4 +484,76 @@ test("repository keeps indexed recent conversations readable when their session 
   assert.equal(preview?.summary, "围绕“索引中的最近对话”的对话");
   assert.equal(preview?.updatedAt, "2026-08-12T07:35:46.000Z");
   assert.equal(preview?.tags.length, 3);
+});
+
+test("one archived rollout does not delay the rest of a project preview batch", async (t) => {
+  const home = await mkdtemp(path.join(os.tmpdir(), "codex-preview-archived-race-"));
+  t.after(() => rm(home, {recursive: true, force: true}));
+  const sessions = path.join(home, "sessions");
+  await mkdir(sessions);
+  const ids = ["019fefbf-640f-7da2-a6cb-8663ba7f75a8", "019fefbf-640f-7da2-a6cb-8663ba7f75a9"];
+  const titles = ["即将归档", "保留对话"];
+  const files = ids.map(id => path.join(sessions, `rollout-${id}.jsonl`));
+  const contents = JSON.stringify({type: "event_msg", payload: {type: "user_message", message: "项目对话仍然可以读到"}});
+  await Promise.all(files.map(file => writeFile(file, contents)));
+  await writeFile(path.join(home, "session_index.jsonl"), ids.map((id, i) => JSON.stringify({
+    id, thread_name: titles[i], updated_at: "2026-08-12T07:35:46Z",
+  })).join("\n"));
+  const repository = new PreviewRepository({codexHome: home});
+  await repository.refreshIndex();
+  await rename(files[0], path.join(home, "archived.jsonl"));
+  const rows = await repository.readMany(ids.map((id, i) => ({id, key: id, title: titles[i]})));
+  assert.deepEqual(rows.map(row => row.threadId), ids);
+  assert.match(rows[0].summary, /即将归档/);
+  assert.match(rows[1].recentInput, /项目对话仍然可以读到/);
+  await rename(path.join(home, "archived.jsonl"), files[0]);
+  assert.match((await repository.readPreview(ids[0], titles[0])).recentInput, /项目对话仍然可以读到/);
+});
+
+test("workspace inference keeps Windows aliases, POSIX literals and ambiguous roots distinct", async (t) => {
+  const codexHome = await mkdtemp(path.join(os.tmpdir(), "catalog-paths-"));
+  t.after(() => rm(codexHome, { recursive: true, force: true }));
+  const sessions = path.join(codexHome, "sessions");
+  await mkdir(sessions);
+  const cases = [
+    [String.raw`\\?\C:\WORK\游戏\场景`, "win"],
+    [String.raw`\\?\UNC\server\share\Studio\Scenes`, "share"],
+    [String.raw`\\SERVER\SHARE\studio\cuts`, "share"],
+    ["C:/work/游戏/../设计", "parent"],
+    ["C:/work/游戏A", "parent"],
+    [String.raw`/Users/me/demo\literal/work`, "literal"],
+    ["/Users/me/demo/literal/work", "normal"],
+    ["/Users/me/dup/work", ""],
+  ];
+  const roots = {win:"c:/work/游戏",parent:"C:/Work",share:"//server/share/studio",
+    literal:String.raw`/Users/me/demo\literal`,normal:"/Users/me/demo/literal",dup:"/Users/me/dup",other:"/Users/me/dup/"};
+  const projects = Object.fromEntries(Object.entries(roots).map(([id, root]) => [id, {name:id,rootPaths:[root]}]));
+  const index = [];
+  for (const [i, [cwd]] of cases.entries()) {
+    const id = "019fd731-e839-7393-a59e-e5a1b04f55c" + i;
+    index.push(JSON.stringify({id,thread_name:"path-"+i,updated_at:"2026-01-01T00:00:00Z"}));
+    await writeFile(path.join(sessions, "rollout-"+id+".jsonl"), JSON.stringify({type:"session_meta",payload:{id,cwd}}));
+  }
+  await writeFile(path.join(codexHome, "session_index.jsonl"), index.join("\n"));
+  await writeFile(path.join(codexHome, ".codex-global-state.json"), JSON.stringify({"local-projects":projects}));
+  const rows = await new PreviewRepository({codexHome}).readRecentCatalog();
+  const byTitle = new Map(rows.map(row => [row.title, row.projectId]));
+  assert.deepEqual(cases.map((_,i) => byTitle.get("path-"+i)), cases.map(([,id])=>id));
+});
+
+test("a newly created session can gain a workspace after its first empty read", async (t) => {
+  const codexHome = await mkdtemp(path.join(os.tmpdir(), "catalog-pending-"));
+  t.after(() => rm(codexHome, { recursive: true, force: true }));
+  const sessions = path.join(codexHome, "sessions");
+  await mkdir(sessions);
+  const id = "019fd731-e839-7393-a59e-e5a1b04f55c2";
+  const file = path.join(sessions, "rollout-"+id+".jsonl");
+  await writeFile(file, "");
+  await writeFile(path.join(codexHome, "session_index.jsonl"), JSON.stringify({id,thread_name:"new",updated_at:new Date().toISOString()}));
+  await writeFile(path.join(codexHome, ".codex-global-state.json"), JSON.stringify({"local-projects":{p:{name:"Demo",rootPaths:["/demo"]}}}));
+  const repo = new PreviewRepository({codexHome});
+  assert.deepEqual(await repo.readSearchCatalog(), []);
+  await writeFile(file, JSON.stringify({type:"session_meta",payload:{id,cwd:"/demo"}}));
+  await repo.refreshIndex();
+  assert.equal((await repo.readSearchCatalog())[0]?.projectId, "p");
 });

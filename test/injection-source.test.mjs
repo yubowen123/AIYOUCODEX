@@ -62,7 +62,10 @@ test("injection is idempotent and reversible", () => {
 
 test("renderer receives host-pushed previews without a local HTTP fetch", () => {
   assert.match(source, /setPreviews/);
-  assert.doesNotMatch(source, /fetch\s*\(/);
+  // Archive discovery may read a same-origin native script, never preview data.
+  assert.match(source, /parsed\.protocol !== page\.protocol \|\| parsed\.host !== page\.host/);
+  assert.match(source, /throw new Error\("原生会话模块地址无效"\);\s+const response = await fetch\(parsed\.href\);/);
+  assert.doesNotMatch(source.replace("fetch(parsed.href)", ""), /fetch\s*\(/);
 });
 
 test("recovered history is host-pushed into the native conversation flow and renders text safely", () => {
@@ -101,8 +104,8 @@ test("project tab actions include a selected-folder new-chat proxy", () => {
   assert.match(source, /function handleCurrentFolderNewChat[\s\S]{0,420}currentFolderChatSource\(item\)[\s\S]{0,400}source\.click\(\)/);
   assert.match(source, /function syncCurrentFolderNewChatButton[\s\S]*?button\.hidden = false;[\s\S]*?button\.disabled = !available/);
   assert.match(source, /type: "electron-set-active-workspace-root", root: workspaceRoot/);
-  assert.doesNotMatch(source, /newChatButton\.dataset\.codexSidebarFolderNewChat = "true"/,
-    "The selected-folder action remains in the tab row; the duplicate search-row button is removed");
+  assert.match(source, /currentFolderNewChat\.dataset\.codexSidebarCurrentFolderNewChat = ""/);
+  assert.doesNotMatch(source, /dataset\.codexSidebarFolderNewChat\s*=/, "The tab action must not be duplicated in the folder header");
   assert.doesNotMatch(source, /function openNativeProjectsPage\(/,
     "A missing native new-chat action must not be replaced by generic Projects navigation");
 });
@@ -163,7 +166,7 @@ test("native project folders merge catalog-only conversations and sort them by r
   assert.match(source, /function reconcileNativeFolderCatalog\(item\)/);
   assert.match(source, /createCatalogThreadRow\(entry, "folder"\)/);
   assert.match(source, /desired\.sort\(\(left, right\) => right\.time - left\.time/);
-  assert.match(source, /if \(selected\) reconcileNativeFolderCatalog\(item\)/);
+  assert.match(source, /if \(selected && !searching\) \{\s*setNativeFolderExpanded\(item\);\s*reconcileNativeFolderCatalog\(item\)/);
 });
 
 test("new native conversations replace catalog placeholders without duplicate cards", () => {

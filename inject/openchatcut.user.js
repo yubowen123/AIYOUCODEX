@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const KEY = '__aiyouOpenChatCut__', ID = 'aiyoucodex-openchatcut';
-  const RUNTIME_VERSION = '2026-10-12.1';
+  const RUNTIME_VERSION = '2026-12-13.1';
   const SETTINGS_KEY = '__aiyouOpenChatCutModelSettings__';
   function validEditorUrl(value) {
     try {
@@ -143,6 +143,7 @@
   let frameGeneration = 0, documentLoaded = Boolean(frame && (prior?.editor?.loaded || panel?.dataset.editorLoaded === 'true'));
   let controlsReady = Boolean(frame && (prior?.editor?.ready || panel?.dataset.editorReady === 'true')), verifiedReady = false;
   let frameError = '', slowLoading = false, loadingTimer, editorDeadline;
+  let checkingConnection = false, recoveryAttempts = 0, nextRecoveryAt = 0;
   const reconnectIds = new Set();
   const api = () => window.__codexConversationPreviewInjection__;
   const context = () => api()?.getActiveTaskContext?.() || {};
@@ -454,6 +455,32 @@
     const active = context().threadId;
     if (panel && !panel.hidden && visibleThreadId && active && active !== visibleThreadId) close();
   }, 1000);
+  // Browser registration and the upstream MCP transport have separate leases.
+  // Probe only the visible, current editor; never launch a closed/stopped view.
+  async function checkConnection() {
+    const id = context().threadId, generation = viewGeneration, projectId = state.session?.projectId;
+    const current = () => !destroyed && panel && !panel.hidden && !stopping && !busy && !installing()
+      && frame?.isConnected && document.visibilityState !== 'hidden' && state.installed
+      && state.state !== 'stopped' && id && context().threadId === id && visibleThreadId === id
+      && generation === viewGeneration && state.session?.projectId === projectId;
+    if (checkingConnection || !projectId || !current()) return;
+    checkingConnection = true;
+    try {
+      const result = await request('status', { threadId: id });
+      if (!current() || result.stopped || result.state === 'stopped' || result.installed === false
+        || result.session?.threadId !== id || result.session.projectId !== projectId
+        || typeof result.session.connected !== 'boolean') return;
+      if (result.session.connected) { recoveryAttempts = 0; nextRecoveryAt = 0; update(result); }
+      else if (Date.now() >= nextRecoveryAt) {
+        nextRecoveryAt = Date.now() + Math.min(60_000, 5000 * 2 ** Math.min(recoveryAttempts++, 4));
+        await act('open', { threadId: id, generation });
+      }
+    } catch { /* A later bounded probe or an explicit click can retry. */ }
+    finally { checkingConnection = false; }
+  }
+  const connectionTimer = setInterval(checkConnection, 15_000);
+  window.addEventListener('online', checkConnection);
+  document.addEventListener('visibilitychange', checkConnection);
   const style = document.createElement('style'); style.id = 'aiyou-openchatcut-style';
   style.textContent = `#${ID}{display:flex;flex-direction:column;overflow:hidden!important;--codex-workspace-panel-width:760px}#${ID}[hidden]{display:none!important}#${ID} .occ-header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--color-border-default,#8884);flex-shrink:0}#${ID} .occ-header strong{display:flex;align-items:center;gap:8px;white-space:nowrap}#${ID} svg,[data-aiyou-openchatcut-settings] svg{width:20px;height:20px;vertical-align:middle}#${ID} .occ-sync{font-size:11px;opacity:.65;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#${ID} button,[data-aiyou-openchatcut-settings] button{border:1px solid var(--color-border-default,#8885);border-radius:var(--aiyou-radius-button,8px);background:var(--color-background-panel,Canvas);color:inherit;padding:7px 12px;cursor:pointer}#${ID} button:disabled,[data-aiyou-openchatcut-settings] button:disabled{opacity:.55;cursor:default}#${ID} .occ-body{flex:1;min-height:0;position:relative}#${ID} iframe{display:block;width:100%;height:100%;border:0}#${ID} .occ-welcome{padding:36px 28px;max-width:460px;margin:0 auto;text-align:center}#${ID} .occ-welcome[hidden]{display:none}#${ID} .occ-welcome p{font-size:13px;line-height:1.7;opacity:.8}#${ID} .occ-mark svg{width:48px;height:48px;opacity:.7}#${ID} [data-occ-primary]{background:var(--color-text-primary,CanvasText);color:var(--color-background-panel,Canvas)}[data-aiyou-openchatcut-settings]{padding:8px 0 20px}[data-aiyou-openchatcut-settings] .occ-actions{display:flex;gap:8px;flex-wrap:wrap}`;
   document.head.append(style);
@@ -466,7 +493,8 @@
     destroyed = true;
     for (const r of requests.values()) { clearTimeout(r.timer); r.reject(new Error('剪辑视图重新连接。')); }
     requests.clear(); window.removeEventListener('message', onPanel); window.removeEventListener('message', onHostAction); panel?.remove(); style.remove();
-    frameGeneration += 1; clearTimeout(loadingTimer); clearTimeout(editorDeadline); clearInterval(routeTimer);
+    frameGeneration += 1; clearTimeout(loadingTimer); clearTimeout(editorDeadline); clearInterval(routeTimer); clearInterval(connectionTimer);
+    window.removeEventListener('online', checkConnection); document.removeEventListener('visibilitychange', checkConnection);
   }
   window[KEY] = Object.assign(retainedRuntime || {}, { version: RUNTIME_VERSION, open, close, stop, update, resolve, renderSettings, syncHostControls, onBridgeReady: () => act('status'), snapshot: () => ({ state, editor: { loaded: documentLoaded, ready: editorReady() } }), destroy });
   installModelSettings(window[KEY], { legacy: Boolean(retainedPanel) });

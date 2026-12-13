@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { readFile } from "node:fs/promises";
+import { createSourceMonitor } from "../lib/source-monitor.mjs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,7 +27,7 @@ import { AssetConsoleBridge } from "../lib/asset-console-bridge.mjs";
 import { readInstalledSkillCatalog } from "../lib/skill-catalog.mjs";
 import { createSkillOrganizationStore, createSkillOrganizationController, SkillOrganizationBridge } from "../lib/skill-organization.mjs";
 import { createSkillProvenanceIndex } from "../lib/skill-provenance.mjs";
-import { readManagedShortcuts } from "../lib/managed-shortcuts.mjs";
+import { readManagedShortcuts, managedShortcutsPath } from "../lib/managed-shortcuts.mjs";
 import { createEfficiencyController, EfficiencyBridge } from "../lib/efficiency-bridge.mjs";
 import { createConversationFolders, createConversationFolderSync } from "../lib/conversation-folders.mjs";
 import { executeConfirmedContext } from "../lib/context-execution.mjs";
@@ -62,7 +63,7 @@ function parseArgs(argv) {
 }
 
 const options = parseArgs(process.argv.slice(2));
-const repository = new PreviewRepository();
+const repository = new PreviewRepository({ codexHome: process.env.CODEX_HOME || undefined });
 const agentWorkspace = createAgentWorkspace();
 const deepSeekSettingsController = createDeepSeekSettingsController();
 const localLayaRuntime = new LocalLayaRuntime();
@@ -123,27 +124,20 @@ const claudeController = createClaudeController({ repository,
 });
 let persistentShortcutOwnerTargetId = "";
 const skillCatalogCache = new Map();
-let rendererSourceHashCheckedAt = 0;
-let cachedRendererSourceHash = null;
-
-async function expectedRendererSourceHash() {
-  const now = Date.now();
-  if (now - rendererSourceHashCheckedAt < 5_000) return cachedRendererSourceHash;
-  rendererSourceHashCheckedAt = now;
-  try {
-    const [baseSource, claudeSource, managedShortcuts] = await Promise.all([
-      readFile(sourcePath, "utf8"), readFile(claudeSourcePath, "utf8"), readManagedShortcuts(),
+const expectedRendererSourceHash = createSourceMonitor(
+  [sourcePath, claudeSourcePath, agentSourcePath, openChatCutSourcePath,
+    path.join(root, "themes", "active-theme.js"), managedShortcutsPath()],
+  async () => {
+    const [base, claude, agents, editor, theme, shortcuts] = await Promise.all([
+      readFile(sourcePath, "utf8"), readFile(claudeSourcePath, "utf8"),
+      readFile(agentSourcePath, "utf8"), readFile(openChatCutSourcePath, "utf8"),
+      readOptionalThemeSource(root), readManagedShortcuts(),
     ]);
-    const userSource = baseSource + "\n" + claudeSource + "\n" + await readFile(agentSourcePath, "utf8") + "\n" + await readFile(openChatCutSourcePath, "utf8") + "\n" + await readOptionalThemeSource(root);
-    // A partial edit must not replace a healthy renderer with invalid source.
-    new Function(userSource);
-    cachedRendererSourceHash = createHash("sha256").update(userSource)
-      .update(JSON.stringify(managedShortcuts)).digest("hex");
-  } catch {
-    cachedRendererSourceHash = null;
-  }
-  return cachedRendererSourceHash;
-}
+    const source = [base, claude, agents, editor, theme].join("\n");
+    new Function(source);
+    return createHash("sha256").update(source).update(JSON.stringify(shortcuts)).digest("hex");
+  },
+);
 const skillOrganizationStore = createSkillOrganizationStore();
 const skillProvenance = createSkillProvenanceIndex({ listSessions: async () => {
   await repository.refreshEfficiencyIndex();
@@ -582,8 +576,8 @@ async function pushPreviews(session) {
   const recentCatalog = [...localRecentCatalog, ...remoteCatalog];
   const authoritative = activeContext?.threadId ? await repository.resolveEfficiencyThread(activeContext.threadId) : null;
   const visibleLocalCatalog = localRecentCatalog.filter(entry => !entry.isSubagent);
-  try { await syncConversationFolders(visibleLocalCatalog, authoritative); }
-  catch { /* A folder failure must not tear down sidebar cards or chat. */ }
+  // Folder maintenance has its own in-flight guard. Never stall the cards on disk checks.
+  void syncConversationFolders(visibleLocalCatalog, authoritative).catch(() => {});
   const catalogKey = authoritative?.projectPath || "";
   const skillCatalog = await readCachedSkillCatalog(catalogKey);
   let skillOrganization;
@@ -591,6 +585,7 @@ async function pushPreviews(session) {
   catch { /* A corrupt optional preference must not stop cards or Skills discovery. */ }
   const interruptedCatalog = await repository.readInterruptedCatalog({
     activeThreadIds: taskboardStatus.activeThreadIds,
+    recentCatalog: visibleLocalCatalog,
   });
   const recentRequests = visibleLocalCatalog.slice(0, 30).map((entry) => ({
     key: `local:${entry.threadId}\n${entry.title}`,

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { installClaudeDependencies } from "../scripts/setup-claude-dependencies.mjs";
-import { installBundledThemes } from "../lib/bundled-theme-install.mjs";
+import { installBundledThemes, registerBundledThemes } from "../lib/bundled-theme-install.mjs";
 import { registerThemePackage } from "../lib/theme-catalog.mjs";
 
 test("offline dependencies reject a stale lock and do not invoke npm", async t => {
@@ -34,8 +34,9 @@ test("fresh install registers three themes and an upgrade preserves custom catal
   const installDir = path.join(home, "Runtime with spaces"), themeDir = path.join(installDir, "themes");
   await cp(new URL("../themes/", import.meta.url), themeDir, { recursive: true });
   const options = { home, installDir, nodePath: path.join(installDir, "runtime/node/bin/node") };
-  const fresh = await installBundledThemes(options);
-  assert.deepEqual(fresh.installed, ["mecha-control", "pink-candy", "beach-vacation"]);
+  // Windows stages the catalog without installing a macOS background service.
+  assert.deepEqual(await registerBundledThemes(installDir), ["mecha-control", "pink-candy", "beach-vacation"]);
+  await assert.rejects(readFile(path.join(home, "Library/LaunchAgents/com.aiyoucodex.theme-runtime.plist")), { code: "ENOENT" });
   let catalog = JSON.parse(await readFile(path.join(themeDir, "catalog.json"), "utf8"));
   assert.equal(catalog.initial, "mecha-control");
   const customSource = await readFile(path.join(themeDir, "packages", "pink-candy", "theme.js"), "utf8");
@@ -43,10 +44,10 @@ test("fresh install registers three themes and an upgrade preserves custom catal
   await registerThemePackage(themeDir, { id: "personal-theme", name: "用户主题", prefKey: "aiyoucodex.theme.personal-theme.v1", source: customSource, frameSource });
   catalog = JSON.parse(await readFile(path.join(themeDir, "catalog.json"), "utf8"));
   catalog.initial = "personal-theme"; await writeFile(path.join(themeDir, "catalog.json"), JSON.stringify(catalog));
-  await installBundledThemes(options);
+  const upgraded = await installBundledThemes(options);
   catalog = JSON.parse(await readFile(path.join(themeDir, "catalog.json"), "utf8"));
   assert.equal(catalog.initial, "personal-theme"); assert.equal(catalog.entries.length, 4);
   assert.equal(await readFile(path.join(themeDir, "packages", "personal-theme", "theme.js"), "utf8"), customSource);
-  const plist = await readFile(fresh.plistPath, "utf8");
+  const plist = await readFile(upgraded.plistPath, "utf8");
   assert.ok(plist.includes(options.nodePath)); assert.ok(plist.includes("theme-worker.mjs"));
 });

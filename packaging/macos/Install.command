@@ -12,8 +12,9 @@ trap finish EXIT
 [[ "$(/usr/bin/uname -s)" == "Darwin" ]] || { printf '本包仅适用于 macOS。\n'; exit 1; }
 AIYOU_OS_VERSION="$(/usr/bin/sw_vers -productVersion)"
 AIYOU_OS_MAJOR="${AIYOU_OS_VERSION%%.*}"
-if [[ "$AIYOU_OS_MAJOR" -lt 14 ]]; then
-  printf '本包需要 macOS 14 或更新系统。\n'; exit 1
+AIYOU_OS_MINOR="${AIYOU_OS_VERSION#*.}"; AIYOU_OS_MINOR="${AIYOU_OS_MINOR%%.*}"
+if [[ "$AIYOU_OS_MAJOR" -lt 13 || ( "$AIYOU_OS_MAJOR" -eq 13 && "$AIYOU_OS_MINOR" -lt 5 ) ]]; then
+  printf '本包需要 macOS 13.5 或更新系统。\n'; exit 1
 fi
 printf 'AIYOUcodex · 与更强的你，一起构建可能\n正在校验完整安装包…\n'
 (cd "${AIYOU_PAYLOAD}" && /usr/bin/shasum -a 256 -c SHA256SUMS >/dev/null)

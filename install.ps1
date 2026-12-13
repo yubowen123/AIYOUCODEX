@@ -186,6 +186,9 @@ try {
   & $dependencyNode (Join-Path $stagingDir "scripts\setup-claude-dependencies.mjs")
   if ($LASTEXITCODE -ne 0) { throw "Claude dependency installation failed; previous runtime preserved." }
 
+  & $dependencyNode (Join-Path $stagingDir "scripts\register-bundled-themes.mjs")
+  if ($LASTEXITCODE -ne 0) { throw "Theme registration failed. Previous runtime preserved." }
+
   New-Item -ItemType Directory -Path (Join-Path $stagingDir "windows") -Force | Out-Null
   $config = @{ nodePath = $nodePath; port = $port; logsDir = $logsDir } | ConvertTo-Json
   $utf8 = New-Object System.Text.UTF8Encoding($false)

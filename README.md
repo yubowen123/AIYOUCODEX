@@ -34,9 +34,13 @@ GitHub 开源地址：[https://github.com/yubowen123/AIYOUCODEX](https://github.
 
 查看[主题安装与配置](docs/THEMES.md)。本次新增控件通过隔离浏览器测试；上述旧原生截图和素材预览不代表新增控件的实机验收。
 
-当前发行版为 **v1.7.3**。项目管理、Skills 分组、本地资产库、快捷入口设置及对应的 macOS/Windows 后台运行时会作为同一安装包更新，不需要分别安装。
+当前发行版为 **v1.7.4**。项目管理、Skills 分组、本地资产库、快捷入口设置及对应的 macOS/Windows 后台运行时会作为同一安装包更新，不需要分别安装。
 
 v1.4.0 将菜单功能统一为不打断对话的右侧面板：可以直接在项目对话里搜索项目、Skills 或资产，并把 Skill 与本地资产安全预填到当前输入框，不会自动发送。
+
+### v1.7.4 · 项目对话加载与侧栏性能
+
+修复部分项目打开后卡片空白、历史对话预览缺失和右键归档连接失败。关闭 Laya 时停止后台历史扫描，大型素材库改为分块读写。保留新版竖栏、截图快捷键及用户主题配置。[更新说明](docs/RELEASE-v1.7.4.md) · [下载 v1.7.4](https://github.com/yubowen123/AIYOUCODEX/releases/tag/v1.7.4)
 
 ### v1.7.3 · 聊天卡片与机甲主题
 
@@ -241,7 +245,7 @@ Windows 安装器会自动：
 
 ## macOS 一行安装
 
-Intel 和 Apple Silicon 有独立的[离线安装包](docs/OFFLINE-INSTALL.md)，包含对应架构的 Node.js 和生产依赖。macOS 14 及以上可从 [GitHub Actions](https://github.com/yubowen123/AIYOUCODEX/actions/workflows/macos-offline.yml) 获取。
+Intel 和 Apple Silicon 有独立的[离线安装包](docs/OFFLINE-INSTALL.md)，包含对应架构的 Node.js 和生产依赖。macOS 13.5 及以上可从 [GitHub Actions](https://github.com/yubowen123/AIYOUCODEX/actions/workflows/macos-offline.yml) 获取。
 
 在“终端”中粘贴并回车：
 
