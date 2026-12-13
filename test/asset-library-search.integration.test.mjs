@@ -6,6 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { AssetConsoleBridge } from '../lib/asset-console-bridge.mjs';
 import { fileURLToPath } from 'node:url';
 
 test('authorized asset HTTP retrieval falls back without a model, keeps filters/counts and rejects stale search snapshots', { timeout: 30000 }, async t => {
@@ -47,6 +48,20 @@ test('authorized asset HTTP retrieval falls back without a model, keeps filters/
     await new Promise(resolve => setTimeout(resolve, 25));
   }
   assert.equal(ready, true, logs);
+  // Exercise the same protected service with an isolated profile and no model calls.
+  const bridge = new AssetConsoleBridge({port, tokenPath});
+  for (const route of ['/model-services/ui/', '/model-services', '/model-services/api']) {
+    const method = route.endsWith('/api') ? 'POST' : 'GET';
+    assert.equal((await fetch(origin + route, {method})).status, 403);
+    const foreign = await fetch(origin + route, {method,headers:{origin:'https://example.invalid','x-asset-console-token':token}});
+    assert.equal(foreign.status, 403);
+    const result = await bridge.requestLocal({route,method,body:method==='POST' ? JSON.stringify({action:'snapshot'}) : null});
+    assert.equal(result.status, 200);
+    const body = result.body.toString();
+    assert.equal(body.includes(token), false);
+    if (route.endsWith('ui/')) assert.match(body, /模型与 API/);
+    else assert.equal(JSON.parse(body).value.revision, 0);
+  }
   assert.equal((await fetch(`${origin}/api/library?project=a&searchMode=laya&query=voice&limit=1`)).status, 403);
   const first = await get('/api/library?project=a&searchMode=laya&query=voice&smartGroup=asset&kind=text&limit=1&sort=relevance');
   assert.equal(first.status, 200); assert.deepEqual(first.data.assets.map(asset => asset.name), ['voice.md']);

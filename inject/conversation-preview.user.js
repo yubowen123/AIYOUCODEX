@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-12-13.6-lazy-search";
+  const RUNTIME_VERSION = "2026-12-14.1-settings";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -57,6 +57,7 @@
   const WORKSPACE_PANEL_WIDTH_KEY = "codex-workspace-enhancer:side-panel-width-v1";
   const WORKSPACE_PANEL_EVENT = "codex-workspace-panel:open";
   const SHORTCUT_ICON_PRESETS = {
+    screenshot: '<path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="4"/><path d="M12 6v2m0 8v2M6 12h2m8 0h2"/>',
     sites: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18Z"/>',
     plugins: '<path d="m8 3 1 5m6-5 1 5M6 9h12v3a6 6 0 0 1-12 0V9Zm6 9v4"/>',
     scheduled: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18m-12 5 2 2 4-4"/>',
@@ -261,6 +262,9 @@
   const efficiencyDrafts = new Map();
   const efficiencyRequests = new Map();
   let appLifecyclePending = null;
+  let screenshotPending = null;
+  let screenshotConfigPending = null;
+  let screenshotRefreshTimer = null;
   let appLifecycleSupported = true;
   let enhancementPending = null;
   let enhancementSupported = false;
@@ -3007,6 +3011,9 @@
 
   function orderedShortcuts(items) {
     const ranks = new Map(normalizedShortcutOrder(shortcutSettings.order).map((key, i) => [key, i]));
+    if (!ranks.has("enhancement:screenshot") && ranks.has("native:新对话")) {
+      ranks.set("enhancement:screenshot", ranks.get("native:新对话") + 0.5);
+    }
     return [...items].sort((a, b) => (ranks.get(shortcutItemKey(a)) ?? Infinity)
       - (ranks.get(shortcutItemKey(b)) ?? Infinity));
   }
@@ -6619,12 +6626,24 @@
           <button type="button" data-codex-shortcut-settings-close aria-label="关闭设置">×</button>
         </header>
         <div class="codex-shortcut-settings-body">
+          <section data-aiyou-settings-group="appearance" data-aiyou-settings-owner="conversations">
           <h3>展示方式</h3>
           <button id="${TOGGLE_ID}" type="button" role="switch" aria-checked="false" aria-label="切换卡片视图"></button>
-          <p>在卡片视图与列表视图之间切换。</p>
+          <p>切换侧栏的卡片视图与列表视图。</p>
+          </section>
+          <section data-aiyou-settings-group="workspace" data-aiyou-settings-owner="efficiency">
           <button type="button" data-aiyou-efficiency-open><span>输出偏好与默认 Skills</span><span aria-hidden="true">→</span></button>
           <p data-efficiency-open-error role="alert"></p>
-          <form data-deepseek-settings-form autocomplete="off">
+          </section>
+          <section data-aiyou-screenshot-settings data-aiyou-settings-group="appearance" data-aiyou-settings-owner="shortcuts">
+            <h3>截屏与快捷键</h3>
+            <div class="aiyou-shot-controls">
+              <kbd data-aiyou-screenshot-key>读取中…</kbd>
+              <button type="button" data-aiyou-screenshot-configure>设置快捷键</button>
+            </div>
+            <p data-aiyou-screenshot-help role="status">框选后自动复制，可粘贴到对话中。</p>
+          </section>
+          <form data-deepseek-settings-form data-aiyou-settings-group="api" data-aiyou-settings-owner="model-services" autocomplete="off">
             <h3>DeepSeek</h3>
             <p data-deepseek-status role="status" aria-live="polite">正在读取配置…</p>
             <label class="codex-shortcut-field">DeepSeek API Key<input type="password" data-deepseek-key name="deepseekApiKey" maxlength="512" autocomplete="off" spellcheck="false" autocapitalize="off" required placeholder="输入新 Key，或留空保留已保存配置"></label>
@@ -6632,8 +6651,8 @@
             <div><button type="submit" data-deepseek-save>保存 Key</button> <button type="button" data-deepseek-refresh>刷新状态</button></div>
             <p data-deepseek-message role="status" aria-live="polite"></p>
           </form>
-          <section data-aiyou-openchatcut-settings aria-label="OpenChatCut 安装与连接"></section>
-          <form data-reset-monitor-form>
+          <section data-aiyou-openchatcut-settings data-aiyou-settings-group="modules" data-aiyou-settings-owner="openchatcut" aria-label="OpenChatCut 安装与连接"></section>
+          <form data-reset-monitor-form data-aiyou-settings-group="system" data-aiyou-settings-owner="reset-monitor">
             <h3>重置公告监控</h3>
             <label class="codex-shortcut-settings-row"><input type="checkbox" name="enabled">启用定时监控</label>
             <label class="codex-shortcut-field">RSS 更新间隔（分钟）<input type="number" name="intervalMinutes" min="1" max="10080" step="1" value="15" required></label>
@@ -6642,10 +6661,12 @@
             <div><button type="submit">保存监控设置</button> <button type="button" data-reset-monitor-refresh>刷新状态</button></div>
             <p data-reset-monitor-message role="status" aria-live="polite"></p>
           </form>
+          <section data-aiyou-settings-group="appearance" data-aiyou-settings-owner="shortcuts">
           <h3>菜单显示与排序</h3>
-          <p data-codex-shortcut-sort-help>长按左侧菜单或这里的拖动柄，拖到目标位置后松开，自动保存顺序。也可使用 Alt + ↑ / ↓ 调整。</p>
+          <p data-codex-shortcut-sort-help>勾选要显示的入口，长按拖动或用 Alt + ↑ / ↓ 排序。</p>
           <div class="codex-shortcut-settings-list" data-codex-shortcut-visibility-list></div>
-          <form data-codex-shortcut-custom-form>
+          </section>
+          <form data-codex-shortcut-custom-form data-aiyou-settings-group="appearance" data-aiyou-settings-owner="shortcuts">
             <h3>新建快捷入口</h3>
             <label class="codex-shortcut-field">名称<input type="text" name="name" maxlength="24" required placeholder="例如：知识卡片"></label>
             <label class="codex-shortcut-field">链接<input type="url" name="url" required placeholder="https://example.com"></label>
@@ -6659,7 +6680,7 @@
           </form>
         </div>
         <footer class="codex-shortcut-settings-footer">
-          <span>应用</span>
+          <h3>应用管理</h3>
           <button type="button" data-aiyou-enhancement-disable disabled>关闭插件</button>
           <button type="button" data-aiyou-app-quit>退出 AIYOUcodex</button>
           <p data-aiyou-enhancement-help>关闭界面增强并暂停本地工作服务，保留 Codex 与配置。再次打开 AIYOUcodex 可恢复；原生模型会话和已安装的第三方插件保留。</p>
@@ -6669,7 +6690,10 @@
       </div>`;
     const deepSeekForm = dialog.querySelector('[data-deepseek-settings-form]');
     const closeSettings = dialog.close;
-    dialog.close = () => { deepSeekForm.reset(); closeSettings(); };
+    dialog.querySelector('[data-aiyou-screenshot-configure]').onclick = () => requestScreenshotConfig(true);
+    dialog.querySelector('[data-aiyou-screenshot-settings]').addEventListener('aiyou:settings-visible', refreshScreenshotConfig);
+    window.addEventListener('focus', refreshScreenshotConfig);
+    dialog.close = () => { window.__AIYOU_SETTINGS_HUB__?.beforeClose?.(dialog); deepSeekForm.reset(); closeSettings(); };
     deepSeekForm.onsubmit = event => {
       event.preventDefault(); event.stopPropagation();
       if (deepSeekSettingsPending || !deepSeekForm.reportValidity()) return;
@@ -6747,12 +6771,14 @@
     };
     document.body.appendChild(dialog);
     window.__aiyouOpenChatCut__?.renderSettings?.(dialog.querySelector('[data-aiyou-openchatcut-settings]'));
+    window.__AIYOU_SETTINGS_HUB__?.mount?.(dialog);
     return dialog;
   }
 
   function openShortcutSettings() {
     let dialog = document.getElementById(SHORTCUT_SETTINGS_ID);
     if (!dialog) dialog = createShortcutSettingsDialog();
+    window.__AIYOU_SETTINGS_HUB__?.mount?.(dialog);
     renderShortcutVisibilityList(dialog);
     updateViewState();
     window.__aiyouOpenChatCut__?.renderSettings?.();
@@ -6766,6 +6792,7 @@
       resetMonitorDirty = false;
       showWorkspaceSection(dialog);
       renderResetMonitorSettings(true);
+      refreshScreenshotConfig();
       requestResetMonitor("snapshot");
     }
   }
@@ -6885,7 +6912,69 @@
     try { Promise.resolve(binding(JSON.stringify({ requestId, action }))).catch(failed); } catch { failed(); }
   }
 
+  function requestScreenshot() {
+    if (destroyed || screenshotPending || appLifecycleClosed || appLifecyclePending?.action === "quit" || enhancementDisabled) return;
+    const binding = window.__AIYOUCODEX_APP_REQUEST__;
+    const fallback = /Win/i.test(navigator.platform)
+      ? "可从任务栏通知区打开 AIYOUcodex 截图，或按 Win + Shift + S。"
+      : "可从 Mac 顶部菜单栏打开 AIYOUcodex 截图，或按 ⌃ ⇧ ⌘ 4。";
+    if (typeof binding !== "function") return showNativeShortcutNotice(fallback);
+    const requestId = globalThis.crypto?.randomUUID?.() || `shot-${Date.now()}-${Math.random()}`;
+    const failed = () => resolveAppLifecycleRequest({ requestId, ok: false });
+    // An interactive region selection must not block settings or quitting.
+    screenshotPending = { requestId, fallback, timer: setTimeout(failed, 120000) };
+    try { Promise.resolve(binding(JSON.stringify({ requestId, action: "screenshot" }))).catch(failed); }
+    catch { failed(); }
+  }
+
+  function refreshScreenshotConfig() {
+    const dialog = document.getElementById(SHORTCUT_SETTINGS_ID);
+    if (dialog?.open && !dialog.querySelector('[data-aiyou-screenshot-settings]')?.closest('[hidden]')) requestScreenshotConfig(false);
+  }
+
+  function requestScreenshotConfig(edit) {
+    if (destroyed || appLifecycleClosed || enhancementDisabled) return;
+    if (screenshotConfigPending) {
+      if (edit && !screenshotConfigPending.edit) screenshotConfigPending.editNext = true;
+      return;
+    }
+    clearTimeout(screenshotRefreshTimer);
+    const requestId = globalThis.crypto?.randomUUID?.() || `shot-config-${Date.now()}-${Math.random()}`;
+    const failed = () => resolveAppLifecycleRequest({ requestId, ok: false });
+    screenshotConfigPending = {requestId, edit, timer: setTimeout(failed, 9500)};
+    const action = edit ? 'screenshot-configure' : 'screenshot-status';
+    try { Promise.resolve(window.__AIYOUCODEX_APP_REQUEST__(JSON.stringify({ requestId, action }))).catch(failed); }
+    catch { failed(); }
+  }
+
   function resolveAppLifecycleRequest(response) {
+    if (!destroyed && screenshotConfigPending && response?.requestId === screenshotConfigPending.requestId) {
+      const {timer, edit, editNext} = screenshotConfigPending;
+      clearTimeout(timer);
+      screenshotConfigPending = null;
+      const panel = document.querySelector('[data-aiyou-screenshot-settings]');
+      const data = response.ok && typeof response.data?.shortcut === 'string' ? response.data : null;
+      const fallback = /Win/i.test(navigator.platform) ? '请在任务栏通知区打开 AIYOUcodex 截图。' : '请在 Mac 菜单栏打开 AIYOUcodex 截图。';
+      if (panel) {
+        panel.querySelector('[data-aiyou-screenshot-key]').textContent = data ? data.shortcut || '未设置' : '未连接';
+        panel.querySelector('[data-aiyou-screenshot-configure]').textContent = data?.shortcut ? '修改快捷键' : '设置快捷键';
+        panel.querySelector('[data-aiyou-screenshot-help]').textContent = !data ? fallback
+          : data.configuring ? '请在截屏窗口中设置或清除快捷键。'
+          : data.shortcut && !data.active ? '快捷键未生效，请尝试其他组合。'
+          : '框选后自动复制，在对话中粘贴即可。';
+      }
+      if (!data && edit) showNativeShortcutNotice(fallback);
+      if (editNext) requestScreenshotConfig(true);
+      else if (data?.configuring && edit) screenshotRefreshTimer = setTimeout(refreshScreenshotConfig, 1250);
+      return true;
+    }
+    if (!destroyed && screenshotPending && response?.requestId === screenshotPending.requestId) {
+      const { timer, fallback } = screenshotPending;
+      clearTimeout(timer);
+      screenshotPending = null;
+      if (!response.ok) showNativeShortcutNotice("截图工具未能启动。" + fallback);
+      return true;
+    }
     if (destroyed || !appLifecyclePending || response?.requestId !== appLifecyclePending.requestId) return false;
     const { action, timer } = appLifecyclePending;
     clearTimeout(timer); appLifecyclePending = null;
@@ -7142,6 +7231,7 @@
     const rail = nativeIconRail();
     const fallbackLane = rail ? null : fallbackIconRailLane();
     const managedItems = normalizedManagedShortcuts();
+    const screenshotItem = { id: "screenshot", name: "截图并复制", kind: "enhancement", icon: "screenshot", activate: requestScreenshot };
     const enhancementItems = [
       { id: "agent-workspace", name: "Agent 工作区", kind: "enhancement", icon: "agent", activate: () => window.__aiyouAgentWorkspace__?.open?.() },
       { id: "skills-grouping", name: "Skills 分组", kind: "enhancement", icon: "skills", activate: openSkillsGrouping },
@@ -7159,6 +7249,7 @@
     if (rail || fallbackLane) {
       const catalogItems = orderedShortcuts([
         ...(newConversation ? [{ name: "新对话", kind: "native", icon: "newChat", button: newConversation }] : []),
+        screenshotItem,
         ...managedItems,
         ...enhancementItems,
         ...normalizedCustomShortcuts(),
@@ -7193,6 +7284,7 @@
     const builtInItems = sourceItems.filter((item) => !HIDDEN_SHORTCUT_NAMES.has(item.name) && !["项目管理", "任务大厅"].includes(item.name));
     const catalogItems = orderedShortcuts([
       ...builtInItems.slice(0, 1),
+      screenshotItem,
       ...managedItems,
       ...builtInItems.slice(1),
       ...enhancementItems,
@@ -7247,7 +7339,12 @@
     if (item.custom) button.dataset.codexSidebarShortcutCustom = item.id;
     if (item.managed) button.dataset.codexSidebarShortcutManaged = item.id;
     button.setAttribute("aria-label", item.kind === "settings" ? "打开 AIYOUcodex 设置" : `打开${item.name}`);
-    button.title = `${item.name} · 长按拖动排序`;
+    button.title = item.id === "screenshot" && item.kind === "enhancement"
+      ? `截图并复制 · 在输入框按 ${/Win/i.test(navigator.platform) ? "Ctrl+V" : "⌘V"} 粘贴 · 右键设置快捷键 · 长按拖动排序`
+      : `${item.name} · 长按拖动排序`;
+    if (item.id === 'screenshot' && item.kind === 'enhancement') button.oncontextmenu = event => {
+      event.preventDefault(); event.stopPropagation(); requestScreenshotConfig(true);
+    };
     const label = document.createElement("span");
     label.className = SHORTCUT_LABEL_CLASS;
     label.textContent = item.name;
@@ -10470,6 +10567,12 @@
 
   function handleWorkspaceEnhancementKeydown(event) {
     if (event.key === "Escape") {
+      if (event.isComposing || event.keyCode === 229) return;
+      const settings = document.getElementById(SHORTCUT_SETTINGS_ID);
+      if (document.querySelector('#aiyou-theme-settings[open]')) return;
+      if (settings?.open && window.__AIYOU_SETTINGS_HUB__?.back?.(settings)) {
+        event.preventDefault(); event.stopImmediatePropagation(); return;
+      }
       const expanded = document.querySelector('[data-codex-workspace-side-panel][data-aiyou-panel-expanded="true"]:not([hidden]) [data-aiyou-panel-expand]');
       if (expanded) { event.preventDefault();event.stopImmediatePropagation();expanded.click();return; }
     }
@@ -10681,6 +10784,7 @@
   }
 
   function destroy() {
+    window.__AIYOU_SETTINGS_HUB__?.dispose?.();
     clearTimeout(folderSearchTimer); folderSearchTimer = null;
     window.removeEventListener("message", onModuleFrameReady);
     for (const target of [...moduleLoadingTargets]) clearModuleLoadingState(target);
@@ -10774,6 +10878,12 @@
     efficiencyRequests.clear(); efficiencyDrafts.clear(); efficiencyTargetDrafts.clear(); efficiencyTaskDraft = null;
     if (appLifecyclePending) clearTimeout(appLifecyclePending.timer);
     appLifecyclePending = null;
+    if (screenshotPending) clearTimeout(screenshotPending.timer);
+    screenshotPending = null;
+    window.removeEventListener('focus', refreshScreenshotConfig);
+    clearTimeout(screenshotRefreshTimer);
+    if (screenshotConfigPending) clearTimeout(screenshotConfigPending.timer);
+    screenshotConfigPending = null;
     clearTimeout(enhancementPending?.timer); enhancementPending = null;
     cancelLayaSearch();
     for (const request of layaSearchRequests.values()) { clearTimeout(request.timer); request.reject(new Error("检索界面已关闭")); }
@@ -10859,6 +10969,7 @@
     setLayaSearchData,
     resolveResetMonitorRequest,
     resolveAppLifecycleRequest,
+    resolveModuleSettings: response => window.__AIYOU_SETTINGS_HUB__?.resolveModuleSettings?.(response),
     resolveEnhancementRequest,
     resolveDeepSeekSettingsRequest,
     resolveClaudeRequest: (response) => window.__aiyouClaudeInjection__?.resolve?.(response),

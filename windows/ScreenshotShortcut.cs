@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Drawing;
+using System.Security.Principal;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -11,6 +13,12 @@ namespace Aiyou
         private const string SettingsKey = @"Software\AIYOUcodex\Screenshot";
         private const string Setting = "HotKey";
         private const int HotKeyMessage = 0x0312;
+        private const int QueryMessage = 0x8001; // WM_APP + 1
+        private const int ShowMessage = 0x8002;
+        private const int Ready = 1 << 30, Active = 1 << 29, Configuring = 1 << 28;
+        private static readonly IntPtr MessageOnly = new IntPtr(-3);
+        private bool queued;
+        private Form editor;
         private Keys savedBinding;
         private int activeId;
         private bool configuring;
@@ -20,9 +28,62 @@ namespace Aiyou
         [DllImport("user32.dll")]
         private static extern bool UnregisterHotKey(IntPtr window, int id);
 
-        public event EventHandler Pressed;
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr handle, out int pid);
+        [DllImport("advapi32.dll")]
+        private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+        [DllImport("kernel32.dll")]
+        private static extern bool CloseHandle(IntPtr handle);
+        [DllImport("user32.dll")]
+        private static extern bool AllowSetForegroundWindow(int pid);
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessageTimeout(IntPtr handle, int msg, IntPtr wp, IntPtr lp, uint flags, uint ms, out IntPtr result);
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr handle, int msg, IntPtr wp, IntPtr lp);
 
-        public ScreenshotShortcut()
+        public event EventHandler Pressed;
+        public event EventHandler Configured;
+
+        private static string Caption(string root)
+        {
+            using (var user = WindowsIdentity.GetCurrent())
+                return "AIYOUcodex.Screenshot." + user.User.Value + "." + root;
+        }
+
+        // Only the existing tray owns the global binding. The client never
+        // constructs a NativeWindow, reads the registry or registers a hotkey.
+        public static object Query(string root, bool configure)
+        {
+            IntPtr handle = FindWindowEx(MessageOnly, IntPtr.Zero, null, Caption(root));
+            int pid;
+            if (handle == IntPtr.Zero || GetWindowThreadProcessId(handle, out pid) == 0)
+                throw new InvalidOperationException("截图托盘未运行");
+            using (var owner = Process.GetProcessById(pid))
+            {
+                IntPtr token;
+                if (!OpenProcessToken(owner.Handle, 8, out token)) throw new UnauthorizedAccessException();
+                try
+                {
+                    using (var other = new WindowsIdentity(token))
+                    using (var self = WindowsIdentity.GetCurrent())
+                        if (!self.User.Equals(other.User)) throw new UnauthorizedAccessException();
+                }
+                finally { CloseHandle(token); }
+            }
+            if (configure) AllowSetForegroundWindow(pid);
+            IntPtr result;
+            if (SendMessageTimeout(handle, QueryMessage, new IntPtr(configure ? 1 : 0), IntPtr.Zero,
+                                   2, 1200, out result) == IntPtr.Zero || (result.ToInt32() & Ready) == 0)
+                throw new InvalidOperationException("截图托盘未响应");
+            int state = result.ToInt32();
+            Keys saved = (Keys)(state & ~(Ready | Active | Configuring));
+            return new { shortcut = saved == Keys.None ? "" : Describe(saved),
+                         active = (state & Active) != 0, configuring = (state & Configuring) != 0 };
+        }
+
+        public ScreenshotShortcut(string root)
         {
             using (RegistryKey settings = Registry.CurrentUser.OpenSubKey(SettingsKey))
             {
@@ -30,7 +91,7 @@ namespace Aiyou
                 if (setting is int && IsSupported((Keys)(int)setting))
                     savedBinding = (Keys)(int)setting;
             }
-            CreateHandle(new CreateParams { Parent = new IntPtr(-3) });
+            CreateHandle(new CreateParams { Parent = MessageOnly, Caption = Caption(root) });
             if (savedBinding != Keys.None && TryRegister(1, savedBinding)) activeId = 1;
         }
 
@@ -95,7 +156,7 @@ namespace Aiyou
 
         public void Configure()
         {
-            if (configuring) return;
+            if (configuring) { if (editor != null) editor.Activate(); return; }
             configuring = true;
             try
             {
@@ -105,6 +166,7 @@ namespace Aiyou
                     AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, KeyPreview = true
                 })
                 {
+                    editor = dialog;
                     Keys draft = savedBinding;
                     var controls = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12) };
                     var row = new FlowLayoutPanel { AutoSize = true };
@@ -141,12 +203,33 @@ namespace Aiyou
             }
             finally
             {
+                editor = null;
                 configuring = false;
+                if (Configured != null) Configured(this, EventArgs.Empty);
             }
         }
 
         protected override void WndProc(ref Message message)
         {
+            if (message.Msg == QueryMessage)
+            {
+                // Reply before opening the modal editor. The client can then
+                // quit immediately and subsequent requests reuse that editor.
+                if (message.WParam != IntPtr.Zero && !queued)
+                {
+                    queued = PostMessage(Handle, ShowMessage, IntPtr.Zero, IntPtr.Zero);
+                    if (!queued) { message.Result = IntPtr.Zero; return; }
+                }
+                message.Result = new IntPtr(Ready | (int)savedBinding | (activeId != 0 ? Active : 0)
+                    | (queued || configuring ? Configuring : 0));
+                return;
+            }
+            if (message.Msg == ShowMessage && queued)
+            {
+                queued = false;
+                Configure();
+                return;
+            }
             if (message.Msg == HotKeyMessage && activeId != 0 && message.WParam.ToInt32() == activeId)
             {
                 if (!configuring && Pressed != null) Pressed(this, EventArgs.Empty);

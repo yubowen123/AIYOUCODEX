@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { createModelServices } from "../../../lib/model-services/registry.mjs";
+import { createModelServicesHandler } from "../../../lib/model-services/http.mjs";
 import { createArenaHandler } from "../../../lib/model-arena/http.mjs";
 import { createReadStream, promises as fs, readFileSync, watch } from "node:fs";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -197,7 +199,8 @@ function isAllowedLocalOrigin(req) {
 }
 
 function isProtectedLocalRoute(pathname) {
-  return pathname.startsWith("/api/") || pathname === "/media" || pathname === "/download";
+  return pathname.startsWith("/api/") || pathname === "/media" || pathname === "/download"
+    || pathname === "/model-services" || pathname.startsWith("/model-services/");
 }
 
 function contentType(filePath) {
@@ -2546,6 +2549,10 @@ function closeProjectWatchers(projectPath) {
   }
 }
 
+const modelServicesHandler = createModelServicesHandler({
+  services: createModelServices({ hostId: "codex" }),
+  staticRoot: path.resolve(__dirname, "../../../model-services/public"),
+});
 const arenaHandler = createArenaHandler({
   root: path.join(path.dirname(configPath), "model-arena"),
   readBody: readRequestBody, sendJson, serveFile,
@@ -2583,6 +2590,7 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (await modelServicesHandler(req, res, url)) return;
     if (await arenaHandler(req, res, url)) return;
 
     if (url.pathname === "/api/prompt-library/health" && req.method === "GET") {

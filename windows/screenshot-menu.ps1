@@ -1,10 +1,23 @@
 ﻿[CmdletBinding()]
-param([int]$OwnerProcessId, [switch]$SelfTest)
+param([int]$OwnerProcessId, [switch]$SelfTest, [switch]$ShortcutStatus, [switch]$ConfigureShortcut)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+
+function Import-ScreenshotShortcut {
+  Add-Type -Path (Join-Path $PSScriptRoot "ScreenshotShortcut.cs") -ReferencedAssemblies @("System.dll", "System.Windows.Forms.dll", "System.Drawing.dll")
+}
+
+if ($ShortcutStatus -or $ConfigureShortcut) {
+  if ($ShortcutStatus -and $ConfigureShortcut) { throw "Specify one shortcut operation." }
+  Import-ScreenshotShortcut
+  $state = [Aiyou.ScreenshotShortcut]::Query($PSScriptRoot, $ConfigureShortcut.IsPresent)
+  $bytes = [Text.Encoding]::UTF8.GetBytes(($state | ConvertTo-Json -Compress) + "`n")
+  [Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)
+  return
+}
 
 function Open-ScreenshotTool {
   try {
@@ -39,7 +52,7 @@ try {
   } catch {}
 
   if ($SelfTest) {
-    Add-Type -Path (Join-Path $PSScriptRoot "ScreenshotShortcut.cs") -ReferencedAssemblies @("System.Windows.Forms.dll", "System.Drawing.dll")
+    Import-ScreenshotShortcut
     $validShortcut = [Aiyou.ScreenshotShortcut]::IsSupported("Control, Shift, S")
     $reservedShortcut = [Aiyou.ScreenshotShortcut]::IsSupported("Control, F12")
     if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne "STA" -or $menu.Items.Count -ne 2 -or -not $tray.Icon -or -not $validShortcut -or $reservedShortcut) {
@@ -50,14 +63,12 @@ try {
   }
 
   try {
-    Add-Type -Path (Join-Path $PSScriptRoot "ScreenshotShortcut.cs") -ReferencedAssemblies @("System.Windows.Forms.dll", "System.Drawing.dll")
-    $shortcut = New-Object Aiyou.ScreenshotShortcut
+    Import-ScreenshotShortcut
+    $shortcut = [Aiyou.ScreenshotShortcut]::new($PSScriptRoot)
     $configure.Text = $shortcut.MenuText
     $shortcut.add_Pressed({ Open-ScreenshotTool })
-    $configure.add_Click({
-      $shortcut.Configure()
-      $configure.Text = $shortcut.MenuText
-    })
+    $shortcut.add_Configured({ $configure.Text = $shortcut.MenuText })
+    $configure.add_Click({ $shortcut.Configure() })
   } catch {
     $configure.Enabled = $false
     Write-Warning "AIYOUcodex screenshot shortcut registration could not start: $($_.Exception.Message)"

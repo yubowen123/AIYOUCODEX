@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { spawn, spawnSync } from "node:child_process";
 import test from "node:test";
 import { findNpmCli } from "../scripts/setup-claude-dependencies.mjs";
 
@@ -42,6 +43,13 @@ test("Windows public installer creates a user-local runtime and login shortcuts"
     await access(path.join(installDir, "scripts", "injector.mjs"));
     await access(path.join(installDir, "inject", "conversation-preview.user.js"));
     await access(path.join(installDir, "inject", "claude-code.user.js"));
+    for (const file of [
+      "inject/settings-hub.user.js",
+      "scripts/renderer-manifest.mjs",
+      "scripts/model-service-auth.mjs",
+      ...["catalog", "registry", "http"].map(name => `lib/model-services/${name}.mjs`),
+      ...["index.html", "app.js", "style.css"].map(name => `model-services/public/${name}`),
+    ]) await access(path.join(installDir, file));
     const screenshotMenu = spawnSync("powershell.exe", [
       "-NoProfile", "-ExecutionPolicy", "Bypass", "-Sta", "-File",
       path.join(installDir, "windows", "screenshot-menu.ps1"), "-SelfTest",
@@ -85,5 +93,45 @@ test("Windows public installer creates a user-local runtime and login shortcuts"
     assert.equal(await readFile(sentinel, "utf8"), "preserve");
   } finally {
     await rm(testRoot, { recursive: true, force: true });
+  }
+});
+
+test("screenshot clients use the running tray and report a pending editor without waiting for input", windowsOnly, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "AIYOU 截图 "));
+  const script = path.join(root, "screenshot-menu.ps1");
+  const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Sta", "-File", script];
+  const request = flag => spawnSync("powershell.exe", [...args, flag],
+    { windowsHide: true, encoding: "utf8", timeout: 10000 });
+  let tray;
+  try {
+    await writeFile(script, await readFile("windows/screenshot-menu.ps1"));
+    // Never register or change a developer's real shortcut during a test run.
+    const source = await readFile("windows/ScreenshotShortcut.cs", "utf8");
+    const isolated = source.replace(String.raw`Software\AIYOUcodex\Screenshot`, String.raw`Software\AIYOUcodex\Fixture${process.pid}`);
+    assert.notEqual(source, isolated);
+    await writeFile(path.join(root, "ScreenshotShortcut.cs"), isolated);
+    const absent = request("-ShortcutStatus");
+    assert.ok(absent.status > 0, "no tray should fail promptly without starting one");
+    tray = spawn("powershell.exe", [...args, "-OwnerProcessId", String(process.pid)], { windowsHide: true });
+    let response;
+    for (let i = 0; i < 6; i++) {
+      response = request("-ShortcutStatus");
+      if (response.status === 0 || tray.exitCode !== null) break;
+      await delay(150);
+    }
+    assert.equal(response.status, 0, response.stderr);
+    assert.deepEqual(JSON.parse(response.stdout), { shortcut: "", active: false, configuring: false });
+    for (const flag of ["-ConfigureShortcut", "-ShortcutStatus", "-ConfigureShortcut"]) {
+      const result = request(flag);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(JSON.parse(result.stdout), { shortcut: "", active: false, configuring: true });
+    }
+  } finally {
+    if (tray && tray.exitCode === null) {
+      tray.stdin.end();
+      for (let i = 0; i < 25 && tray.exitCode === null; i++) await delay(100);
+      if (tray.exitCode === null) tray.kill();
+    }
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
   }
 });

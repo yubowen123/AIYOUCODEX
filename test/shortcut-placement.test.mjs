@@ -111,6 +111,21 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
     assert.equal(state.health.components.header, 'ready', 'Settings-only toggle is not a missing header');
   }
   await verifyRail();
+  const shot = '[data-codex-sidebar-shortcut-name="截图并复制"]';
+  const capture = await client.evaluate(`(() => {
+    const buttons = document.querySelectorAll('${shot}');
+    const calls = [];
+    window.__AIYOUCODEX_APP_REQUEST__ = raw => calls.push(JSON.parse(raw));
+    buttons[0].click(); buttons[0].click();
+    const first = calls[0];
+    const api = window.__codexConversationPreviewInjection__;
+    api.resolveAppLifecycleRequest({requestId:first.requestId,ok:true,data:{canceled:true}});
+    buttons[0].click();
+    api.resolveAppLifecycleRequest({requestId:calls.at(-1).requestId,ok:true,data:{opened:true}});
+    delete window.__AIYOUCODEX_APP_REQUEST__;
+    return {count:buttons.length, actions:calls.map(x=>x.action),draft:document.querySelector('[contenteditable]').textContent};
+  })()`);
+  assert.deepEqual(capture, {count:1, actions:["screenshot","screenshot"],draft:"Keep my draft"});
   // A public default uses the native browser even on a fresh private profile.
   await client.evaluate(`window.__CODEX_SIDEBAR_MANAGED_SHORTCUTS__=[];window.electronBridge={sendMessageFromView(){}};window.mokeMessages=[];window.addEventListener('message',e=>{if(e.data?.type==='toggle-browser-panel')window.mokeMessages.push(e.data)});document.getElementById('project-content').insertAdjacentHTML('beforeend','<a data-app-action-sidebar-thread-id="11111111-1111-4111-8111-111111111111" data-app-action-sidebar-thread-active="true">Active task</a>')`);
   await waitForBrowserState(client, `!${grid}?.querySelector('[data-codex-sidebar-shortcut-name="Private tool"]')`, 'Private configuration can be empty');
@@ -139,7 +154,40 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   assert.equal(await client.evaluate("document.documentElement.getAttribute('data-codex-taskboard-open')"), 'true');
   await client.evaluate(`document.querySelector('[data-codex-sidebar-shortcut-name="项目管理"]').click()`);
   assert.equal(await client.evaluate("document.documentElement.hasAttribute('data-codex-taskboard-open')"), false);
+  await client.evaluate(await readFile(new URL("../inject/settings-hub.user.js",import.meta.url),"utf8"));
+  await client.evaluate(`window.settingsCalls=[]; window.__AIYOUCODEX_APP_REQUEST__=raw=>{
+    const {action,requestId}=JSON.parse(raw); settingsCalls.push(action);
+    queueMicrotask(()=>__codexConversationPreviewInjection__.resolveAppLifecycleRequest({
+      requestId,ok:true,data:{supported:true,shortcut:'Ctrl + Shift + A',active:true,configuring:false}
+    }));
+  }`);
   await client.evaluate(`document.querySelector('[data-codex-sidebar-shortcut-settings]').scrollIntoView();document.querySelector('[data-codex-sidebar-shortcut-settings]').click()`);
+  await waitForBrowserState(client,`document.querySelector('[data-aiyou-screenshot-key]')?.textContent==='Ctrl + Shift + A'`,'Existing hotkey is visible');
+  assert.equal(await client.evaluate(`document.querySelector('[data-aiyou-app-quit]').getClientRects().length`),0);
+  await client.evaluate(`document.querySelector('[data-aiyou-screenshot-configure]').click()`);
+  await client.evaluate(`document.querySelector('${shot}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
+  assert.equal(await client.evaluate(`settingsCalls.filter(action=>action==='screenshot-configure').length`),2);
+  assert.equal(await client.evaluate(`settingsCalls.includes('screenshot')`),false,'Settings never activate capture');
+  await client.evaluate(`const field=document.querySelector('.aiyou-settings-finder input'); field.focus();
+    field.value='主题';field.dispatchEvent(new Event('input'));field.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}))`);
+  assert.equal(await client.evaluate(`document.querySelector('.aiyou-settings-results').hidden`),false,'IME confirmation does not navigate');
+  await client.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await client.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  assert.equal(await client.evaluate(`document.querySelector('[data-aiyou-settings-hub]').open && document.querySelector('.aiyou-settings-results').hidden`),true,'Escape clears search first');
+  await client.evaluate(`window.findSetting = value => {
+    const q = document.querySelector('.aiyou-settings-finder input'); q.focus(); q.value=value;
+    q.dispatchEvent(new Event('input')); q.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  }; findSetting('退出')`);
+  assert.equal(await client.evaluate(`document.querySelector('[data-aiyou-app-quit]').getClientRects().length`),1);
+  assert.equal(await client.evaluate(`settingsCalls.includes('quit')`),false);
+  await client.evaluate(`findSetting('新建快捷入口');document.querySelector('[data-codex-shortcut-custom-form] input[name=name]').value='未保存的网站';findSetting('截图')`);
+  assert.equal(await client.evaluate(`document.querySelector('[data-aiyou-screenshot-settings]').getClientRects().length`),1);
+  assert.equal(await client.evaluate(`document.querySelector('[data-codex-shortcut-custom-form] input[name=name]').value`),'未保存的网站');
+  await client.evaluate(`document.querySelector('.aiyou-settings-menu-add').click()`);
+  await client.evaluate(`document.querySelector('[aria-label="显示截图并复制"]').click()`);
+  await waitForBrowserState(client, `!document.querySelector('${shot}')`, 'Screenshot shortcut can be hidden');
+  await client.evaluate(`document.querySelector('[aria-label="显示截图并复制"]').click()`);
+  await waitForBrowserState(client, `document.querySelectorAll('${shot}').length===1`, 'Screenshot shortcut can be restored');
   assert.equal(await client.evaluate("document.querySelector('#codex-conversation-view-toggle').closest('[data-codex-workspace-side-panel]').open"), true);
   await client.evaluate(`document.querySelector('[aria-label="显示MOKE AIGC"]').click()`);
   await waitForBrowserState(client, `!${grid}?.querySelector('[data-codex-sidebar-shortcut-name="MOKE AIGC"]')`, 'MOKE visibility is configurable');

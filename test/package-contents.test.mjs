@@ -24,6 +24,11 @@ test("public package contains every managed runtime and excludes local-only outp
   const required = [
     "inject/conversation-preview.user.js",
     "inject/openchatcut.user.js",
+    "inject/settings-hub.user.js",
+    "scripts/renderer-manifest.mjs",
+    "scripts/model-service-auth.mjs",
+    ...["catalog", "registry", "http"].map(name => `lib/model-services/${name}.mjs`),
+    ...["index.html", "app.js", "style.css"].map(name => `model-services/public/${name}`),
     "lib/app-lifecycle.mjs",
     "lib/laya-document-search.mjs",
     "lib/skill-search.mjs",

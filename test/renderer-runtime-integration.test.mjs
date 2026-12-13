@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import vm from "node:vm";
 import test from "node:test";
+import { readRendererSource, rendererSourceHash } from "../scripts/renderer-manifest.mjs";
 import { connectCodexTarget } from "../scripts/cdp-client.mjs";
 import { RENDERER_HEALTH_EXPRESSION, acceptDocumentHealth, canReuseRenderer } from "../lib/renderer-health.mjs";
 import { connectFixtureBrowser, waitForBrowserState } from "./helpers/browser-state.mjs";
@@ -19,7 +20,7 @@ import { registerRendererSource, evaluateRendererSource, removeRendererScripts }
 import { guardEnhancementSource, ENHANCEMENT_TEARDOWN_EXPRESSION, ENHANCEMENT_RESUME_EXPRESSION } from '../lib/enhancement-state.mjs';
 
 const injectorSource = await readFile(new URL("../scripts/injector.mjs", import.meta.url), "utf8");
-const userSourcePath = new URL("../inject/conversation-preview.user.js", import.meta.url);
+
 function productionFunction(name) {
   const match = new RegExp(`(?:async )?function ${name}\\(`).exec(injectorSource);
   assert.ok(match, `Production function ${name} exists`);
@@ -100,16 +101,14 @@ test("production attach and delivery survive CDP reconnect; real document reload
     }, EfficiencyBridge, SkillOrganizationBridge, createSkillOrganizationController,
     skillOrganizationStore: { read: async () => ({ version: 0, groups: [], assignments: {} }) },
     skillProvenance: { trace: async () => ({ status: "unassociated" }) },
-    SCRIPT_ID_GLOBAL: "__CODEX_CONVERSATION_PREVIEW_SCRIPT_IDENTIFIER__", readFile, sourcePath: userSourcePath,
-    claudeSourcePath: new URL("../inject/claude-code.user.js", import.meta.url),
-    root: path.resolve('test-theme-fixture'),
-    readOptionalThemeSource: async () => oversizedThemeSource,
+    SCRIPT_ID_GLOBAL: "__CODEX_CONVERSATION_PREVIEW_SCRIPT_IDENTIFIER__",
+    root: path.resolve("."),
+    readRendererSource: root => readRendererSource(root, async () => oversizedThemeSource),
+    rendererSourceHash,
     claudeController: { request: async () => ({ available: false }) },
     CLAUDE_BINDING: "__AIYOUCODEX_CLAUDE_REQUEST__",
     agentWorkspace: { request: async () => ({ agents: [], receipts: [], version: 0 }) },
     AGENT_BINDING: "__AIYOUCODEX_AGENT_REQUEST__",
-    agentSourcePath: new URL("../inject/agent-workspace.user.js", import.meta.url),
-    openChatCutSourcePath: new URL("../inject/openchatcut.user.js", import.meta.url),
     openChatCutReady: Promise.resolve(), openChatCutOwnerTargetId: "",
     openChatCutController: { handle: async () => ({ state: "not-installed", installed: false }) },
     layaSearchController: { snapshot: () => ({ ready: false, enabled: false }), request: async () => ({ status: { ready: false, enabled: false } }) },
@@ -123,6 +122,7 @@ test("production attach and delivery survive CDP reconnect; real document reload
     deepSeekSettingsController: {request: async () => ({configured: false, source: null, fileConfigured: false, environmentOverrides: false})},
     appLifecycleController: { request: payload => {
       if (payload.action === "snapshot") return { supported: true };
+      if (payload.action === "screenshot-status") return {shortcut:"Ctrl + Shift + Q",active:true,configuring:false};
       exitRequests.push(payload.action);
       return new Promise((resolve, reject) => { releaseExitResponse = { resolve, reject }; });
     } },
@@ -149,19 +149,22 @@ test("production attach and delivery survive CDP reconnect; real document reload
   const installDeliveryCounters = async () => inspect.evaluate(`(()=>{const api=window.__codexConversationPreviewInjection__;window.__fixtureDeliveries={snapshot:0,history:0,destroy:0};for(const [method,key]of [['setSnapshot','snapshot'],['setConversationHistory','history'],['destroy','destroy']]){const original=api[method];api[method]=(...args)=>{window.__fixtureDeliveries[key]+=1;return original(...args)}}})()`);
   let session = await context.attachTarget(target);
   assert.equal(await inspect.evaluate("window.__fixtureLargeTheme"), true, "Oversized theme loads without breaking renderer attachment");
-  // Exercise the settings footer with native input events; the controller is
+  // Exercise the System group with native input events; the controller is
   // isolated so the actual browser/working conversation stays open.
   await inspect.evaluate("window.__codexConversationPreviewInjection__.openShortcutSettings()");
   await waitForBrowserState(inspect, "document.querySelector('[data-deepseek-status]')?.textContent.includes('未配置')", "Production attachment wires the DeepSeek settings bridge");
+  await waitForBrowserState(inspect, "document.querySelector('[data-aiyou-screenshot-key]')?.textContent==='Ctrl + Shift + Q'", "Settings receives the native shortcut state");
+  assert.equal(await inspect.evaluate("document.querySelector('[data-aiyou-app-quit]').getClientRects().length"), 0);
+  await inspect.evaluate("document.querySelector('[data-aiyou-settings-category=system]').click()");
   await waitForBrowserState(inspect, "!!document.querySelector('[data-aiyou-app-quit]')&&!document.querySelector('[data-aiyou-app-quit]').disabled", "Exit button ready");
   async function clickExit() {
-    const point = await inspect.evaluate(`(()=>{const button=document.querySelector('[data-aiyou-app-quit]');const r=button.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    const point = await inspect.evaluate(`(()=>{const button=document.querySelector('[data-aiyou-app-quit]');button.scrollIntoView({block:'center'});const r=button.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
     await inspect.send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
     await inspect.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
   }
   for (const width of [1440, 390]) {
     await inspect.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
-    assert.equal(await inspect.evaluate(`(()=>{const b=document.querySelector('[data-aiyou-app-quit]');const r=b.getBoundingClientRect();return r.width>0&&r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight})()`), true);
+    assert.equal(await inspect.evaluate(`(()=>{const b=document.querySelector('[data-aiyou-app-quit]');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return r.width>0&&r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight})()`), true);
   }
   await inspect.send("Emulation.clearDeviceMetricsOverride");
   await clickExit(); await clickExit();

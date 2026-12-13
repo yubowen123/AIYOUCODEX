@@ -50,6 +50,13 @@ test("public installer copies a portable runtime and activates it under the curr
     assert.ok(hooks.hooks.UserPromptSubmit[0].hooks[0].command.includes(installDir));
     await access(path.join(installDir, "inject", "conversation-preview.user.js"));
     await access(path.join(installDir, "inject", "claude-code.user.js"));
+    for (const file of [
+      "inject/settings-hub.user.js",
+      "scripts/renderer-manifest.mjs",
+      "scripts/model-service-auth.mjs",
+      ...["catalog", "registry", "http"].map(name => `lib/model-services/${name}.mjs`),
+      ...["index.html", "app.js", "style.css"].map(name => `model-services/public/${name}`),
+    ]) await access(path.join(installDir, file));
     await access(path.join(installDir, "plugins", "moke-aigc", ".mcp.json"));
     // CI and a fresh desktop may not have a plugin-capable Codex CLI yet.
     // The portable plugin must ship either way; registration is deferred explicitly.

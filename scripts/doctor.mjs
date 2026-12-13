@@ -3,7 +3,7 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHash } from "node:crypto";
+import { readRendererSource, rendererFiles, rendererSourceHash } from "./renderer-manifest.mjs";
 
 import { createRuntimePlan } from "../lib/runtime-plan.mjs";
 import { TASKBOARD_VERSION } from "../lib/runtime-plan.mjs";
@@ -42,7 +42,10 @@ const runtimePlan = createRuntimePlan({ root, port: options.port });
 const manifestPath = path.join(root, "vendor", "codex-taskboard", "VERSION.json");
 const required = [
   path.join(root, "scripts", "runtime.mjs"),
-  path.join(root, "inject", "conversation-preview.user.js"),
+  ...rendererFiles(root),
+  path.join(root, "scripts", "model-service-auth.mjs"),
+  ...["catalog", "registry", "http"].map(name => path.join(root, "lib", "model-services", `${name}.mjs`)),
+  ...["index.html", "app.js", "style.css"].map(name => path.join(root, "model-services", "public", name)),
   path.join(root, "vendor", "codex-taskboard", "scripts", "codex-injector.mjs"),
   path.join(root, "vendor", "codex-taskboard", "dist", "web", "index.html"),
   path.join(root, "lib", "efficiency-store.mjs"),
@@ -145,11 +148,7 @@ if (options.strict) {
   const renderers = [];
   let expectedSourceHash = null;
   try {
-    expectedSourceHash = createHash("sha256")
-      .update(await readFile(path.join(root, "inject", "conversation-preview.user.js"), "utf8"))
-      .update("\n")
-      .update(await readFile(path.join(root, "inject", "claude-code.user.js"), "utf8"))
-      .update(JSON.stringify(await readManagedShortcuts())).digest("hex");
+    expectedSourceHash = rendererSourceHash(await readRendererSource(root), await readManagedShortcuts());
   } catch {} // An invalid private profile fails readiness without exposing its contents.
   try {
     for (const target of selectMainCodexTargets(await readTargets(options.port))) {

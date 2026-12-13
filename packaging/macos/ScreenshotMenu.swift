@@ -1,6 +1,38 @@
 import AppKit
 import Carbon
 
+// The menu process owns the Carbon registration. A settings client can only
+// read its state or ask it to display the same interactive shortcut editor.
+private let shortcutQuery = Notification.Name("com.yubowen.aiyoucodex.screenshot.query")
+private let shortcutEdit = Notification.Name("com.yubowen.aiyoucodex.screenshot.edit")
+private let shortcutReply = Notification.Name("com.yubowen.aiyoucodex.screenshot.reply")
+
+private final class ShortcutClient: NSObject {
+    private let requestID = UUID().uuidString
+    private var response: Data?
+
+    @objc private func receive(_ notice: Notification) {
+        guard let data = notice.userInfo?["result"] as? Data else { return }
+        response = data
+    }
+
+    func run(edit: Bool) -> Int32 {
+        let center = DistributedNotificationCenter.default()
+        center.addObserver(self, selector: #selector(receive(_:)), name: shortcutReply,
+                           object: requestID, suspensionBehavior: .deliverImmediately)
+        defer { center.removeObserver(self) }
+        center.postNotificationName(edit ? shortcutEdit : shortcutQuery, object: requestID,
+                                    userInfo: nil, deliverImmediately: true)
+        let deadline = Date().addingTimeInterval(2)
+        while response == nil && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.025))
+        }
+        guard let response else { return 2 }
+        FileHandle.standardOutput.write(response)
+        return 0
+    }
+}
+
 private struct ScreenshotBinding: Codable {
     let keyCode: UInt32
     let modifiers: UInt32
@@ -128,6 +160,25 @@ final class ScreenshotMenu: NSObject, NSApplicationDelegate {
             self.captureRegion()
         }
         restoreShortcut()
+        for name in [shortcutQuery, shortcutEdit] {
+            DistributedNotificationCenter.default().addObserver(self, selector: #selector(handleSettings(_:)),
+                name: name, object: nil, suspensionBehavior: .deliverImmediately)
+        }
+    }
+
+    @objc private func handleSettings(_ notice: Notification) {
+        guard let id = notice.object as? String, UUID(uuidString: id) != nil else { return }
+        let edit = notice.name == shortcutEdit
+        let state: [String: Any] = ["shortcut": savedShortcut()?.label ?? "",
+                                   "active": hotKey.binding != nil,
+                                   "configuring": configuringShortcut || edit]
+        guard let result = try? JSONSerialization.data(withJSONObject: state) else { return }
+        DistributedNotificationCenter.default().postNotificationName(shortcutReply, object: id,
+            userInfo: ["result": result], deliverImmediately: true)
+        if edit {
+            if configuringShortcut { NSApp.activate(ignoringOtherApps: true) }
+            else { configureShortcut() }
+        }
     }
 
     private func savedShortcut() -> ScreenshotBinding? {
@@ -278,6 +329,9 @@ final class ScreenshotMenu: NSObject, NSApplicationDelegate {
 }
 
 let arguments = CommandLine.arguments
+if arguments.count == 2 && ["--shortcut-status", "--configure-shortcut"].contains(arguments[1]) {
+    exit(ShortcutClient().run(edit: arguments[1] == "--configure-shortcut"))
+}
 guard arguments.count == 4 else { exit(64) }
 let app = NSApplication.shared
 let menu = ScreenshotMenu(launcher: arguments[1], node: arguments[2], bridge: arguments[3])

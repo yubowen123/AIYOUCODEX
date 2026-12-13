@@ -37,11 +37,13 @@ function Copy-Package([string]$From, [string]$To) {
     }
   }
   # Copy only the public UI tree, never model settings, run history or media.
-  $arenaPublic = Join-Path $From "model-arena\public"
-  if (Test-Path -LiteralPath $arenaPublic -PathType Container) {
-    $arenaDestination = Join-Path $To "model-arena"
-    New-Item -ItemType Directory -Path $arenaDestination -Force | Out-Null
-    Copy-Item -LiteralPath $arenaPublic -Destination $arenaDestination -Recurse -Force
+  foreach ($moduleName in @("model-arena", "model-services")) {
+    $public = Join-Path $From "$moduleName\public"
+    if (Test-Path -LiteralPath $public -PathType Container) {
+      $destination = Join-Path $To $moduleName
+      New-Item -ItemType Directory -Path $destination -Force | Out-Null
+      Copy-Item -LiteralPath $public -Destination $destination -Recurse -Force
+    }
   }
 }
 

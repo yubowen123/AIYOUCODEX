@@ -58,11 +58,11 @@ for await (const line of createInterface({ input: process.stdin })) {
 `);
     const writeServer = mode => writeFile(server, `#!/bin/sh\nexec '${process.execPath}' "$0.mjs" ${mode}\n`, { mode: 0o755 });
     await writeServer('enabled');
-    await execute(process.execPath, [bridge, server], { timeout: 7000 });
+    await execute(process.execPath, [bridge, server], { timeout: 12000 });
     assert.equal(await readFile(server + '.mjs.enabled', 'utf8'),
       'snow_shot_mcp_status\nsnow_shot_screenshot_begin\nsnow_shot_screenshot_state\n');
     await writeServer('disabled');
-    await assert.rejects(execute(process.execPath, [bridge, server], { timeout: 7000 }), { code: 2 });
+    await assert.rejects(execute(process.execPath, [bridge, server], { timeout: 12000 }), { code: 2 });
     assert.equal(await readFile(server + '.mjs.disabled', 'utf8'), 'snow_shot_mcp_status\n');
   } finally {
     await rm(directory, { recursive: true, force: true });

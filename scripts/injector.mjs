@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFile } from "node:fs/promises";
+import { readRendererSource, rendererFiles, rendererSourceHash } from "./renderer-manifest.mjs";
 import { createSourceMonitor } from "../lib/source-monitor.mjs";
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -34,7 +34,6 @@ import { executeConfirmedContext } from "../lib/context-execution.mjs";
 import { createClaudeController, CLAUDE_BINDING } from "../lib/claude-code.mjs";
 import { RENDERER_HEALTH_EXPRESSION, acceptDocumentHealth, canReuseRenderer, recordUpdateFailure, rendererReadiness } from "../lib/renderer-health.mjs";
 import { createAgentWorkspace, AGENT_BINDING } from "../lib/agent-workspace.mjs";
-import { readOptionalThemeSource } from "../lib/theme-package.mjs";
 import { createLayaSearchController, LocalLayaRuntime, LAYA_SEARCH_BINDING } from "../lib/laya-search.mjs";
 import { createLayaDocumentSearch } from "../lib/laya-document-search.mjs";
 import { createSkillSearchController } from "../lib/skill-search.mjs";
@@ -44,10 +43,6 @@ import { registerRendererSource, evaluateRendererSource, removeRendererScripts }
 import { isEnhancementEnabled, createEnhancementController, guardEnhancementSource, ENHANCEMENT_TEARDOWN_EXPRESSION, ENHANCEMENT_RESUME_EXPRESSION } from "../lib/enhancement-state.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const sourcePath = path.join(root, "inject", "conversation-preview.user.js");
-const agentSourcePath = path.join(root, "inject", "agent-workspace.user.js");
-const openChatCutSourcePath = path.join(root, "inject", "openchatcut.user.js");
-const claudeSourcePath = path.join(root, "inject", "claude-code.user.js");
 const SCRIPT_ID_GLOBAL = "__CODEX_CONVERSATION_PREVIEW_SCRIPT_IDENTIFIER__";
 
 function parseArgs(argv) {
@@ -125,17 +120,11 @@ const claudeController = createClaudeController({ repository,
 let persistentShortcutOwnerTargetId = "";
 const skillCatalogCache = new Map();
 const expectedRendererSourceHash = createSourceMonitor(
-  [sourcePath, claudeSourcePath, agentSourcePath, openChatCutSourcePath,
-    path.join(root, "themes", "active-theme.js"), managedShortcutsPath()],
+  [...rendererFiles(root), path.join(root, "themes", "active-theme.js"), managedShortcutsPath()],
   async () => {
-    const [base, claude, agents, editor, theme, shortcuts] = await Promise.all([
-      readFile(sourcePath, "utf8"), readFile(claudeSourcePath, "utf8"),
-      readFile(agentSourcePath, "utf8"), readFile(openChatCutSourcePath, "utf8"),
-      readOptionalThemeSource(root), readManagedShortcuts(),
-    ]);
-    const source = [base, claude, agents, editor, theme].join("\n");
+    const [source, shortcuts] = await Promise.all([readRendererSource(root), readManagedShortcuts()]);
     new Function(source);
-    return createHash("sha256").update(source).update(JSON.stringify(shortcuts)).digest("hex");
+    return rendererSourceHash(source, shortcuts);
   },
 );
 const skillOrganizationStore = createSkillOrganizationStore();
@@ -248,9 +237,8 @@ async function attachTarget(target) {
     await client.send("Page.enable");
     rendererPhase = "script-identity";
     const oldIdentifier = await client.evaluate(`window[${JSON.stringify(SCRIPT_ID_GLOBAL)}] || null`);
-    const [baseSource, claudeSource, managedShortcuts] = await Promise.all([
-      readFile(sourcePath, "utf8"),
-      readFile(claudeSourcePath, "utf8"),
+    const [userSource, managedShortcuts] = await Promise.all([
+      readRendererSource(root),
       readManagedShortcuts().catch((error) => {
         // A malformed/unreadable private profile is not an intentionally empty
         // configuration. Do not replace a working page with an empty shortcut set.
@@ -258,8 +246,7 @@ async function attachTarget(target) {
         throw new Error("Managed shortcut profile could not be read");
       }),
     ]);
-    const userSource = baseSource + "\n" + claudeSource + "\n" + await readFile(agentSourcePath, "utf8") + "\n" + await readFile(openChatCutSourcePath, "utf8") + "\n" + await readOptionalThemeSource(root);
-    const sourceHash = createHash("sha256").update(userSource).update(JSON.stringify(managedShortcuts)).digest("hex");
+    const sourceHash = rendererSourceHash(userSource, managedShortcuts);
     const rendererSource = guardEnhancementSource(`if (window.top === window) { window.__CODEX_SIDEBAR_RENDERER_TARGET_ID__ = ${JSON.stringify(target.id)}; window.__CODEX_SIDEBAR_MANAGED_SHORTCUTS__ = ${JSON.stringify(managedShortcuts)}; ${userSource}\n window.__AIYOUCODEX_RUNTIME_SOURCE_HASH__ = ${JSON.stringify(sourceHash)}; }`);
     if (enhancementClosing || !await isEnhancementEnabled()) throw new Error('AIYOUcodex enhancement is disabled');
     await client.evaluate(ENHANCEMENT_RESUME_EXPRESSION);
