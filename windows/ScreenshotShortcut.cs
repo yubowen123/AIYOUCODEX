@@ -15,6 +15,9 @@ namespace Aiyou
         private const int HotKeyMessage = 0x0312;
         private const int QueryMessage = 0x8001; // WM_APP + 1
         private const int ShowMessage = 0x8002;
+        private const int CaptureRequest = 0x8003;
+        private const int CaptureMessage = 0x8004;
+        private bool captureQueued;
         private const int Ready = 1 << 30, Active = 1 << 29, Configuring = 1 << 28;
         private static readonly IntPtr MessageOnly = new IntPtr(-3);
         private bool queued;
@@ -54,7 +57,7 @@ namespace Aiyou
 
         // Only the existing tray owns the global binding. The client never
         // constructs a NativeWindow, reads the registry or registers a hotkey.
-        public static object Query(string root, bool configure)
+        private static IntPtr TrayWindow(string root, bool foreground)
         {
             IntPtr handle = FindWindowEx(MessageOnly, IntPtr.Zero, null, Caption(root));
             int pid;
@@ -72,7 +75,24 @@ namespace Aiyou
                 }
                 finally { CloseHandle(token); }
             }
-            if (configure) AllowSetForegroundWindow(pid);
+            if (foreground) AllowSetForegroundWindow(pid);
+            return handle;
+        }
+
+        // Never overload QueryMessage: older tray builds treat any nonzero
+        // parameter as a shortcut edit request.
+        public static object CaptureRegion(string root)
+        {
+            IntPtr handle = TrayWindow(root, true), result;
+            if (SendMessageTimeout(handle, CaptureRequest, IntPtr.Zero, IntPtr.Zero,
+                                   2, 1200, out result) == IntPtr.Zero || result.ToInt32() != Ready)
+                throw new InvalidOperationException("截图托盘暂不可用，请关闭快捷键窗口或重新启动 AIYOUcodex。");
+            return new { opened = true };
+        }
+
+        public static object Query(string root, bool configure)
+        {
+            IntPtr handle = TrayWindow(root, configure);
             IntPtr result;
             if (SendMessageTimeout(handle, QueryMessage, new IntPtr(configure ? 1 : 0), IntPtr.Zero,
                                    2, 1200, out result) == IntPtr.Zero || (result.ToInt32() & Ready) == 0)
@@ -211,6 +231,19 @@ namespace Aiyou
 
         protected override void WndProc(ref Message message)
         {
+            if (message.Msg == CaptureRequest)
+            {
+                if (!configuring && !queued && !captureQueued && Pressed != null)
+                    captureQueued = PostMessage(Handle, CaptureMessage, IntPtr.Zero, IntPtr.Zero);
+                message.Result = captureQueued ? new IntPtr(Ready) : IntPtr.Zero;
+                return;
+            }
+            if (message.Msg == CaptureMessage && captureQueued)
+            {
+                captureQueued = false;
+                if (!configuring && Pressed != null) Pressed(this, EventArgs.Empty);
+                return;
+            }
             if (message.Msg == QueryMessage)
             {
                 // Reply before opening the modal editor. The client can then

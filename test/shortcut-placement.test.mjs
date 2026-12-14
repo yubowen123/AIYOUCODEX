@@ -111,7 +111,7 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
     assert.equal(state.health.components.header, 'ready', 'Settings-only toggle is not a missing header');
   }
   await verifyRail();
-  const shot = '[data-codex-sidebar-shortcut-name="截图并复制"]';
+  const shot = '[data-codex-sidebar-shortcut-name="截屏与标注"]';
   const capture = await client.evaluate(`(() => {
     const buttons = document.querySelectorAll('${shot}');
     const calls = [];
@@ -155,10 +155,15 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await client.evaluate(`document.querySelector('[data-codex-sidebar-shortcut-name="项目管理"]').click()`);
   assert.equal(await client.evaluate("document.documentElement.hasAttribute('data-codex-taskboard-open')"), false);
   await client.evaluate(await readFile(new URL("../inject/settings-hub.user.js",import.meta.url),"utf8"));
-  await client.evaluate(`window.settingsCalls=[]; window.__AIYOUCODEX_APP_REQUEST__=raw=>{
+  await client.evaluate(`window.settingsCalls=[]; window.translationState='missing'; window.translationRequests=[];
+  window.__AIYOUCODEX_APP_REQUEST__=raw=>{
     const {action,requestId}=JSON.parse(raw); settingsCalls.push(action);
+    const translation = action.startsWith('screenshot-translation-');
+    if (translation) translationRequests.push(Object.keys(JSON.parse(raw)).sort());
+    if (action === 'screenshot-translation-install') translationState='installing';
     queueMicrotask(()=>__codexConversationPreviewInjection__.resolveAppLifecycleRequest({
-      requestId,ok:true,data:{supported:true,shortcut:'Ctrl + Shift + A',active:true,configuring:false}
+      requestId,ok:true,data:translation ? {state:translationState,message:'仅在本机处理'} :
+        {supported:true,shortcut:'Ctrl + Shift + A',active:true,configuring:false}
     }));
   }`);
   await client.evaluate(`document.querySelector('[data-codex-sidebar-shortcut-settings]').scrollIntoView();document.querySelector('[data-codex-sidebar-shortcut-settings]').click()`);
@@ -167,7 +172,16 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await client.evaluate(`document.querySelector('[data-aiyou-screenshot-configure]').click()`);
   await client.evaluate(`document.querySelector('${shot}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
   assert.equal(await client.evaluate(`settingsCalls.filter(action=>action==='screenshot-configure').length`),2);
-  assert.equal(await client.evaluate(`settingsCalls.includes('screenshot')`),false,'Settings never activate capture');
+  assert.equal(await client.evaluate(`settingsCalls.includes('screenshot')`),false,'Opening settings and configuring shortcuts never activate capture');
+  const model = "document.querySelector('[data-aiyou-shot-translation]')";
+  await waitForBrowserState(client,`${model}?.dataset.state==='missing'`, 'Opening settings reads the local model status');
+  assert.equal(await client.evaluate(`settingsCalls.includes('screenshot-translation-install')`),false);
+  await client.evaluate(`document.querySelector('[data-aiyou-screenshot-start]').click()`);
+  assert.equal(await client.evaluate(`settingsCalls.filter(action=>action==='screenshot').length`),1,'Test capture requires a click');
+  await client.evaluate(`const installModel=document.querySelector('[data-aiyou-shot-install]'); installModel.click(); installModel.click()`);
+  await waitForBrowserState(client,`${model}.dataset.state==='installing' && installModel.hidden`, 'Installation cannot be double-submitted');
+  assert.equal(await client.evaluate(`settingsCalls.filter(action=>action==='screenshot-translation-install').length`),1);
+  assert.equal(await client.evaluate(`translationRequests.every(keys=>keys.join(',')==='action,requestId')`),true, 'No clipboard text, images or other payloads');
   await client.evaluate(`const field=document.querySelector('.aiyou-settings-finder input'); field.focus();
     field.value='主题';field.dispatchEvent(new Event('input'));field.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}))`);
   assert.equal(await client.evaluate(`document.querySelector('.aiyou-settings-results').hidden`),false,'IME confirmation does not navigate');
@@ -180,13 +194,24 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   }; findSetting('退出')`);
   assert.equal(await client.evaluate(`document.querySelector('[data-aiyou-app-quit]').getClientRects().length`),1);
   assert.equal(await client.evaluate(`settingsCalls.includes('quit')`),false);
+  const reads = await client.evaluate('translationRequests.length');
+  await delay(2150);
+  assert.equal(await client.evaluate('translationRequests.length'),reads,'Hidden settings do not poll the installer');
+  await client.evaluate(`findSetting('OCR')`);
+  await waitForBrowserState(client,`${model}.hasAttribute('data-aiyou-found') && translationRequests.length>${reads}`, 'OCR search jumps to translation and resumes status reads');
+  await client.evaluate(`translationState='error'`);
+  await waitForBrowserState(client,`${model}.dataset.state==='error' && !installModel.disabled && !installModel.hidden`, 'A failed download exposes retry without resubmitting');
+  assert.equal(await client.evaluate(`settingsCalls.filter(action=>action==='screenshot-translation-install').length`),1);
+  await client.evaluate(`installModel.click(); translationState='ready'`);
+  await waitForBrowserState(client,`${model}.dataset.state==='ready' && installModel.hidden`, 'Retry reads the ready state');
+  assert.equal(await client.evaluate(`settingsCalls.filter(action=>action==='screenshot-translation-install').length`),2);
   await client.evaluate(`findSetting('新建快捷入口');document.querySelector('[data-codex-shortcut-custom-form] input[name=name]').value='未保存的网站';findSetting('截图')`);
   assert.equal(await client.evaluate(`document.querySelector('[data-aiyou-screenshot-settings]').getClientRects().length`),1);
   assert.equal(await client.evaluate(`document.querySelector('[data-codex-shortcut-custom-form] input[name=name]').value`),'未保存的网站');
   await client.evaluate(`document.querySelector('.aiyou-settings-menu-add').click()`);
-  await client.evaluate(`document.querySelector('[aria-label="显示截图并复制"]').click()`);
+  await client.evaluate(`document.querySelector('[aria-label="显示截屏与标注"]').click()`);
   await waitForBrowserState(client, `!document.querySelector('${shot}')`, 'Screenshot shortcut can be hidden');
-  await client.evaluate(`document.querySelector('[aria-label="显示截图并复制"]').click()`);
+  await client.evaluate(`document.querySelector('[aria-label="显示截屏与标注"]').click()`);
   await waitForBrowserState(client, `document.querySelectorAll('${shot}').length===1`, 'Screenshot shortcut can be restored');
   assert.equal(await client.evaluate("document.querySelector('#codex-conversation-view-toggle').closest('[data-codex-workspace-side-panel]').open"), true);
   await client.evaluate(`document.querySelector('[aria-label="显示MOKE AIGC"]').click()`);

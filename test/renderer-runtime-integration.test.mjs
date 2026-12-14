@@ -123,6 +123,7 @@ test("production attach and delivery survive CDP reconnect; real document reload
     appLifecycleController: { request: payload => {
       if (payload.action === "snapshot") return { supported: true };
       if (payload.action === "screenshot-status") return {shortcut:"Ctrl + Shift + Q",active:true,configuring:false};
+      if (payload.action === "screenshot-translation-status") return {state:"ready",message:"Offline fixture"};
       exitRequests.push(payload.action);
       return new Promise((resolve, reject) => { releaseExitResponse = { resolve, reject }; });
     } },
@@ -154,6 +155,7 @@ test("production attach and delivery survive CDP reconnect; real document reload
   await inspect.evaluate("window.__codexConversationPreviewInjection__.openShortcutSettings()");
   await waitForBrowserState(inspect, "document.querySelector('[data-deepseek-status]')?.textContent.includes('未配置')", "Production attachment wires the DeepSeek settings bridge");
   await waitForBrowserState(inspect, "document.querySelector('[data-aiyou-screenshot-key]')?.textContent==='Ctrl + Shift + Q'", "Settings receives the native shortcut state");
+  await waitForBrowserState(inspect, "document.querySelector('[data-aiyou-shot-translation]')?.dataset.state==='ready'", "Production attachment delivers the local translation state");
   assert.equal(await inspect.evaluate("document.querySelector('[data-aiyou-app-quit]').getClientRects().length"), 0);
   await inspect.evaluate("document.querySelector('[data-aiyou-settings-category=system]').click()");
   await waitForBrowserState(inspect, "!!document.querySelector('[data-aiyou-app-quit]')&&!document.querySelector('[data-aiyou-app-quit]').disabled", "Exit button ready");

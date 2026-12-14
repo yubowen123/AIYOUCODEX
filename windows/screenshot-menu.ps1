@@ -1,5 +1,6 @@
 ﻿[CmdletBinding()]
-param([int]$OwnerProcessId, [switch]$SelfTest, [switch]$ShortcutStatus, [switch]$ConfigureShortcut)
+param([int]$OwnerProcessId, [switch]$SelfTest, [switch]$ShortcutStatus, [switch]$ConfigureShortcut,
+      [switch]$CaptureRegion, [string]$NodePath)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -10,16 +11,22 @@ function Import-ScreenshotShortcut {
   Add-Type -Path (Join-Path $PSScriptRoot "ScreenshotShortcut.cs") -ReferencedAssemblies @("System.dll", "System.Windows.Forms.dll", "System.Drawing.dll")
 }
 
-if ($ShortcutStatus -or $ConfigureShortcut) {
-  if ($ShortcutStatus -and $ConfigureShortcut) { throw "Specify one shortcut operation." }
+if ($ShortcutStatus -or $ConfigureShortcut -or $CaptureRegion) {
+  if (($ShortcutStatus -and $ConfigureShortcut) -or ($CaptureRegion -and ($ShortcutStatus -or $ConfigureShortcut))) {
+    throw "Specify one screenshot operation."
+  }
   Import-ScreenshotShortcut
-  $state = [Aiyou.ScreenshotShortcut]::Query($PSScriptRoot, $ConfigureShortcut.IsPresent)
+  if ($CaptureRegion) {
+    $state = [Aiyou.ScreenshotShortcut]::CaptureRegion($PSScriptRoot)
+  } else {
+    $state = [Aiyou.ScreenshotShortcut]::Query($PSScriptRoot, $ConfigureShortcut.IsPresent)
+  }
   $bytes = [Text.Encoding]::UTF8.GetBytes(($state | ConvertTo-Json -Compress) + "`n")
   [Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)
   return
 }
 
-function Open-ScreenshotTool {
+function Open-SystemScreenshotTool {
   try {
     Start-Process -FilePath "ms-screenclip:" -ErrorAction Stop
   } catch {
@@ -31,13 +38,39 @@ function Open-ScreenshotTool {
   }
 }
 
+# Keep the system picker usable even if an older install lacks editor assets.
+$editorReady = $false
+try {
+  Add-Type -Path (Join-Path $PSScriptRoot "ScreenshotEditor.cs") -ReferencedAssemblies @(
+    "System.dll", "System.Core.dll", "System.Windows.Forms.dll", "System.Drawing.dll", "System.Web.Extensions.dll")
+  [Aiyou.ScreenshotEditor]::EnableDpiAwareness()
+  $editorReady = $true
+} catch {
+  if ($SelfTest) { throw }
+  Write-Warning "AIYOUcodex screenshot editor unavailable: $($_.Exception.Message)"
+}
+
+function Open-ScreenshotTool {
+  if ($editorReady) {
+    try {
+      [Aiyou.ScreenshotEditor]::Open($PSScriptRoot, $NodePath)
+      return
+    } catch {
+      Write-Warning "AIYOUcodex screenshot editor could not start."
+    }
+  }
+  Open-SystemScreenshotTool
+}
+
 $menu = New-Object Windows.Forms.ContextMenuStrip
 $tray = New-Object Windows.Forms.NotifyIcon
 $timer = New-Object Windows.Forms.Timer
 $shortcut = $null
 try {
-  $capture = $menu.Items.Add("截图并复制（区域、窗口或全屏）")
+  $capture = $menu.Items.Add("区域截图与标注")
   $capture.add_Click({ Open-ScreenshotTool })
+  $system = $menu.Items.Add("系统截图工具（区域、窗口或全屏）")
+  $system.add_Click({ Open-SystemScreenshotTool })
   $configure = $menu.Items.Add("配置截图快捷键…")
   $tray.add_MouseClick({
     param($sender, $eventArgs)
@@ -53,9 +86,11 @@ try {
 
   if ($SelfTest) {
     Import-ScreenshotShortcut
+    [Aiyou.ScreenshotEditor]::SelfTest()
+    $null = [scriptblock]::Create([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ScreenshotOcr.ps1')))
     $validShortcut = [Aiyou.ScreenshotShortcut]::IsSupported("Control, Shift, S")
     $reservedShortcut = [Aiyou.ScreenshotShortcut]::IsSupported("Control, F12")
-    if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne "STA" -or $menu.Items.Count -ne 2 -or -not $tray.Icon -or -not $validShortcut -or $reservedShortcut) {
+    if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne "STA" -or $menu.Items.Count -ne 3 -or -not $tray.Icon -or -not $validShortcut -or $reservedShortcut) {
       throw "Screenshot tray setup did not succeed."
     }
     [pscustomobject]@{ ok = $true; menuItems = $menu.Items.Count; captureInvoked = $false } | ConvertTo-Json -Compress
@@ -75,6 +110,9 @@ try {
   }
 
   $owner = [Diagnostics.Process]::GetProcessById($OwnerProcessId)
+  if (-not $NodePath) {
+    try { $NodePath = $owner.MainModule.FileName } catch { $NodePath = "" }
+  }
   $inputStream = [Console]::OpenStandardInput()
   $shutdown = $inputStream.ReadAsync((New-Object byte[] 1), 0, 1)
   $timer.Interval = 1000

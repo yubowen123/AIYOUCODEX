@@ -21,10 +21,10 @@ test("shortcut settings query the tray, merge duplicate edits and never invoke t
   }
 });
 
-test("screenshot always opens an interactive OS picker, rejects extra inputs and leaves quit state alone", async () => {
+test("screenshot requests the native editor once and rejects extra inputs", async () => {
   for (const platform of ["darwin", "win32"]) {
     const calls = [];
-    const desktopRuntime = createDesktopAppRuntime({ platform, execFileAsync: async (...args) => { calls.push(args); } });
+    const desktopRuntime = createDesktopAppRuntime({ platform, execFileAsync: async (...args) => { calls.push(args); return {stdout: JSON.stringify({opened:true})}; } });
     const controller = createAppLifecycleController({ platform, desktopRuntime });
     assert.throws(() => controller.request({ action: "screenshot", path: "/tmp/file" }));
     const one = controller.request({ action: "screenshot", requestId: "one" });
@@ -33,11 +33,12 @@ test("screenshot always opens an interactive OS picker, rejects extra inputs and
     assert.equal(calls.length, 1);
     const [bin, args] = calls[0];
     if (platform === "darwin") {
-      assert.equal(bin, "/usr/sbin/screencapture");
-      assert.ok(args.includes("-i") && args.includes("-c"));
+      assert.match(bin, /AIYOUcodexScreenshotMenu$/);
+      assert.deepEqual(args, ["--capture-region"]);
     } else {
-      assert.equal(bin, "powershell.exe");
-      assert.match(args.at(-1), /ms-screenclip:.*SnippingTool\.exe/);
+      assert.match(bin, /powershell\.exe$/i);
+      assert.match(args.at(-2), /screenshot-menu\.ps1$/);
+      assert.equal(args.at(-1), "-CaptureRegion");
     }
     assert.equal(controller.shouldRecover(null), true);
   }
@@ -45,7 +46,10 @@ test("screenshot always opens an interactive OS picker, rejects extra inputs and
 
 test("canceling a screenshot is quiet and a picker error permits another attempt", async () => {
   let attempt = 0;
-  const desktopRuntime = createDesktopAppRuntime({ platform: "darwin", execFileAsync: async () => {
+  const desktopRuntime = createDesktopAppRuntime({ platform: "darwin", execFileAsync: async (bin,args) => {
+    if (args[0] === "--capture-region") throw Object.assign(new Error("old helper"), {code:64});
+    assert.equal(bin, "/usr/sbin/screencapture");
+    assert.ok(args.includes("-i") && args.includes("-c"));
     if (++attempt === 1) throw Object.assign(new Error("cancel"), {code: 1, stderr: ""});
     if (attempt === 2) throw new Error("permission denied");
   } });
@@ -53,6 +57,31 @@ test("canceling a screenshot is quiet and a picker error permits another attempt
   assert.deepEqual(await controller.request({action: "screenshot"}), {canceled: true});
   await assert.rejects(controller.request({action: "screenshot"}), /截图权限/);
   assert.deepEqual(await controller.request({action: "screenshot"}), {opened: true});
+});
+
+test("translation settings cannot accept screenshot data, executable paths or translation input", async () => {
+  const calls = [];
+  const runtime = {screenshotTranslation(install) { calls.push(install); return {state:install ? "installing" : "missing"}; }};
+  const controller = createAppLifecycleController({platform:"darwin",desktopRuntime:runtime});
+  for (const action of ["screenshot-translation-status","screenshot-translation-install"]) {
+    for (const extra of [{path:"file"},{text:"private"},{url:"https://example.org"},{image:"data:"}]) {
+      assert.throws(() => controller.request({action,...extra}), /截屏翻译设置/);
+    }
+    await controller.request({action,requestId:"demo"});
+  }
+  assert.deepEqual(calls,[false,true]);
+});
+
+test("lost acknowledgement does not start a second capture", async () => {
+  for (const platform of ["darwin","win32"]) {
+    let calls = 0;
+    const desktopRuntime = createDesktopAppRuntime({platform,execFileAsync:async () => {
+      calls++;
+      throw Object.assign(new Error("timeout"),{code:1,killed:true});
+    }});
+    await assert.rejects(desktopRuntime.openScreenshotPicker(), /timeout/);
+    assert.equal(calls,1);
+  }
 });
 
 const host = { pid: 42, appPath: "/Applications/Codex.app", bundleId: "com.openai.codex", debuggingPort: 9231 };

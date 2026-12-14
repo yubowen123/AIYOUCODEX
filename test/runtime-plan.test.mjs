@@ -55,7 +55,7 @@ test("Windows Taskboard data remains outside the replaceable installation direct
   const screenshot = plan.children.find(child => child.name === "screenshot-menu");
   assert.match(screenshot.command, /\\WindowsPowerShell\\v1\.0\\powershell\.exe$/i);
   assert.equal(screenshot.entryPath, path.win32.join(root, "windows", "screenshot-menu.ps1"));
-  assert.deepEqual(screenshot.args.slice(-4), ["-File", screenshot.entryPath, "-OwnerProcessId", String(process.pid)]);
+  assert.deepEqual(screenshot.args.slice(-6), ["-File", screenshot.entryPath, "-OwnerProcessId", String(process.pid), "-NodePath", plan.children[0].command]);
   assert.equal(dataDir, "C:\\Users\\tester\\AppData\\Local\\CodexSidebarEnhancer\\Data\\Taskboard");
   assert.equal(dataDir.startsWith(root), false);
 });

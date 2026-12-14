@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-12-14.1-settings";
+  const RUNTIME_VERSION = "2026-12-15.1-screenshot";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -265,6 +265,10 @@
   let screenshotPending = null;
   let screenshotConfigPending = null;
   let screenshotRefreshTimer = null;
+  let screenshotModelPending = null;
+  let screenshotModelTimer = null;
+  let screenshotModelObserver = null;
+  let screenshotModelVisible = false;
   let appLifecycleSupported = true;
   let enhancementPending = null;
   let enhancementSupported = false;
@@ -6637,11 +6641,25 @@
           </section>
           <section data-aiyou-screenshot-settings data-aiyou-settings-group="appearance" data-aiyou-settings-owner="shortcuts">
             <h3>截屏与快捷键</h3>
-            <div class="aiyou-shot-controls">
-              <kbd data-aiyou-screenshot-key>读取中…</kbd>
+            <button type="button" data-aiyou-screenshot-start>试截屏</button>
+            <p>框选后可调整选区、标注、钉图、识别文字或保存。按回车复制图片。</p>
+            <div class="aiyou-shot-row">
+              <div>
+                <strong>全局快捷键</strong>
+                <kbd data-aiyou-screenshot-key>读取中…</kbd>
+                <p data-aiyou-screenshot-help role="status"></p>
+              </div>
               <button type="button" data-aiyou-screenshot-configure>设置快捷键</button>
             </div>
-            <p data-aiyou-screenshot-help role="status">框选后自动复制，可粘贴到对话中。</p>
+            <div class="aiyou-shot-row" data-aiyou-shot-translation>
+              <div>
+                <strong>中英离线翻译</strong>
+                <span data-aiyou-shot-state role="status">检查中…</span>
+                <p>框选后点「翻译」，可复制原文或译文。</p>
+                <p data-aiyou-shot-message role="status"></p>
+              </div>
+              <button type="button" data-aiyou-shot-install hidden>安装小模型</button>
+            </div>
           </section>
           <form data-deepseek-settings-form data-aiyou-settings-group="api" data-aiyou-settings-owner="model-services" autocomplete="off">
             <h3>DeepSeek</h3>
@@ -6690,10 +6708,26 @@
       </div>`;
     const deepSeekForm = dialog.querySelector('[data-deepseek-settings-form]');
     const closeSettings = dialog.close;
+    dialog.querySelector('[data-aiyou-screenshot-start]').onclick = requestScreenshot;
     dialog.querySelector('[data-aiyou-screenshot-configure]').onclick = () => requestScreenshotConfig(true);
+    const translation = dialog.querySelector('[data-aiyou-shot-translation]');
+    translation.querySelector('[data-aiyou-shot-install]').onclick = () => {
+      const state = translation.dataset.state;
+      requestScreenshotModel(state === 'missing' || state === 'error');
+    };
+    screenshotModelObserver?.disconnect();
+    screenshotModelObserver = new IntersectionObserver(entries => {
+      screenshotModelVisible = entries[entries.length - 1].isIntersecting;
+      refreshScreenshotModel();
+    });
+    screenshotModelObserver.observe(translation);
+    document.addEventListener('visibilitychange', refreshScreenshotModel);
     dialog.querySelector('[data-aiyou-screenshot-settings]').addEventListener('aiyou:settings-visible', refreshScreenshotConfig);
     window.addEventListener('focus', refreshScreenshotConfig);
-    dialog.close = () => { window.__AIYOU_SETTINGS_HUB__?.beforeClose?.(dialog); deepSeekForm.reset(); closeSettings(); };
+    dialog.close = () => {
+      clearTimeout(screenshotModelTimer);
+      window.__AIYOU_SETTINGS_HUB__?.beforeClose?.(dialog); deepSeekForm.reset(); closeSettings();
+    };
     deepSeekForm.onsubmit = event => {
       event.preventDefault(); event.stopPropagation();
       if (deepSeekSettingsPending || !deepSeekForm.reportValidity()) return;
@@ -6927,6 +6961,55 @@
     catch { failed(); }
   }
 
+  // A hidden panel never polls. Returning to the row reads the current state
+  // even when a download was started by another window.
+  function screenshotModelRow() {
+    return document.querySelector(`#${SHORTCUT_SETTINGS_ID}[open] [data-aiyou-shot-translation]`);
+  }
+
+  function refreshScreenshotModel() {
+    clearTimeout(screenshotModelTimer);
+    if (screenshotModelVisible) requestScreenshotModel(false);
+  }
+
+  function requestScreenshotModel(install) {
+    if (destroyed || appLifecycleClosed || appLifecyclePending?.action === 'quit' || enhancementDisabled ||
+        screenshotModelPending || document.hidden) return;
+    const row = screenshotModelRow();
+    if (!row || row.closest('[hidden]')) return;
+    clearTimeout(screenshotModelTimer);
+    const button = row.querySelector('[data-aiyou-shot-install]');
+    button.disabled = true;
+    if (install) button.textContent = '正在安装…';
+    const requestId = globalThis.crypto?.randomUUID?.() || `shot-model-${Date.now()}-${Math.random()}`;
+    const action = install ? 'screenshot-translation-install' : 'screenshot-translation-status';
+    const failed = () => resolveAppLifecycleRequest({requestId, ok:false});
+    screenshotModelPending = {requestId, timer:setTimeout(failed, 10000)};
+    try { Promise.resolve(window.__AIYOUCODEX_APP_REQUEST__(JSON.stringify({requestId, action}))).catch(failed); }
+    catch { failed(); }
+  }
+
+  function renderScreenshotModel(data) {
+    const row = screenshotModelRow();
+    if (!row) return;
+    const labels = {ready:'已就绪', missing:'未安装', installing:'安装中', error:'安装失败', unavailable:'未连接'};
+    const state = Object.prototype.hasOwnProperty.call(labels, data?.state) ? data.state : 'unavailable';
+    row.dataset.state = state;
+    const status = row.querySelector('[data-aiyou-shot-state]');
+    const message = row.querySelector('[data-aiyou-shot-message]');
+    const button = row.querySelector('[data-aiyou-shot-install]');
+    if (status.textContent !== labels[state]) status.textContent = labels[state];
+    const help = state === 'unavailable' ? '截屏翻译服务未连接，请刷新状态。'
+      : typeof data.message === 'string' ? data.message : '';
+    if (message.textContent !== help) message.textContent = help;
+    button.hidden = state === 'ready' || state === 'installing';
+    button.disabled = button.hidden;
+    button.textContent = state === 'unavailable' ? '刷新状态' : state === 'error' ? '重新安装' : '安装小模型';
+    if (state === 'installing' && screenshotModelVisible && !document.hidden && !row.closest('[hidden]')) {
+      screenshotModelTimer = setTimeout(refreshScreenshotModel, 2000);
+    }
+  }
+
   function refreshScreenshotConfig() {
     const dialog = document.getElementById(SHORTCUT_SETTINGS_ID);
     if (dialog?.open && !dialog.querySelector('[data-aiyou-screenshot-settings]')?.closest('[hidden]')) requestScreenshotConfig(false);
@@ -6948,6 +7031,12 @@
   }
 
   function resolveAppLifecycleRequest(response) {
+    if (!destroyed && screenshotModelPending && response?.requestId === screenshotModelPending.requestId) {
+      clearTimeout(screenshotModelPending.timer);
+      screenshotModelPending = null;
+      renderScreenshotModel(response.ok ? response.data : null);
+      return true;
+    }
     if (!destroyed && screenshotConfigPending && response?.requestId === screenshotConfigPending.requestId) {
       const {timer, edit, editNext} = screenshotConfigPending;
       clearTimeout(timer);
@@ -6961,7 +7050,8 @@
         panel.querySelector('[data-aiyou-screenshot-help]').textContent = !data ? fallback
           : data.configuring ? '请在截屏窗口中设置或清除快捷键。'
           : data.shortcut && !data.active ? '快捷键未生效，请尝试其他组合。'
-          : '框选后自动复制，在对话中粘贴即可。';
+          : data.captureAuthorized === false ? '首次截屏时，请在系统设置中允许「AIYOUcodex 截图」录制屏幕。'
+          : '';
       }
       if (!data && edit) showNativeShortcutNotice(fallback);
       if (editNext) requestScreenshotConfig(true);
@@ -7231,7 +7321,7 @@
     const rail = nativeIconRail();
     const fallbackLane = rail ? null : fallbackIconRailLane();
     const managedItems = normalizedManagedShortcuts();
-    const screenshotItem = { id: "screenshot", name: "截图并复制", kind: "enhancement", icon: "screenshot", activate: requestScreenshot };
+    const screenshotItem = { id: "screenshot", name: "截屏与标注", kind: "enhancement", icon: "screenshot", activate: requestScreenshot };
     const enhancementItems = [
       { id: "agent-workspace", name: "Agent 工作区", kind: "enhancement", icon: "agent", activate: () => window.__aiyouAgentWorkspace__?.open?.() },
       { id: "skills-grouping", name: "Skills 分组", kind: "enhancement", icon: "skills", activate: openSkillsGrouping },
@@ -7340,7 +7430,7 @@
     if (item.managed) button.dataset.codexSidebarShortcutManaged = item.id;
     button.setAttribute("aria-label", item.kind === "settings" ? "打开 AIYOUcodex 设置" : `打开${item.name}`);
     button.title = item.id === "screenshot" && item.kind === "enhancement"
-      ? `截图并复制 · 在输入框按 ${/Win/i.test(navigator.platform) ? "Ctrl+V" : "⌘V"} 粘贴 · 右键设置快捷键 · 长按拖动排序`
+      ? "截屏与标注 · 识别文字、离线翻译或按回车复制图片 · 右键设置快捷键 · 长按拖动排序"
       : `${item.name} · 长按拖动排序`;
     if (item.id === 'screenshot' && item.kind === 'enhancement') button.oncontextmenu = event => {
       event.preventDefault(); event.stopPropagation(); requestScreenshotConfig(true);
@@ -10881,6 +10971,12 @@
     if (screenshotPending) clearTimeout(screenshotPending.timer);
     screenshotPending = null;
     window.removeEventListener('focus', refreshScreenshotConfig);
+    document.removeEventListener('visibilitychange', refreshScreenshotModel);
+    screenshotModelObserver?.disconnect();
+    screenshotModelObserver = null;
+    clearTimeout(screenshotModelTimer);
+    if (screenshotModelPending) clearTimeout(screenshotModelPending.timer);
+    screenshotModelPending = null;
     clearTimeout(screenshotRefreshTimer);
     if (screenshotConfigPending) clearTimeout(screenshotConfigPending.timer);
     screenshotConfigPending = null;

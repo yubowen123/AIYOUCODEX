@@ -55,7 +55,7 @@ test("Windows public installer creates a user-local runtime and login shortcuts"
       path.join(installDir, "windows", "screenshot-menu.ps1"), "-SelfTest",
     ], { encoding: "utf8" });
     assert.equal(screenshotMenu.status, 0, screenshotMenu.stderr);
-    assert.deepEqual(JSON.parse(screenshotMenu.stdout.trim()), { ok: true, menuItems: 2, captureInvoked: false });
+    assert.deepEqual(JSON.parse(screenshotMenu.stdout.trim()), { ok: true, menuItems: 3, captureInvoked: false });
     if (await findNpmCli()) {
       await access(path.join(installDir, "node_modules", "@anthropic-ai", "claude-agent-sdk", "package.json"));
       await access(path.join(installDir, "node_modules", "smol-toml", "package.json"));
@@ -105,6 +105,9 @@ test("screenshot clients use the running tray and report a pending editor withou
   let tray;
   try {
     await writeFile(script, await readFile("windows/screenshot-menu.ps1"));
+    for (const file of ["ScreenshotEditor.cs","ScreenshotOcr.ps1"]) {
+      await writeFile(path.join(root,file), await readFile(path.join("windows",file)));
+    }
     // Never register or change a developer's real shortcut during a test run.
     const source = await readFile("windows/ScreenshotShortcut.cs", "utf8");
     const isolated = source.replace(String.raw`Software\AIYOUcodex\Screenshot`, String.raw`Software\AIYOUcodex\Fixture${process.pid}`);

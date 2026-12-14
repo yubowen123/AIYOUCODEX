@@ -1,6 +1,6 @@
 (() => {
   const KEY = '__AIYOU_SETTINGS_HUB__';
-  const VERSION = '2.2.0';
+  const VERSION = '2.3.0';
   if (window[KEY]?.version === VERSION) { window[KEY].refresh(); return; }
   window[KEY]?.dispose?.();
   const states = new Map(), listeners = [], requests = new Map();
@@ -75,16 +75,22 @@
     .aiyou-settings-card strong,[data-aiyou-settings-hub] [data-aiyou-settings-group]>h3{font-size:14px;font-weight:620;line-height:1.5}
     .aiyou-settings-content button{max-width:100%;white-space:normal}
     .aiyou-settings-content :is(input:not([type=checkbox]):not([type=radio]),select){box-sizing:border-box;max-width:100%;min-width:0}
-    .aiyou-settings-content :is(.aiyou-settings-card>button,[data-aiyou-screenshot-configure]){
+    .aiyou-settings-content :is(.aiyou-settings-card>button,[data-aiyou-screenshot-settings] button){
       padding:7px 12px;font:inherit;font-weight:550;border:1px solid var(--hub-line);background:var(--hub-hover);border-radius:var(--hub-r);color:inherit;cursor:pointer
     }
-    .aiyou-settings-content :is(.aiyou-settings-card>button,[data-aiyou-screenshot-configure]):hover{border-color:var(--hub-accent);background:var(--hub-selected)}
-    .aiyou-settings-content [data-aiyou-screenshot-settings]{display:grid;align-items:center;gap:1px 12px;grid-template-columns:minmax(0,1fr) auto}
-    .aiyou-settings-content [data-aiyou-screenshot-settings] p{grid-column:1;grid-row:2}
-    .aiyou-settings-content .aiyou-shot-controls{grid-column:2;grid-row:1/3;justify-content:end}
-    .aiyou-shot-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0}
-    .aiyou-shot-controls kbd{font:inherit;font-size:12px;color:var(--hub-muted);overflow-wrap:anywhere}
-    .aiyou-shot-controls [data-aiyou-screenshot-configure]{background:var(--hub-selected);border-color:color-mix(in srgb,var(--hub-accent) 48%,transparent)}
+    .aiyou-settings-content :is(.aiyou-settings-card>button,[data-aiyou-screenshot-settings] button):hover{border-color:var(--hub-accent);background:var(--hub-selected)}
+    .aiyou-settings-content [data-aiyou-screenshot-settings]{display:grid;align-items:center;gap:0 14px;grid-template-columns:minmax(0,1fr) auto}
+    .aiyou-settings-content [data-aiyou-screenshot-settings]>p{grid-column:1;grid-row:2}
+    .aiyou-settings-content [data-aiyou-screenshot-start]{grid-column:2;grid-row:1/3;background:var(--hub-selected);border-color:color-mix(in srgb,var(--hub-accent) 48%,transparent)}
+    .aiyou-settings-content [data-aiyou-screenshot-settings] button:disabled{opacity:.65;cursor:wait}
+    .aiyou-settings-content .aiyou-shot-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:9px 15px;min-width:0;border-top:1px solid var(--hub-line);margin-top:13px;padding-top:13px}
+    .aiyou-shot-row>div{min-width:0}
+    .aiyou-shot-row button{flex-shrink:0}
+    .aiyou-shot-row p{font-size:12px;line-height:1.6;margin:5px 0 0;color:var(--hub-muted)}
+    .aiyou-shot-row p:empty{display:none}
+    .aiyou-shot-row kbd,.aiyou-shot-row [data-aiyou-shot-state]{display:inline-block;vertical-align:middle;margin-inline-start:6px;background:var(--hub-hover);padding:2px 7px;border-radius:calc(var(--hub-r) * .65);font:inherit;font-size:12px;color:var(--hub-muted);max-width:100%;overflow-wrap:anywhere;box-sizing:border-box}
+    .aiyou-shot-row[data-state=ready] [data-aiyou-shot-state],.aiyou-shot-row[data-state=installing] [data-aiyou-shot-state]{background:var(--hub-selected);color:var(--hub-accent)}
+    .aiyou-shot-row[data-state=error] [data-aiyou-shot-state],.aiyou-shot-row[data-state=error] [data-aiyou-shot-message]{color:var(--hub-danger)}
     #codex-sidebar-shortcut-settings-dialog [data-aiyou-settings-panel] .codex-shortcut-settings-list{margin-bottom:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}
     #codex-sidebar-shortcut-settings-dialog [data-aiyou-settings-panel] .codex-shortcut-settings-row{gap:6px;cursor:pointer;min-height:35px;padding:7px 9px}
     #codex-sidebar-shortcut-settings-dialog [data-aiyou-settings-panel] .codex-shortcut-settings-row:hover{background:var(--hub-hover)}
@@ -137,9 +143,11 @@
     }
     @container settings (max-width:480px){
       .aiyou-settings-nav svg{display:none}
-      .aiyou-settings-content :is(.aiyou-settings-card>button,[data-aiyou-screenshot-configure]):hover{border-color:var(--hub-accent);background:var(--hub-selected)}
-    .aiyou-settings-content [data-aiyou-screenshot-settings]{grid-template-columns:minmax(0,1fr);gap:6px}
-      .aiyou-settings-content .aiyou-shot-controls{grid-column:1;grid-row:3;justify-content:space-between}
+      .aiyou-settings-content [data-aiyou-screenshot-start]{grid-row:1}
+      .aiyou-settings-content [data-aiyou-screenshot-settings]>p{grid-column:1/-1}
+      .aiyou-settings-content .aiyou-shot-row{flex-wrap:wrap;margin-top:10px;padding-top:10px}
+      .aiyou-shot-row>div{flex:1 1 180px}
+      .aiyou-shot-row kbd{max-width:calc(100% - 6px)}
       .aiyou-settings-content .aiyou-settings-card{column-gap:7px}
     }
   `;
@@ -203,7 +211,7 @@
       for (const section of targets) {
         const title = section.querySelector(':scope > h3,:scope > header > strong,:scope > summary > strong,:scope > [data-aiyou-efficiency-open] > span')?.textContent || section.getAttribute('aria-label');
         if (!title) continue;
-        const aliases = section.hasAttribute('data-aiyou-screenshot-settings') ? '截图 截图并复制 全局快捷键 热键 截图快捷键 screenshot'
+        const aliases = section.hasAttribute('data-aiyou-screenshot-settings') ? '截图 截图并复制 截屏与标注 试截屏 全局快捷键 热键 截图快捷键 screenshot 标注 钉图 马赛克'
           : section.dataset.aiyouSettingsAdapter === 'theme' ? '皮肤 颜色 透明度 气泡 启动动画 字体'
           : section.dataset.aiyouSettingsOwner === 'conversations' ? '卡片 列表 视图 对话展示'
           : section.dataset.aiyouSettingsOwner === 'shortcuts' ? '侧栏 侧边栏 图标 拖动 拖拽'
@@ -211,6 +219,10 @@
           : section.dataset.aiyouSettingsOwner === 'app' ? '关闭插件 退出 AIYOUcodex'
           : section.dataset.aiyouSettingsOwner === 'efficiency' ? '目录 文件夹 路径' : '';
         match(group,title,section,aliases);
+        if (section.hasAttribute('data-aiyou-screenshot-settings')) {
+          const translation = section.querySelector('[data-aiyou-shot-translation]');
+          if (translation) match(group, '截屏 · 中英离线翻译', translation, '截图翻译 截屏翻译 中英互译 翻译小模型 模型安装 识别文字 提取文字 OCR translation');
+        }
       }
     }
     if (!state.content.hidden) state.searchScroll = state.content.scrollTop;
