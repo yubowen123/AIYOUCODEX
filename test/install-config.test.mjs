@@ -56,7 +56,7 @@ test('launcher binds only a runnable CLI inside the selected app and keeps shell
       if (native) {await mkdir(path.dirname(native), {recursive: true}); await writeFile(native, '#!/bin/sh\nexit 0\n', {mode: 0o755});}
       const source = 'PORT=9231\nAIYOU_CODEX_HOME=/synthetic/codex\nAIYOU_CODEX_USER_DATA_DIR=/synthetic/profile\nAPP_PATH="$AIYOU_TEST_APP_PATH"\n'
         + plan.launcherScript.slice(plan.launcherScript.indexOf('# Bind the adapter')).replace('/usr/bin/open', '/usr/bin/printf "%s\\n"');
-      const result = spawnSync('/bin/zsh', ['-c', source], {encoding: 'utf8', env: {...process.env, AIYOU_TEST_APP_PATH: appPath}});
+      const result = spawnSync('/bin/zsh', ['-c', source], {encoding: 'utf8', env: {...process.env, AIYOU_TEST_APP_PATH: appPath, AIYOUCODEX_MODEL_ROUTER_ENABLED:'1', CODEX_CLI_PATH:''}});
       assert.equal(result.status, 0, result.stderr);
       const args = result.stdout.trim().split('\n');
       assert.ok(args.includes(appPath));
@@ -197,6 +197,7 @@ test("installer explicitly kickstarts the registered LaunchAgent after bootstrap
     const bootstrap = commands.indexOf(`bootstrap gui/${process.getuid()} ${path.join(testHome, "Library", "LaunchAgents", "com.yubowen.codex-sidebar-enhancer.plist")}`);
     assert.ok(enable >= 0 && enable < bootstrap, "clear disabled override before registering recovery");
     assert.ok(commands.some(command => command === `enable gui/${process.getuid()}/com.yubowen.aiyoucodex-login`));
+    assert.ok(!commands.some(command => /^(bootstrap|kickstart).*aiyoucodex-login/.test(command)), 'No second host launch at install');
     assert.ok(commands.some((command) => command === `kickstart -k gui/${process.getuid()}/com.yubowen.codex-sidebar-enhancer`));
   } finally {
     await rm(testHome, { recursive: true, force: true });
@@ -212,7 +213,7 @@ test("launcher revives missing helpers and focuses an existing native app withou
     await mkdir(fakeApp, {recursive: true});
     const plan = createInstallPlan({home: testHome});
     // Run the state CLI against an isolated file; never change the user's pause.
-    for (const file of ['scripts/enhancement-state.mjs', 'lib/enhancement-state.mjs']) {
+    for (const file of ['scripts/enhancement-state.mjs', 'lib/enhancement-state.mjs', 'lib/native-startup.mjs', 'lib/model-adapter-enabled.mjs', 'lib/deepseek-settings.mjs']) {
       const destination = path.join(plan.installDir, file); await mkdir(path.dirname(destination), { recursive: true });
       await writeFile(destination, await readFile(new URL('../' + file, import.meta.url)));
     }

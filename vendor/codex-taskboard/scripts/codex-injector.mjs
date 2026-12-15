@@ -1096,6 +1096,13 @@ async function injectTarget(
   let retained = false;
   await cdp.open();
   try {
+    if (keepAlive && process.env.CODEX_TASKBOARD_MANAGE_SERVICE === "1") {
+      const probe = await cdp.send("Runtime.evaluate", {
+        expression: "location.protocol !== 'app:' || (window.__aiyouNativeStartup?.ready === true && !window.__aiyouNativeStartup.paused && !!window.__codexConversationPreviewInjection__)",
+        returnByValue: true,
+      });
+      if (probe.result?.value !== true) return {result: {deferred:true}, connection:null};
+    }
     await cdp.send("Page.enable");
     await cdp.send("Page.setBypassCSP", { enabled: true });
     await cdp.send("Runtime.enable");
@@ -1267,12 +1274,16 @@ async function currentInjectionSource() {
     readFile(injectionPath, "utf8"),
     readFile(path.join(projectRoot, "dist", "web", "index.html"), "utf8"),
   ]);
-  const runtimeSource = `window.__CODEX_TASKBOARD_MANAGED_ORIGIN__ = ${JSON.stringify(taskboardOrigin)};
+  const guard = process.env.CODEX_TASKBOARD_MANAGE_SERVICE === "1"
+    ? "if (location.protocol !== 'app:' || (window.__aiyouNativeStartup?.ready && !window.__aiyouNativeStartup.paused && window.__codexConversationPreviewInjection__))"
+    : "";
+  const runtimeSource = `${guard} {
+window.__CODEX_TASKBOARD_MANAGED_ORIGIN__ = ${JSON.stringify(taskboardOrigin)};
 window.__CODEX_TASKBOARD_DOCUMENT__ = ${JSON.stringify(taskboardDocument)};
 if (typeof window.__CODEX_TASKBOARD_URL__ !== "string" || !window.__CODEX_TASKBOARD_URL__.trim()) {
   window.__CODEX_TASKBOARD_URL__ = ${JSON.stringify(taskboardPageUrl)};
 }
-${userScript}`;
+${userScript}\n}`;
   const sourceHash = createHash("sha256").update(runtimeSource).digest("hex");
   return {
     sourceHash,

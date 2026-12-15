@@ -156,6 +156,7 @@ fi
 
 if [[ "${CODEX_SIDEBAR_SKIP_OPEN:-0}" != "1" ]]; then
   /usr/bin/open "${HOME}/Applications/AIYOUcodex.app"
+  "${NODE_PATH}" "${INSTALL_DIR}/scripts/check-first-launch.mjs" "${DEBUG_PORT}"
 fi
 
 printf '\nAIYOUcodex installed.\n'

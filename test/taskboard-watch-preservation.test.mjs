@@ -10,6 +10,21 @@ const target = { id: "synthetic-renderer", title: "Codex", url: "app://codex", w
 const sourceHash = "synthetic-source-v1";
 const injectionSource = "SYNTHETIC_INJECTION_SOURCE";
 
+test("managed taskboard defers during native startup, then attaches without reload", async () => {
+  const h = injectorHarness();
+  h.context.process.env.CODEX_TASKBOARD_MANAGE_SERVICE = "1";
+  const first = await h.injectAll();
+  assert.equal(first[0].deferred, true);
+  assert.equal(h.instances[0].closed, true);
+  assert.equal(h.connections.size, 0);
+  assert.equal(h.renderer.entryMounted, false);
+  assert.deepEqual(h.instances[0].calls.map(c => c.method), ["Runtime.evaluate"]);
+  h.renderer.approved = true;
+  await h.injectAll();
+  assert.equal(h.renderer.entryMounted, true);
+  assert.equal(h.renderer.epoch, 1);
+});
+
 function injectorHarness({ initiallyInjected = false } = {}) {
   const instances = [], logs = [];
   const renderer = { epoch: 1, assetFrame: {}, sourceHash: initiallyInjected ? sourceHash : null, entryMounted: initiallyInjected, scriptIdentifier: null };
@@ -24,6 +39,7 @@ function injectorHarness({ initiallyInjected = false } = {}) {
       if (method === "Page.reload") { renderer.epoch++; renderer.assetFrame = null; return {}; }
       if (method === "Page.addScriptToEvaluateOnNewDocument") return { identifier: `registered-${instances.length}` };
       if (method === "Runtime.evaluate") {
+        if (params.expression.includes("__aiyouNativeStartup")) return {result: {value: !!renderer.approved}};
         if (params.expression.includes("entryMounted:")) {
           if (this.failHealth) throw new Error("Synthetic health timeout");
           if (this.invalidHealth) return { exceptionDetails: { text: "Context changing" }, result: {} };
@@ -36,7 +52,7 @@ function injectorHarness({ initiallyInjected = false } = {}) {
     }
   }
   const context = vm.createContext({
-    CdpConnection: Cdp, injectionRuntimeNeedsRefresh, probeInjectionConnection, reconcileInjectionRuntime,
+    process: {env:{}}, CdpConnection: Cdp, injectionRuntimeNeedsRefresh, probeInjectionConnection, reconcileInjectionRuntime,
     injectionScriptIdentifierName: "SCRIPT_IDENTIFIER", hostHeartbeatName: "HEARTBEAT", hostStartupTokenName: "STARTUP",
     installTaskboardHostBinding: async () => {}, publishHostHeartbeat: async () => {},
     waitForFrame: async () => true, writeFile: async () => {}, Buffer, setTimeout,

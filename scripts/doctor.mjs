@@ -41,6 +41,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const runtimePlan = createRuntimePlan({ root, port: options.port });
 const manifestPath = path.join(root, "vendor", "codex-taskboard", "VERSION.json");
 const required = [
+  path.join(root, "scripts", "check-first-launch.mjs"),
+  ...["native-startup", "model-adapter-enabled", "deepseek-settings"].map(name => path.join(root, "lib", name + ".mjs")),
   path.join(root, "scripts", "runtime.mjs"),
   ...rendererFiles(root),
   path.join(root, "scripts", "model-service-auth.mjs"),

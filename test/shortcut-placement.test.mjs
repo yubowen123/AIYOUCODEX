@@ -353,6 +353,72 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   assert.deepEqual(await client.evaluate('nativeRailClicks'), ['builtin:space','builtin:pull-requests','builtin:skills']);
   await waitForBrowserState(client, `!!document.querySelector('[data-aiyou-rail-menu] #native-more-menu')`, 'Original overflow menu is anchored to its rail button');
   await client.evaluate(`document.getElementById('native-more').setAttribute('aria-expanded','false');document.getElementById('native-more-menu').parentElement.remove()`);
+  // December shell: the feature flag disappeared. The flat navigation root
+  // (including its footer) is the single flex item in the horizontal lane.
+  await client.evaluate(`(() => {
+    document.body.removeAttribute('data-app-shell-feature-navigation');
+    document.body.setAttribute('data-app-shell-page-sidebar','true');
+    const lane = document.getElementById('sidebar-content-lane');
+    const content = document.createElement('div');
+    content.setAttribute('data-sidebar-navigation-root','true');
+    content.style.cssText='display:flex;flex-direction:column;flex:1;min-width:0;min-height:0';
+    content.append(lane.querySelector('nav[aria-label="Scheduled task folders"]'),document.querySelector('footer'));
+    lane.append(content);
+    document.getElementById('updated-nav').insertAdjacentHTML('beforeend','<button hidden id="codex-taskboard-entry" data-sidebar-destination="builtin:skills">Tasks</button>');
+    const launcher = document.createElement('button');
+    launcher.setAttribute('data-skydive-launcher', '');
+    launcher.setAttribute('aria-label', '打开 Skydive');
+    launcher.setAttribute('aria-expanded', 'false');
+    launcher.onclick = () => window.launcherClicks = (window.launcherClicks || 0) + 1;
+    document.querySelector('footer').append(launcher);
+    window.__codexConversationPreviewInjection__.refresh();
+  })()`);
+  assert.equal(await client.evaluate(`${grid}?.dataset.codexShortcutLayout`), 'rail', 'Missing feature flag must not restore the six-column header');
+  const verifyFlatRail = async () => {
+    const state = await client.evaluate(`(() => {
+      const rail = ${fallbackRail}, tools = ${grid};
+      const box = node => node.getBoundingClientRect();
+      const content = document.querySelector('[data-sidebar-navigation-root]');
+      return {
+        oneRail: document.querySelectorAll('${fallback}').length === 1 && rail.parentElement === content.parentElement,
+        aligned: box(rail).right <= box(content).left + 1 && box(rail).width === 46,
+        tools: rail.contains(tools) && tools.scrollHeight > tools.clientHeight && tools.clientHeight > 0,
+        noHeaderGrid: !document.getElementById('native-header').contains(tools),
+        navHidden: box(document.getElementById('updated-nav')).height === 0,
+        footer: rail.contains(document.getElementById('aiyou-theme-trigger')) && !document.getElementById('codex-conversation-usage-status'),
+        proxies: [...rail.querySelectorAll('[data-aiyou-rail-native-button]')].map(b=>b.dataset.aiyouRailNativeButton)
+      };
+    })()`);
+    assert.deepEqual(state, {oneRail:true,aligned:true,tools:true,noHeaderGrid:true,navHidden:true,footer:true,
+      proxies:['space','review','plugins','more','skydive','profile','usage']});
+  };
+  await verifyFlatRail();
+  await client.evaluate(`document.querySelector('[data-aiyou-rail-native-button="skydive"]').click()`);
+  assert.equal(await client.evaluate('window.launcherClicks'), 1);
+  await client.evaluate(`(() => {
+    const lane = document.getElementById('sidebar-content-lane');
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText='display:flex;flex-direction:column;flex:1;min-height:0';
+    lane.before(wrapper); wrapper.append(lane);
+    document.getElementById('app-shell-sidebar').style.width='520px';
+    ${fallbackRail}.remove();
+  })()`);
+  await waitForBrowserState(client, insideFallback, 'Restore the rail through a new sidebar wrapper');
+  await verifyFlatRail();
+  await client.evaluate(`document.getElementById('app-shell-sidebar').style.display='none'`);
+  await waitForBrowserState(client, `!${fallbackRail} && !${grid}`, 'No legacy grid while collapsed');
+  await client.evaluate(`document.getElementById('app-shell-sidebar').style.display='flex'`);
+  await waitForBrowserState(client, insideFallback, 'Restore after expanding the sidebar');
+  await verifyFlatRail();
+  const fitHeight = await client.evaluate(`(() => {
+    const g = ${grid};
+    return innerHeight - g.clientHeight + g.children.length * 36 + 8;
+  })()`);
+  await client.send('Emulation.setDeviceMetricsOverride', {width:1000,height:fitHeight,deviceScaleFactor:1,mobile:false});
+  assert.equal(await client.evaluate(`(() => {
+    const g = ${grid}, last = g.lastElementChild.querySelector('button').getBoundingClientRect();
+    return g.clientHeight === g.scrollHeight && last.height >= 32 && last.bottom <= g.getBoundingClientRect().bottom;
+  })()`), true, 'All tool icons fit without clipping at an intermediate height');
   if (process.env.AIYOUCODEX_TEST_SCREENSHOT) {
     const { data } = await client.send('Page.captureScreenshot', {format:'png'});
     await writeFile(process.env.AIYOUCODEX_TEST_SCREENSHOT, Buffer.from(data, 'base64'));
@@ -360,4 +426,6 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await client.evaluate('window.__codexConversationPreviewInjection__.destroy()');
   assert.equal(await client.evaluate("document.querySelectorAll('[data-aiyoucodex-icon-rail]').length"), 0);
   assert.equal(await client.evaluate(`document.querySelectorAll('${fallback}').length`), 0);
+  assert.equal(await client.evaluate(`document.querySelectorAll('[data-aiyou-rail-native-source]').length`), 0);
+  assert.equal(await client.evaluate(`document.getElementById('native-header').contains(document.getElementById('aiyou-theme-trigger'))`), true);
 });

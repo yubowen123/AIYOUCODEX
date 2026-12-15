@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import { modelAdapterEnabled } from '../lib/model-adapter-enabled.mjs';
+import { PREPARE_NATIVE_STARTUP } from '../lib/native-startup.mjs';
+import { WINDOW_TEARDOWN_EXPRESSION } from '../lib/enhancement-state.mjs';
 
 import { readRendererSource, rendererFiles, rendererSourceHash } from "./renderer-manifest.mjs";
 import { createSourceMonitor } from "../lib/source-monitor.mjs";
@@ -178,6 +181,16 @@ async function disposeRendererSession(session, { destroy = false, disable = fals
 async function attachTarget(target) {
   if (enhancementClosing || !await isEnhancementEnabled()) throw new Error('AIYOUcodex enhancement is disabled');
   const client = await connectCodexTarget(target).catch(error => { error.rendererPhase = "connect"; throw error; });
+  // Check the native page before installing bindings or compiling any themes.
+  try {
+    const status = await client.evaluate(PREPARE_NATIVE_STARTUP);
+    if (status !== 'ready') {
+      if (status === 'quarantine') {
+        await client.evaluate(WINDOW_TEARDOWN_EXPRESSION).catch(() => {});
+      }
+      throw Object.assign(new Error('native-' + status), {nativeStatus:status});
+    }
+  } catch (error) { client.close(); throw error; }
   let rendererPhase = "prepare";
   const assetConsoleBridge = createAssetConsoleBridge();
   const efficiencyController = createEfficiencyController({ repository, conversationFolders,
@@ -471,6 +484,7 @@ async function reconcileTargets() {
       } catch {}
     } else if (action?.type === "launch") {
       desktopAppRuntime.launch(action.appPath, options.port, {
+        useModelAdapter: process.platform === "darwin" && await modelAdapterEnabled(),
         codexHome: process.env.CODEX_HOME,
         userDataDir: process.env.AIYOUCODEX_USER_DATA_DIR,
       });
@@ -654,6 +668,10 @@ try {
     try {
       const reconciliation = await reconcileTargets();
       for (const failure of reconciliation.errors) {
+        if (failure.error?.nativeStatus) {
+          if (failure.error.nativeStatus === 'recovering') process.stderr.write('[startup] requested native home recovery; checking window stability\n');
+          continue;
+        }
         process.stderr.write(`[renderer ${failure.targetId}] ${failure.phase} failed${failure.error?.rendererPhase ? ` at ${failure.error.rendererPhase}` : ""}: ${failure.error?.message || failure.error}\n`);
       }
       const persistentOwner = await persistentShortcutOwnerSession();

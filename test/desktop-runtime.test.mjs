@@ -12,7 +12,7 @@ test('macOS model adapter keeps the existing account and profile while selecting
   const runtime = createDesktopAppRuntime({platform: 'darwin', modelProxyPath: proxy,
     isExecutablePath: candidate => candidate === proxy || candidate === '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
     spawnProcess(command, args, options) {calls.push({command, args, options}); return {unref(){}};}});
-  runtime.launch('/Applications/ChatGPT.app', 9231, {codexHome: '/original/.codex', userDataDir: '/original/Desktop'});
+  runtime.launch('/Applications/ChatGPT.app', 9231, {useModelAdapter:true, codexHome: '/original/.codex', userDataDir: '/original/Desktop'});
   assert.ok(calls[0].args.includes('CODEX_CLI_PATH=' + proxy));
   assert.ok(calls[0].args.includes('AIYOUCODEX_NATIVE_CODEX_BINARY=/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'));
   assert.ok(calls[0].args.includes('CODEX_HOME=/original/.codex'));
@@ -28,7 +28,7 @@ test('macOS recovery binds the CLI belonging to its actual selected app, includi
   const runtime = createDesktopAppRuntime({platform: 'darwin', modelProxyPath: proxy,
     isExecutablePath: candidate => [proxy, selected, otherApp].includes(candidate),
     spawnProcess(command, args) {calls.push({command, args}); return {unref(){}};}});
-  runtime.launch(app, 9231);
+  runtime.launch(app, 9231, {useModelAdapter:true});
   assert.ok(calls[0].args.includes(`AIYOUCODEX_NATIVE_CODEX_BINARY=${selected}`));
   assert.ok(calls[0].args.includes(app));
   assert.equal(calls[0].args.some(arg => arg.includes(otherApp)), false);

@@ -70,6 +70,9 @@ async function syncTarget(target, sources) {
   }
   const { client } = session;
   const isFrame = managedIframe(target);
+  // The main owner approves the current document. A reconnect or another
+  // window's settings must not re-enable a window in native recovery.
+  if (!isFrame && !await client.evaluate("location.protocol !== 'app:' || (window.__aiyouNativeStartup?.ready && !window.__aiyouNativeStartup.paused && !!window.__codexConversationPreviewInjection__)")) return;
   const sentinel = isFrame ? '__AIYOUCODEX_FRAME_WORKER_HASH__' : '__AIYOUCODEX_THEME_WORKER_HASH__';
   if (session.hash !== sources.hash) {
     const frameScript = await client.send('Page.addScriptToEvaluateOnNewDocument', { source: sources.frames });

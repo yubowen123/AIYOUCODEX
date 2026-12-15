@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-12-15.1-screenshot";
+  const RUNTIME_VERSION = "2026-12-15.2-sidebar-rail";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -1095,6 +1095,18 @@
         border-radius: 12px;
         background: transparent;
         box-shadow: none;
+      }
+      /* Let the owned strip fit one more row before it starts scrolling.
+         Keep the native host's scroll spacing and the footer untouched. */
+      [data-aiyoucodex-fallback-icon-rail] > #${SHORTCUT_GRID_ID}[data-codex-shortcut-layout="rail"] {
+        gap: 3px;
+      }
+      [data-aiyoucodex-fallback-icon-rail] > #${SHORTCUT_GRID_ID} > [data-codex-sidebar-shortcut-card-wrap] {
+        flex-shrink: 1;
+        min-height: 32px;
+      }
+      [data-aiyoucodex-fallback-icon-rail] > #${SHORTCUT_GRID_ID} .${SHORTCUT_CARD_CLASS} {
+        height: 100%;
       }
       #${SHORTCUT_GRID_ID}[data-codex-shortcut-layout="rail"] .${SHORTCUT_ICON_CLASS} {
         flex: 0 0 24px;
@@ -7159,7 +7171,7 @@
     const navigation = sidebar?.querySelector('[data-app-action-sidebar-scroll]')
       ?.closest('nav, [role="navigation"]') || sidebar;
     return Array.from(navigation?.querySelectorAll("button") || []).find((button) =>
-      !button.closest(`#${SHORTCUT_GRID_ID}, #${SECTION_TABS_ID}, #${FOLDER_SWITCHER_ID}, [data-app-action-sidebar-thread-id], [data-app-action-sidebar-section-heading], footer, [role="contentinfo"]`)
+      !button.closest(`#${SHORTCUT_GRID_ID}, [data-aiyoucodex-fallback-icon-rail], #${SECTION_TABS_ID}, #${FOLDER_SWITCHER_ID}, [data-app-action-sidebar-thread-id], [data-app-action-sidebar-section-heading], footer, [role="contentinfo"]`)
       && shortcutLabel(button) === canonicalName
       && nativeSidebarSourceAvailable(button),
     );
@@ -7219,9 +7231,7 @@
   // The current host declares its rail explicitly. Its destination buttons use
   // sr-only text, not aria-label, and host zoom scales their geometry. Neither
   // a minimum labelled-button count nor fixed pixel bounds is a valid gate.
-  function nativeIconRail() {
-    const sidebar = sidebarRoot();
-    const frame = sidebar?.closest('[data-app-shell-frame]');
+  function nativeIconRail(sidebar, frame, shellSidebar) {
     const declared = Array.from((frame || document).querySelectorAll('nav[data-app-navigation-rail]'))
       .find((node) => {
         const rect = node.getBoundingClientRect();
@@ -7230,15 +7240,15 @@
     if (declared) return declared;
     // Compatibility for older hosts without the semantic landmark.
     // In a current shell, unrelated narrow toolbars are not navigation rails.
-    if (frame?.hasAttribute("data-app-shell-feature-navigation")) return null;
-    const own = `#${SHORTCUT_GRID_ID}, #${SHORTCUT_SETTINGS_ID}`;
+    if (shellSidebar) return null;
+    const own = `#${SHORTCUT_GRID_ID}, #${SHORTCUT_SETTINGS_ID}, [data-aiyoucodex-fallback-icon-rail]`;
     const actions = Array.from((frame || document).querySelectorAll("button[aria-label], a[aria-label]"))
       .filter((node) => !node.closest(own) && node.getBoundingClientRect().left < 105);
     const candidates = new Set();
     for (const action of actions) {
       for (let node = action.parentElement; node && node !== document.body; node = node.parentElement) {
         const rect = node.getBoundingClientRect();
-        if (node.contains(sidebar) || node.closest(own) || node.hasAttribute("data-aiyoucodex-fallback-icon-rail")
+        if (node.contains(sidebar) || node.closest(own)
           || !nativeSidebarSourceAvailable(node) || rect.left > 30 || rect.width < 42 || rect.width > 105) continue;
         if (rect.height < Math.min(250, window.innerHeight * .35)) continue;
         const visibleActions = Array.from(node.querySelectorAll("button[aria-label], a[aria-label]"))
@@ -7261,20 +7271,19 @@
     return rail;
   }
 
-  function fallbackIconRailLane() {
-    const sidebar = sidebarRoot();
-    const frame = sidebar?.closest('[data-app-shell-frame]');
+  function fallbackIconRailLane(sidebar) {
     const scroller = nativeSidebarContentRoot();
-    if (!frame?.hasAttribute("data-app-shell-feature-navigation") || !sidebar || scroller === sidebar || !scroller
-      || !nativeSidebarSourceAvailable(sidebar)) return null;
-    // The new shell may turn off its own rail while retaining a horizontal
-    // sidebar content lane. Derive the lane from the active conversation
-    // scroller; the host's generated class names can change on every update.
-    return Array.from(sidebar.children).find((child) => {
-      if (!child.contains(scroller)) return false;
-      const style = getComputedStyle(child);
-      return /^(?:inline-)?flex$/u.test(style.display) && style.flexDirection === "row";
-    }) || null;
+    if (!scroller || scroller === sidebar || !nativeSidebarSourceAvailable(sidebar)) return null;
+    // Mount beside the whole navigation (including the footer). Never put
+    // tools in a toolbar or a row inside the scrolling conversation list.
+    const content = scroller.closest('[data-sidebar-navigation-root]')
+      || scroller.closest('nav, [role="navigation"]') || scroller;
+    if (!sidebar.contains(content) || content === sidebar) return null;
+    for (let lane = content.parentElement; lane && lane !== sidebar; lane = lane.parentElement) {
+      const style = getComputedStyle(lane);
+      if (/^(?:inline-)?flex$/u.test(style.display) && style.flexDirection === "row") return lane;
+    }
+    return null;
   }
 
   function shortcutGroupButtons(group) {
@@ -7318,8 +7327,14 @@
 
   function nativeShortcutSources() {
     const newConversation = findNativeShortcutButton("新对话");
-    const rail = nativeIconRail();
-    const fallbackLane = rail ? null : fallbackIconRailLane();
+    const sidebar = sidebarRoot();
+    const frame = sidebar?.closest('[data-app-shell-frame]');
+    // Flat sidebars no longer declare the feature flag. Use the same shell
+    // identity for rail selection and for suppressing the legacy header.
+    const shellSidebar = !!(frame?.hasAttribute("data-app-shell-feature-navigation")
+      || (sidebar?.id === "app-shell-sidebar" && (frame || sidebar.querySelector('[data-sidebar-navigation-root]'))));
+    const rail = nativeIconRail(sidebar, frame, shellSidebar);
+    const fallbackLane = !rail && shellSidebar ? fallbackIconRailLane(sidebar) : null;
     const managedItems = normalizedManagedShortcuts();
     const screenshotItem = { id: "screenshot", name: "截屏与标注", kind: "enhancement", icon: "screenshot", activate: requestScreenshot };
     const enhancementItems = [
@@ -7353,7 +7368,7 @@
     }
     // Do not flash a legacy header grid while the current shell is mounting
     // its sidebar (or while the sidebar is collapsed).
-    if (sidebarRoot()?.closest('[data-app-shell-frame][data-app-shell-feature-navigation]')) return null;
+    if (shellSidebar) return null;
     const mount = newConversationShortcutMount(newConversation);
     if (!mount) return null;
     const { header, newConversationRow, quickButton } = mount;
@@ -7568,11 +7583,11 @@
     const scroller = nativeSidebarContentRoot();
     const actionSelector = "button, a[href]";
     const navButtons = Array.from(scroller?.querySelectorAll("[data-sidebar-nav-list] button") || [])
-      .filter(nativeSidebarSourceAvailable);
+      .filter(button => button.id !== "codex-taskboard-entry" && nativeSidebarSourceAvailable(button));
     const labelled = (buttons, labels) => buttons.find(button => labels.includes(normalizedNativeLabel(
       button.getAttribute("aria-label") || button.textContent,
     )));
-    const footerButtons = Array.from(sidebar.querySelectorAll('button[aria-haspopup="menu"]'))
+    const footerButtons = Array.from(sidebar.querySelectorAll('button[aria-haspopup="menu"], button[data-skydive-launcher]'))
       .filter(button => !scroller?.contains(button) && !rail.contains(button) && nativeSidebarSourceAvailable(button));
     const groups = [
       ["navigation", [
@@ -7583,6 +7598,7 @@
         ["more", "更多", labelled(navButtons.filter(button => button.getAttribute("aria-haspopup") === "menu"), ["更多", "more"])],
       ]],
       ["footer", [
+        ["skydive", "Skydive", footerButtons.find(button => button.hasAttribute("data-skydive-launcher"))],
         ["profile", "个人资料", labelled(footerButtons, ["打开个人资料菜单", "个人资料", "open profile menu", "profile menu"])],
         ["usage", "用量", labelled(footerButtons, ["用量", "usage"])],
       ]],
@@ -7594,7 +7610,8 @@
       // its actions have visible replacements and it owns no sidebar region.
       let row = source;
       const list = source.closest("[data-sidebar-nav-list]");
-      if (list && Array.from(list.querySelectorAll(actionSelector)).every(button => activeSources.has(button))) row = list;
+      if (list && Array.from(list.querySelectorAll(actionSelector)).every(button => activeSources.has(button)
+        || (button.id === "codex-taskboard-entry" && (button.hidden || getComputedStyle(button).display === "none")))) row = list;
       else if (!list) for (let parent = row.parentElement; parent && parent !== sidebar && !parent.contains(scroller)
         && getComputedStyle(parent).display !== "contents"
         && Array.from(parent.querySelectorAll(actionSelector)).every(button => activeSources.has(button)); parent = parent.parentElement) row = parent;
@@ -7670,9 +7687,11 @@
           }
           button.onclick = () => {
             if (!source.isConnected || source.disabled) return;
-            if (source.getAttribute("aria-haspopup") !== "menu") { source.click(); return; }
+            const isMenu = source.getAttribute("aria-haspopup") === "menu";
+            if (!isMenu && !source.hasAttribute("aria-expanded")) { source.click(); return; }
             railNativeMenu = { source, button, wrapper: null };
-            source.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+            if (isMenu) source.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+            else source.click();
             requestAnimationFrame(positionRailNativeMenu);
             scheduleSync();
           };
@@ -7685,8 +7704,8 @@
         button.disabled = source.disabled || source.getAttribute("aria-disabled") === "true";
         if (source.hasAttribute("aria-current")) button.setAttribute("aria-current", source.getAttribute("aria-current"));
         else button.removeAttribute("aria-current");
-        if (source.getAttribute("aria-haspopup") === "menu") {
-          button.setAttribute("aria-haspopup", "menu");
+        if (source.getAttribute("aria-haspopup") === "menu") button.setAttribute("aria-haspopup", "menu");
+        if (source.hasAttribute("aria-expanded") || source.getAttribute("aria-haspopup") === "menu") {
           button.setAttribute("aria-expanded", source.getAttribute("aria-expanded") || "false");
         }
         if (key === "usage") {
@@ -7736,7 +7755,7 @@
     if (shortcutDrag?.active) return;
     const sources = nativeShortcutSources();
     if (!sources || sources.items.length < 2) {
-      if (document.getElementById(SHORTCUT_GRID_ID)) {
+      if (document.getElementById(SHORTCUT_GRID_ID) || railThemeOrigin || concealedRailSources.size) {
         shortcutSourcesMissingSince ||= Date.now();
         if (Date.now() - shortcutSourcesMissingSince < NATIVE_ANCHOR_GRACE_MS) {
           scheduleAnchorRetry();
@@ -10783,7 +10802,7 @@
   function observeHost() {
     if (!destroyed && observer) observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true,
-      attributeFilter: ["style", "hidden", "data-app-shell-active-page", "data-app-shell-feature-navigation", "data-app-shell-sidebar-open", "data-app-navigation-rail", "data-state", "aria-expanded", "aria-label", "aria-disabled", "disabled", "title", "data-app-action-sidebar-project-id", "data-app-action-sidebar-project-label", "data-app-action-sidebar-thread-id", "data-app-action-sidebar-thread-title"],
+      attributeFilter: ["style", "hidden", "data-app-shell-frame", "data-sidebar-navigation-root", "data-app-shell-active-page", "data-app-shell-feature-navigation", "data-app-shell-sidebar-open", "data-app-navigation-rail", "data-state", "aria-expanded", "aria-label", "aria-disabled", "disabled", "title", "data-app-action-sidebar-project-id", "data-app-action-sidebar-project-label", "data-app-action-sidebar-thread-id", "data-app-action-sidebar-thread-title"],
     });
   }
 

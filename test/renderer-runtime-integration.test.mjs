@@ -1,3 +1,5 @@
+import { PREPARE_NATIVE_STARTUP } from '../lib/native-startup.mjs';
+import { WINDOW_TEARDOWN_EXPRESSION } from '../lib/enhancement-state.mjs';
 import assert from "node:assert/strict";
 import { readFile, access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -74,6 +76,82 @@ test("production attach and delivery survive CDP reconnect; real document reload
   inspect.on('Runtime.exceptionThrown', event => preloadErrors.push(event.exceptionDetails?.exception?.description || event.exceptionDetails?.text));
   await inspect.send('Runtime.enable');
   await waitForBrowserState(inspect, `location.origin===${JSON.stringify(origin)}&&document.readyState==='complete'&&!!document.querySelector('main')`, "Fixture navigation and native panel mount are ready before attach");
+  // Native host DOM, fake clock and route, isolated browser storage. No user data.
+  await t.test('cold start, empty workspace, recovery and a late error respect the native page', async () => {
+    const states = await inspect.evaluate(`((location) => {
+      let now = 1, clicks = 0;
+      const performance = {now: () => now, timeOrigin: 1};
+      const next = () => ${PREPARE_NATIVE_STARTUP};
+      const health = () => ${RENDERER_HEALTH_EXPRESSION};
+      const reset = () => {
+        delete window.__aiyouNativeStartup;
+        delete window.__codexConversationPreviewInjection__;
+        delete window.__AIYOUCODEX_ENHANCEMENT_DISABLED__;
+        sessionStorage.removeItem('aiyoucodex.native-recovery.v1');
+      };
+      const result = [];
+      const step = ms => { now += ms; result.push(next()); };
+      const sidebar = document.getElementById('app-shell-sidebar');
+      sidebar.hidden = true;
+      const box = document.createElement('section');
+      box.className = 'bg-surface-recovery';
+      box.style.cssText = 'position:fixed;inset:0';
+      box.innerHTML = '<img draggable="false"><div role="alert"><h1>ChatGPT 遇到了问题</h1><p>出了点问题。请稍后重试。</p></div><button>前往首页</button>';
+      box.querySelector('button').onclick = () => { clicks++; };
+      const chat = document.createElement('div');
+      chat.dataset.messageId = 'test';
+      document.body.append(chat);
+      try {
+        step(0);
+        chat.append(box);
+        step(800);
+        const empty = document.createElement('nav');
+        empty.style.height = '20px';
+        empty.dataset.sidebarNavigationRoot = '';
+        chat.append(empty);
+        step(50);
+        step(400);
+        step(600);
+        result.push(clicks, health().native);
+        document.body.append(box);
+        window.__codexConversationPreviewInjection__ = {getHealth: () => ({ready:true})};
+        result.push(health().alive);
+        step(1);
+        ${WINDOW_TEARDOWN_EXPRESSION};
+        step(500);
+        step(200);
+        step(1200);
+        result.push(clicks);
+        box.remove();
+        step(1);
+        result.push(localStorage.getItem('aiyoucodex.enhancement.disabled'));
+        delete window.__aiyouNativeStartup;
+        document.body.append(box);
+        step(1); step(1000);
+        result.push(clicks);
+        reset();
+        step(1); step(800);
+        box.remove();
+        step(10); step(1500); step(2600);
+        document.body.append(box);
+        step(46000); step(800);
+        result.push(clicks);
+        reset();
+        now = 100;
+        step(0); step(48000);
+        result.push(clicks);
+        return result;
+      } finally {
+        reset(); box.remove(); chat.remove(); sidebar.hidden = false;
+      }
+    })({protocol:'app:',hostname:'-',pathname:'/index.html'})`);
+    assert.deepEqual(states, [
+      'waiting','waiting','settling','settling','ready',0,'ready',false,
+      'quarantine','boundary','recovering','boundary',1,'native-only',null,
+      'boundary','boundary',1,'boundary','recovering','settling','settling','ready',
+      'quarantine','boundary',2,'boundary','boundary',2,
+    ]);
+  });
   const shortcutLoaded = `(()=>{const frame=document.querySelector('iframe[data-codex-custom-shortcut-frame]');return !!frame&&frame.contentDocument?.readyState==='complete'&&frame.contentWindow.location.href===${JSON.stringify(`${origin}/panel`)}})()`;
   const assetVisible = "!!document.getElementById('codex-asset-console-frame')&&!document.getElementById('codex-asset-console-page').hidden";
   const assetLoaded = `(()=>{const frame=document.getElementById('codex-asset-console-frame'),page=document.getElementById('codex-asset-console-page');return !!frame&&!page.hidden&&page.dataset.state==='ready'&&frame.contentDocument?.readyState==='complete'&&new URL(frame.contentWindow.location.href).pathname==='/panel'})()`;
@@ -135,7 +213,7 @@ test("production attach and delivery survive CDP reconnect; real document reload
     RESET_MONITOR_BINDING: "__aiyoucodexResetMonitorRequest__",
     process: { stdout: { write() {} }, stderr: { write() {} } },
     registerRendererSource, evaluateRendererSource, removeRendererScripts,
-    RENDERER_HEALTH_EXPRESSION, acceptDocumentHealth, canReuseRenderer,
+    PREPARE_NATIVE_STARTUP, WINDOW_TEARDOWN_EXPRESSION, RENDERER_HEALTH_EXPRESSION, acceptDocumentHealth, canReuseRenderer,
     repository: { readRecentCatalog: async () => catalog, readPinnedThreadIds: async () => [],
       readInterruptedCatalog: async () => [], readMany: async () => [], readUsage: async () => ({}), readConversationHistory: async () => history,
       resolveEfficiencyThread: async () => null },

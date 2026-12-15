@@ -42,4 +42,4 @@ export CODEX_SIDEBAR_SOURCE_DIR="${AIYOU_PAYLOAD}"
 export CODEX_SIDEBAR_NODE="${AIYOU_PAYLOAD}/runtime/node/bin/node"
 export CODEX_SIDEBAR_PREBUNDLED=1
 /bin/bash "${AIYOU_PAYLOAD}/install.sh"
-printf '\n安装成功。以后从「AIYOUcodex」启动，重启后后台自动恢复。\n'
+printf '\n文件安装完成。以后从「AIYOUcodex」启动，重启后后台自动恢复。\n'

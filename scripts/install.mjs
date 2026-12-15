@@ -64,7 +64,12 @@ if (options.dryRun) {
       await writeFile(plan.legacyCompatibilityMarker, `${disabledLegacyLabels.join("\n")}\n`, { mode: 0o600 });
     }
     await activateLaunchAgent({domain, label: plan.label, plistPath: plan.plistPath, launchctlPath: options.launchctlPath});
-    await activateLaunchAgent({domain, label: "com.yubowen.aiyoucodex-login", plistPath: plan.loginPlistPath, launchctlPath: options.launchctlPath});
+    // RunAtLoad is for the next login. Bootstrapping it now would race the
+    // explicit launcher at the end of install.sh and can open two hosts.
+    const loginService = domain + "/com.yubowen.aiyoucodex-login";
+    spawnSync(options.launchctlPath, ["bootout", loginService], {stdio:"ignore"});
+    const login = spawnSync(options.launchctlPath, ["enable", loginService], {encoding:"utf8"});
+    if (login.status !== 0) throw new Error("Cannot enable the next-login launcher");
     const themePlist = path.join(plan.launchAgentsDir, "com.aiyoucodex.theme-runtime.plist");
     try {
       await access(themePlist);
