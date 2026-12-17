@@ -47,8 +47,23 @@ private struct ScreenshotBinding: Codable {
         return symbols.filter { modifiers & UInt32($0.0) != 0 }.map { $0.1 }.joined() + name
     }
 
+    static let commandA = ScreenshotBinding(keyCode: UInt32(kVK_ANSI_A), modifiers: UInt32(cmdKey), name: "A")
+
+    private init(keyCode: UInt32, modifiers: UInt32, name: String) {
+        self.keyCode = keyCode
+        self.modifiers = modifiers
+        self.name = name
+    }
+
+    var replacesSelectAll: Bool { modifiers == UInt32(cmdKey) && (keyCode == UInt32(kVK_ANSI_A) || name == "A") }
+
     init?(event: NSEvent) {
         let flags = event.modifierFlags
+        // Some input sources send a control character for a command equivalent.
+        if flags.intersection([.command, .control, .option, .shift]) == .command && event.keyCode == kVK_ANSI_A {
+            self = .commandA
+            return
+        }
         guard flags.contains(.control) || flags.contains(.command),
               let characters = event.charactersIgnoringModifiers,
               characters.unicodeScalars.count == 1,
@@ -65,6 +80,52 @@ private struct ScreenshotBinding: Codable {
             (.control, controlKey), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey)
         ]
         modifiers = mapping.reduce(0) { $0 | (flags.contains($1.0) ? UInt32($1.1) : 0) }
+    }
+}
+
+private final class ShortcutPicker: NSView {
+    private let value = NSTextField(labelWithString: "")
+    private let hint = NSTextField(wrappingLabelWithString: "")
+    private let save: NSButton
+    private(set) var draft: ScreenshotBinding?
+
+    init(saved: ScreenshotBinding?, save: NSButton) {
+        self.save = save
+        super.init(frame: NSRect(x: 0, y: 0, width: 326, height: 80))
+        value.frame = NSRect(x: 2, y: 46, width: 206, height: 26)
+        value.font = .systemFont(ofSize: 16, weight: .semibold)
+        addSubview(value)
+        let preset = NSButton(title: "使用 ⌘A", target: self, action: #selector(chooseCommandA))
+        preset.frame = NSRect(x: 216, y: 42, width: 110, height: 34)
+        addSubview(preset)
+        hint.frame = NSRect(x: 2, y: 0, width: 322, height: 38)
+        hint.font = .systemFont(ofSize: 12)
+        addSubview(hint)
+        display(saved)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func chooseCommandA() { display(.commandA) }
+
+    private func display(_ next: ScreenshotBinding?) {
+        draft = next
+        save.isEnabled = next != nil
+        value.stringValue = next?.label ?? "请按快捷键"
+        let warn = next?.replacesSelectAll == true
+        hint.textColor = warn ? .systemOrange : .secondaryLabelColor
+        hint.stringValue = warn ? "保存后，⌘A 将用于全局截屏，其他应用的「全选」会受影响。更改或清除快捷键可恢复。" :
+            "⌘ 是 Command，⌃ 是 Control。建议使用 ⌃⇧A，保留 ⌘A 全选。"
+    }
+
+    func record(_ event: NSEvent) -> Bool {
+        guard !event.modifierFlags.intersection([.control, .command, .option]).isEmpty else { return false }
+        display(ScreenshotBinding(event: event))
+        if draft == nil { value.stringValue = "请选择其他组合" }
+        return true
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        record(event) || super.performKeyEquivalent(with: event)
     }
 }
 
@@ -216,18 +277,13 @@ final class ScreenshotMenu: NSObject, NSApplicationDelegate, NSWindowDelegate {
         alert.addButton(withTitle: "保存")
         alert.addButton(withTitle: "清除")
         alert.addButton(withTitle: "取消")
-        var draft = savedShortcut()
-        alert.buttons[0].isEnabled = draft != nil
-        let input = NSTextField(labelWithString: draft?.label ?? "等待输入")
-        input.frame = NSRect(x: 0, y: 0, width: 300, height: 24)
-        alert.accessoryView = input
+        let picker = ShortcutPicker(saved: savedShortcut(), save: alert.buttons[0])
+        alert.accessoryView = picker
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.window === alert.window,
-                  !event.modifierFlags.intersection([.control, .command, .option]).isEmpty else { return event }
-            draft = ScreenshotBinding(event: event)
-            alert.buttons[0].isEnabled = draft != nil
-            input.stringValue = draft?.label ?? "请选择支持的按键组合"
-            return nil
+            // Key equivalents may not carry an event.window. Only our active
+            // modal may record keys. No global keyboard monitoring is needed.
+            guard NSApp.modalWindow === alert.window, NSApp.isActive else { return event }
+            return picker.record(event) ? nil : event
         }
         NSApp.activate(ignoringOtherApps: true)
         let response = alert.runModal()
@@ -235,9 +291,9 @@ final class ScreenshotMenu: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if response == .alertSecondButtonReturn {
             UserDefaults.standard.removeObject(forKey: preference)
             restoreShortcut()
-        } else if response == .alertFirstButtonReturn, let draft {
+        } else if response == .alertFirstButtonReturn, let draft = picker.draft {
             guard hotKey.apply(draft) else {
-                showAlert("无法使用此快捷键", "请尝试其他组合。当前设置已保留。")
+                showAlert("无法注册 \(draft.label)", "请检查系统或其他截图工具是否占用此组合。原快捷键已保留。")
                 return
             }
             UserDefaults.standard.set(try? JSONEncoder().encode(draft), forKey: preference)
@@ -311,8 +367,12 @@ final class ScreenshotMenu: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panel.hidesOnDeactivate = false
             panel.hasShadow = false
             panel.isOpaque = true
+            panel.acceptsMouseMovedEvents = true
             let canvas = ShotCanvas(frozen: frozen, node: node, script: script)
             panel.contentView = canvas
+            canvas.canPreview = { [weak self] in
+                self?.overlays.contains(where: { ($0.contentView as? ShotCanvas)?.hasSelection == true }) == false
+            }
             canvas.onSelect = { [weak self, weak panel] in
                 guard let self else { return }
                 for other in self.overlays where other !== panel { (other.contentView as? ShotCanvas)?.reset() }
@@ -326,6 +386,9 @@ final class ScreenshotMenu: NSObject, NSApplicationDelegate, NSWindowDelegate {
             overlays.append(panel)
             panel.orderFrontRegardless()
             panel.makeFirstResponder(canvas)
+            if screen.frame.contains(mouse) {
+                canvas.preview(at: panel.convertPoint(fromScreen: mouse))
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
         (overlays.first(where: { $0.frame.contains(mouse) }) ?? overlays.first)?.makeKeyAndOrderFront(nil)
@@ -476,9 +539,69 @@ final class ScreenshotMenu: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
 // MARK: - Region editor. All coordinates are in display points, origin at bottom left.
 
+// One front-to-back geometry snapshot per capture. Do not retain window
+// titles or process identifiers, and never enumerate on pointer movement.
+private struct WindowTargets {
+    let windows: [CGRect]
+    let appMenus: [CGRect]
+    let frontWindow: CGRect?
+
+    static func snapshot(mainTop: CGFloat) -> WindowTargets {
+        let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        let active = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let dock = Int(CGWindowLevelForKey(.dockWindow))
+        let menu = Int(CGWindowLevelForKey(.mainMenuWindow))
+        let popup = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        var windows: [CGRect] = [], menus: [CGRect] = []
+        var front: CGRect?
+        for row in rows {
+            guard let layer = row[kCGWindowLayer as String] as? Int,
+                  let pid = row[kCGWindowOwnerPID as String] as? pid_t,
+                  pid != ProcessInfo.processInfo.processIdentifier,
+                  (row[kCGWindowAlpha as String] as? Double ?? 1) > 0.05,
+                  let rect = row[kCGWindowBounds as String] as? NSDictionary,
+                  let q = CGRect(dictionaryRepresentation: rect),
+                  q.width >= 36, q.height >= 22 else { continue }
+            // Quartz has a top-left origin on the primary display. AppKit
+            // uses a bottom-left origin, also for displays above or to its left.
+            let frame = CGRect(x: q.minX, y: mainTop - q.maxY, width: q.width, height: q.height)
+            if layer == menu || (layer == popup && pid == active) {
+                menus.append(frame)
+            } else if layer >= 0 && layer < dock {
+                windows.append(frame)
+                if layer == 0 && pid == active && front == nil { front = frame }
+            }
+        }
+        return WindowTargets(windows: windows, appMenus: menus, frontWindow: front)
+    }
+
+    func clipped(to screen: CGRect) -> WindowTargets {
+        func local(_ frame: CGRect) -> CGRect? {
+            let visible = frame.intersection(screen)
+            guard visible.width >= 4, visible.height >= 4 else { return nil }
+            return visible.offsetBy(dx: -screen.minX, dy: -screen.minY)
+        }
+        return WindowTargets(windows: windows.compactMap(local), appMenus: appMenus.compactMap(local),
+                             frontWindow: frontWindow.flatMap(local))
+    }
+
+    func at(_ point: CGPoint) -> CGRect? {
+        if let frontWindow, appMenus.contains(where: { $0.contains(point) }) { return frontWindow }
+        return windows.first { $0.contains(point) }
+    }
+}
+
 private struct FrozenDisplay {
     let image: CGImage
     let size: CGSize
+    let targets: WindowTargets?
+
+    init(image: CGImage, size: CGSize, targets: WindowTargets? = nil) {
+        self.image = image
+        self.size = size
+        self.targets = targets
+    }
 
     @MainActor
     static func snapshot() async throws -> [(NSScreen, FrozenDisplay)] {
@@ -488,6 +611,7 @@ private struct FrozenDisplay {
         if #available(macOS 14, *) {
             targets = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         } else { targets = nil }
+        let regions = WindowTargets.snapshot(mainTop: screens.first?.frame.maxY ?? 0)
         for screen in screens {
             guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { continue }
             let image: CGImage
@@ -503,7 +627,7 @@ private struct FrozenDisplay {
                 guard let captured = CGDisplayCreateImage(id) else { continue }
                 image = captured
             }
-            frames.append((screen, FrozenDisplay(image: image, size: screen.frame.size)))
+            frames.append((screen, FrozenDisplay(image: image, size: screen.frame.size, targets: regions.clipped(to: screen.frame))))
         }
         return frames
     }
@@ -971,8 +1095,13 @@ private final class ShotReader: NSView {
 
 private final class ShotCanvas: NSView, NSTextFieldDelegate {
     private enum Drag {
-        case new, move, resize(Int), mark
+        case pendingWindow, new, move, resize(Int), mark
     }
+    private var hovered: CGRect?
+    private var tracking: NSTrackingArea?
+    var canPreview: (() -> Bool)?
+    var hasSelection: Bool { drag != nil || !area.isEmpty }
+
     private let board: NSPasteboard
     private let frozen: FrozenDisplay
     private let bar = ShotToolbar(frame: .zero)
@@ -1009,6 +1138,27 @@ private final class ShotCanvas: NSView, NSTextFieldDelegate {
     override var acceptsFirstResponder: Bool { true }
     override var isOpaque: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let region = NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited],
+                                    owner: self, userInfo: nil)
+        addTrackingArea(region)
+        tracking = region
+    }
+
+    func preview(at point: CGPoint?) {
+        guard !hasSelection else { return }
+        let next = point.flatMap { frozen.targets?.at($0) }
+        guard hovered != next, next == nil || canPreview?() != false else { return }
+        hovered = next
+        needsDisplay = true
+    }
+
+    override func mouseMoved(with event: NSEvent) { preview(at: convert(event.locationInWindow, from: nil)) }
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+    override func mouseExited(with event: NSEvent) { preview(at: nil) }
+
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .crosshair)
         if !area.isEmpty {
@@ -1064,13 +1214,14 @@ private final class ShotCanvas: NSView, NSTextFieldDelegate {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.draw(frozen.image, in: bounds)
+        let target = hovered ?? area
         let cover = NSBezierPath(rect: bounds)
-        if !area.isEmpty { cover.appendRect(area) }
+        if !target.isEmpty { cover.appendRect(target) }
         cover.windingRule = .evenOdd
         NSColor.black.withAlphaComponent(0.51).setFill()
         cover.fill()
-        guard !area.isEmpty else {
-            let help = "拖动选择区域   ·   Esc 取消"
+        guard !target.isEmpty else {
+            let help = "单击选中窗口   ·   拖动自由框选   ·   Esc 取消"
             let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15,weight: .medium), .foregroundColor: NSColor.white]
             let width = help.size(withAttributes: attrs).width
             NSColor.black.withAlphaComponent(0.6).setFill()
@@ -1085,24 +1236,25 @@ private final class ShotCanvas: NSView, NSTextFieldDelegate {
         context.restoreGState()
         let blue = NSColor(srgbRed: 0.06, green: 0.41, blue: 1, alpha: 1)
         blue.setStroke()
-        let border = NSBezierPath(rect: area.insetBy(dx: -1,dy: -1))
+        let border = NSBezierPath(rect: hovered == nil ? area.insetBy(dx: -1,dy: -1) : target.insetBy(dx: 1,dy: 1))
         border.lineWidth = 2
         border.stroke()
-        for p in handles {
+        for p in hovered == nil ? handles : [] {
             let dot = NSBezierPath(ovalIn: CGRect(x: p.x-3.5,y: p.y-3.5,width: 7,height: 7))
             NSColor.white.setFill()
             dot.fill()
             dot.lineWidth = 1.5
             dot.stroke()
         }
-        let px = frozen.pixels(area)
-        let label = "\(Int(px.width)) × \(Int(px.height))  px"
+        let px = frozen.pixels(target)
+        let hint = hovered == nil ? "" : "单击选窗 · 拖动框选    "
+        let label = "\(hint)\(Int(px.width)) × \(Int(px.height))  px"
         let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold),.foregroundColor: NSColor.white]
         let width = label.size(withAttributes: attrs).width+20
-        let x = max(safe.minX,min(safe.maxX-width,area.minX))
-        var y = area.maxY+10
+        let x = max(safe.minX,min(safe.maxX-width,target.minX))
+        var y = target.maxY+10
         if y+26 > safe.maxY || (!bar.isHidden && bar.frame.intersects(CGRect(x:x,y:y,width:width,height:26))) {
-            y = max(safe.minY, area.maxY-36)
+            y = max(safe.minY, target.maxY-36)
         }
         blue.setFill()
         NSBezierPath(roundedRect: CGRect(x:x,y:y,width:width,height:26), xRadius:5,yRadius:5).fill()
@@ -1113,6 +1265,7 @@ private final class ShotCanvas: NSView, NSTextFieldDelegate {
         invalidateReader()
         field?.removeFromSuperview()
         field = nil
+        hovered = nil
         area = .zero
         drag = nil
         marks.removeAll()
@@ -1139,6 +1292,8 @@ private final class ShotCanvas: NSView, NSTextFieldDelegate {
         onSelect?()
         invalidateReader()
         anchor = p
+        // Recompute on press so a fast click before the first movement works.
+        hovered = area.isEmpty ? frozen.targets?.at(p) : nil
         initial = area
         if !area.isEmpty, let index = handles.firstIndex(where: { abs($0.x-p.x)<=6 && abs($0.y-p.y)<=6 }) {
             drag = .resize(index)
@@ -1146,7 +1301,7 @@ private final class ShotCanvas: NSView, NSTextFieldDelegate {
             marks.removeAll()
             tool = nil
             area = .zero
-            drag = .new
+            drag = hovered == nil ? .new : .pendingWindow
         } else if tool == nil || event.modifierFlags.contains(.option) {
             if event.clickCount >= 2 { performTool(.copy); return }
             drag = .move
@@ -1179,6 +1334,11 @@ private final class ShotCanvas: NSView, NSTextFieldDelegate {
         guard let drag else { return }
         let p = bounded(convert(event.locationInWindow, from: nil), in: bounds)
         switch drag {
+        case .pendingWindow:
+            guard max(abs(p.x-anchor.x), abs(p.y-anchor.y)) >= 4 else { return }
+            hovered = nil
+            self.drag = .new
+            fallthrough
         case .new: area = between(anchor,p).integral
         case .move:
             area.origin = bounded(CGPoint(x: (initial.minX+p.x-anchor.x).rounded(), y: (initial.minY+p.y-anchor.y).rounded()),
@@ -1200,6 +1360,8 @@ private final class ShotCanvas: NSView, NSTextFieldDelegate {
     override func mouseUp(with event: NSEvent) {
         guard drag != nil else { return }
         mouseDragged(with: event)
+        if case .pendingWindow = drag, let hovered { area = hovered }
+        hovered = nil
         if var mark = draft, let end = mark.points.last {
             if mark.tool == .mosaic { mark.patch = frozen.mosaic(between(anchor,end)) }
             if abs(end.x-anchor.x)+abs(end.y-anchor.y) >= 2 || mark.tool == .pen { marks.append(mark) }

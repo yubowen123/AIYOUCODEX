@@ -30,7 +30,7 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   skip: !executable && process.env.AIYOUCODEX_REQUIRE_BROWSER !== "1" && "Requires isolated Chrome/Chromium",
 }, async t => {
   assert.ok(executable);
-  const root = await mkdtemp(path.join(tmpdir(), "aiyoucodex-shortcut-placement-"));
+  const root = await mkdtemp(path.join(process.env.AIYOU_TEST_OUTPUT || tmpdir(), "aiyoucodex-shortcut-placement-"));
   const server = createServer((_request, response) => {
     response.setHeader("content-type", "text/html;charset=utf-8");
     response.end(`<style>
@@ -106,11 +106,31 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
     assert.equal(state.parent, 'native-rail', 'Use full-height rail, not inner native group');
     assert.ok(state.bottom <= state.railBottom + 1, JSON.stringify(state));
     assert.equal(state.native, 5, 'Preserve host rail actions');
-    for (const name of ['新对话', 'Private tool', 'MOKE AIGC', '模型竞技场', 'Skills 分组', '项目管理', '设置']) assert.ok(state.names.includes(name), name);
+    for (const name of ['新对话', 'Private tool', 'MOKE AIGC', '模型竞技场', 'Skills 分组', '项目管理']) assert.ok(state.names.includes(name), name);
+    assert.equal(state.names.includes('设置'), false, 'Settings must stay outside the sortable tools');
     assert.equal(state.headerControls, 0);
     assert.equal(state.health.components.header, 'ready', 'Settings-only toggle is not a missing header');
   }
+  const gear = "document.querySelector('[data-codex-sidebar-shortcut-settings]')";
+  async function verifyPinnedSettings() {
+    const state = await client.evaluate(`(() => {
+      const rail = document.querySelector('[data-aiyoucodex-icon-rail]'), tools = ${grid}, button = ${gear};
+      const r = rail.getBoundingClientRect(), b = button.getBoundingClientRect();
+      const before = tools.scrollTop;
+      tools.scrollTop = tools.scrollHeight;
+      const pinned = b.top === button.getBoundingClientRect().top;
+      tools.scrollTop = before;
+      return {
+        single: document.querySelectorAll('[data-codex-sidebar-shortcut-settings]').length === 1,
+        fixed: pinned && rail.contains(button) && !tools.contains(button) && !button.hasAttribute('data-codex-shortcut-sort-key'),
+        last: b.bottom <= r.bottom + 1 && r.bottom - b.bottom <= 16 && b.height >= 25,
+        hit: button.contains(document.elementFromPoint(b.left+b.width/2, b.top+b.height/2)),
+      };
+    })()`);
+    assert.deepEqual(state, {single:true,fixed:true,last:true,hit:true});
+  }
   await verifyRail();
+  await verifyPinnedSettings();
   const shot = '[data-codex-sidebar-shortcut-name="截屏与标注"]';
   const capture = await client.evaluate(`(() => {
     const buttons = document.querySelectorAll('${shot}');
@@ -158,12 +178,14 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await client.evaluate(`window.settingsCalls=[]; window.translationState='missing'; window.translationRequests=[];
   window.__AIYOUCODEX_APP_REQUEST__=raw=>{
     const {action,requestId}=JSON.parse(raw); settingsCalls.push(action);
+    if(action==='screenshot-configure') window.waitForSave=2;
+    if(action==='screenshot-status' && window.waitForSave>0)window.waitForSave--;
     const translation = action.startsWith('screenshot-translation-');
     if (translation) translationRequests.push(Object.keys(JSON.parse(raw)).sort());
     if (action === 'screenshot-translation-install') translationState='installing';
     queueMicrotask(()=>__codexConversationPreviewInjection__.resolveAppLifecycleRequest({
       requestId,ok:true,data:translation ? {state:translationState,message:'仅在本机处理'} :
-        {supported:true,shortcut:'Ctrl + Shift + A',active:true,configuring:false}
+        {supported:true,shortcut:window.waitForSave===0?'⌘A':'Ctrl + Shift + A',active:true,configuring:window.waitForSave>0}
     }));
   }`);
   await client.evaluate(`document.querySelector('[data-codex-sidebar-shortcut-settings]').scrollIntoView();document.querySelector('[data-codex-sidebar-shortcut-settings]').click()`);
@@ -173,6 +195,9 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await client.evaluate(`document.querySelector('${shot}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
   assert.equal(await client.evaluate(`settingsCalls.filter(action=>action==='screenshot-configure').length`),2);
   assert.equal(await client.evaluate(`settingsCalls.includes('screenshot')`),false,'Opening settings and configuring shortcuts never activate capture');
+  await waitForBrowserState(client, `document.querySelector('[data-aiyou-screenshot-key]')?.textContent==='⌘A' &&
+    document.querySelector('[data-aiyou-screenshot-help]').textContent.includes('全选')`,
+    'Shortcut status keeps polling while the native picker is open, then shows the saved Command+A conflict');
   const model = "document.querySelector('[data-aiyou-shot-translation]')";
   await waitForBrowserState(client,`${model}?.dataset.state==='missing'`, 'Opening settings reads the local model status');
   assert.equal(await client.evaluate(`settingsCalls.includes('screenshot-translation-install')`),false);
@@ -258,15 +283,16 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
     assert.equal(state.draft, 'Keep my draft');
   }
   await verifyMarkedRail('semantic rail');
+  await verifyPinnedSettings();
   for (const zoom of [0.8, 1.5, 2.2]) {
     await client.evaluate(`document.getElementById('native-rail').style.zoom='${zoom}';document.getElementById('native-rail').style.height='calc((100vh - 36px) / ${zoom})';window.__codexConversationPreviewInjection__.refresh()`);
     await verifyMarkedRail(`host zoom ${zoom}`);
   }
   await client.evaluate(`document.getElementById('native-rail').style.zoom='1';document.getElementById('native-rail').style.height='calc(100vh - 36px)';${grid}.replaceWith(${grid}.cloneNode(true))`);
-  await waitForBrowserState(client, `typeof ${grid}?.querySelector('[data-codex-sidebar-shortcut-settings]').onclick==='function'`, 'Cloned rail gets working handlers');
+  await waitForBrowserState(client, `typeof ${grid}?.querySelector('[data-codex-sidebar-shortcut-name="新对话"]')?.onclick==='function'`, 'Cloned rail gets working handlers');
   await client.evaluate(`${grid}.querySelector('[data-codex-sidebar-shortcut-name="新对话"]').click()`);
   assert.equal(await client.evaluate('window.chatClicks'), 2);
-  await client.evaluate(`${grid}.querySelector('[data-codex-sidebar-shortcut-settings]').scrollIntoView();${grid}.querySelector('[data-codex-sidebar-shortcut-settings]').click()`);
+  await client.evaluate(`${gear}.click()`);
   assert.equal(await client.evaluate("document.querySelector('#codex-conversation-view-toggle').closest('[data-codex-workspace-side-panel]').open"), true);
   await client.evaluate("document.querySelector('[data-codex-shortcut-settings-close]').click()");
   await client.evaluate(`${grid}.querySelector('[data-codex-sidebar-shortcut-name="模型竞技场"]').remove()`);
@@ -274,6 +300,7 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await client.evaluate(`document.getElementById('native-rail').outerHTML=${JSON.stringify(markedRail)}`);
   await waitForBrowserState(client, `document.getElementById('rail-scroll').contains(${grid})`, 'Whole semantic rail replacement self-heals');
   await verifyMarkedRail('redrawn semantic rail');
+
   // November host: the navigation flag is false and the native rail is absent.
   // The sidebar keeps an ordinary horizontal lane around its content.
   await client.evaluate(`(() => {
@@ -340,7 +367,7 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
       document.body.insertAdjacentHTML('beforeend','<div data-radix-popper-content-wrapper style="position:fixed;top:0;left:0"><div id="native-more-menu" role="menu">Original menu</div></div>');
     };
   })()`);
-  await waitForBrowserState(client, `${fallbackRail}.contains(document.getElementById('aiyou-theme-trigger')) && !!${fallbackRail}.querySelector('[data-aiyou-rail-native-button="usage"]')`, 'Current host mounts theme, account and usage in the rail');
+  await waitForBrowserState(client, `!!${fallbackRail}.querySelector('[data-aiyou-rail-native-button="usage"]')`, 'Current host mounts account and usage in the rail');
   const currentNav = await client.evaluate(`(() => {
     const rail=${fallbackRail};
     return { keys:[...rail.querySelectorAll('[data-aiyou-rail-native-button]')].map(e=>e.dataset.aiyouRailNativeButton),
@@ -370,13 +397,20 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
     launcher.setAttribute('aria-label', '打开 Skydive');
     launcher.setAttribute('aria-expanded', 'false');
     launcher.onclick = () => window.launcherClicks = (window.launcherClicks || 0) + 1;
-    document.querySelector('footer').append(launcher);
+    const update = document.createElement('button');
+    update.setAttribute('aria-label','更新');
+    update.setAttribute('aria-busy','false');
+    update.innerHTML = '<svg viewBox="0 0 16 16"></svg>';
+    update.onclick = () => window.updateClicks = (window.updateClicks || 0) + 1;
+    document.querySelector('footer').append(launcher, update);
     window.__codexConversationPreviewInjection__.refresh();
   })()`);
   assert.equal(await client.evaluate(`${grid}?.dataset.codexShortcutLayout`), 'rail', 'Missing feature flag must not restore the six-column header');
   const verifyFlatRail = async () => {
+    await verifyPinnedSettings();
     const state = await client.evaluate(`(() => {
       const rail = ${fallbackRail}, tools = ${grid};
+      const footer = rail.querySelector('[data-aiyou-rail-native-controls="footer"]');
       const box = node => node.getBoundingClientRect();
       const content = document.querySelector('[data-sidebar-navigation-root]');
       return {
@@ -385,16 +419,28 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
         tools: rail.contains(tools) && tools.scrollHeight > tools.clientHeight && tools.clientHeight > 0,
         noHeaderGrid: !document.getElementById('native-header').contains(tools),
         navHidden: box(document.getElementById('updated-nav')).height === 0,
-        footer: rail.contains(document.getElementById('aiyou-theme-trigger')) && !document.getElementById('codex-conversation-usage-status'),
+        footer: !box(document.getElementById('aiyou-theme-trigger')).height && !document.getElementById('codex-conversation-usage-status')
+          && !box(document.querySelector('footer [aria-label="更新"]')).height
+          && box(tools).height >= 40 && box(tools).bottom <= box(footer).top && box(footer).bottom <= box(${gear}).top
+          && [...footer.children].every(b => {
+            const r = box(b);
+            return r.height >= 32 && b.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2));
+          }),
         proxies: [...rail.querySelectorAll('[data-aiyou-rail-native-button]')].map(b=>b.dataset.aiyouRailNativeButton)
       };
     })()`);
     assert.deepEqual(state, {oneRail:true,aligned:true,tools:true,noHeaderGrid:true,navHidden:true,footer:true,
-      proxies:['space','review','plugins','more','skydive','profile','usage']});
+      proxies:['space','review','plugins','more','update','skydive','profile','usage']});
   };
   await verifyFlatRail();
   await client.evaluate(`document.querySelector('[data-aiyou-rail-native-button="skydive"]').click()`);
   assert.equal(await client.evaluate('window.launcherClicks'), 1);
+  await client.evaluate(`document.querySelector('[data-aiyou-rail-native-button="update"]').click()`);
+  assert.equal(await client.evaluate('window.updateClicks'), 1);
+  await client.evaluate(`document.querySelector('footer [aria-label="更新"]').setAttribute('aria-busy','true')`);
+  await waitForBrowserState(client, `document.querySelector('[data-aiyou-rail-native-button="update"]')?.disabled`, 'Busy updates cannot be repeated');
+  await client.evaluate(`${gear}.replaceWith(${gear}.cloneNode(true))`);
+  await waitForBrowserState(client, `typeof ${gear}?.onclick==='function'`, 'Cloned fixed settings recovers');
   await client.evaluate(`(() => {
     const lane = document.getElementById('sidebar-content-lane');
     const wrapper = document.createElement('div');
@@ -410,6 +456,8 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await client.evaluate(`document.getElementById('app-shell-sidebar').style.display='flex'`);
   await waitForBrowserState(client, insideFallback, 'Restore after expanding the sidebar');
   await verifyFlatRail();
+  // Measure the uncompressed navigation before sizing the flexing tool strip.
+  await client.send('Emulation.setDeviceMetricsOverride', {width:1000,height:1100,deviceScaleFactor:1,mobile:false});
   const fitHeight = await client.evaluate(`(() => {
     const g = ${grid};
     return innerHeight - g.clientHeight + g.children.length * 36 + 8;
@@ -427,5 +475,6 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   assert.equal(await client.evaluate("document.querySelectorAll('[data-aiyoucodex-icon-rail]').length"), 0);
   assert.equal(await client.evaluate(`document.querySelectorAll('${fallback}').length`), 0);
   assert.equal(await client.evaluate(`document.querySelectorAll('[data-aiyou-rail-native-source]').length`), 0);
+  assert.equal(await client.evaluate(`!${gear} && document.getElementById('aiyou-theme-trigger').getBoundingClientRect().height > 0`), true);
   assert.equal(await client.evaluate(`document.getElementById('native-header').contains(document.getElementById('aiyou-theme-trigger'))`), true);
 });

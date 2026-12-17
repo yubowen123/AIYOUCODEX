@@ -25,16 +25,20 @@ test('long-press menus reorder without opening, cancel safely, persist hidden en
  const api='window.__codexConversationPreviewInjection__';
  const grid='#codex-sidebar-shortcut-grid',panel='#codex-sidebar-shortcut-settings-dialog';
  const storage="localStorage.getItem('codex-conversation-preview:shortcut-settings')";
- await client.evaluate(`localStorage.setItem('codex-conversation-preview:shortcut-settings',JSON.stringify({schemaVersion:4,hidden:['enhancement:asset-console'],custom:[{id:'example',name:'Example',url:'https://example.test',icon:'link',openMode:'internal'}],order:['managed:moke-aigc','managed:moke-aigc',null]}));window.opens=0;window.__aiyouAgentWorkspace__={open:()=>window.opens++};`);
+ await client.evaluate(`localStorage.setItem('codex-conversation-preview:shortcut-settings',JSON.stringify({schemaVersion:4,hidden:['enhancement:asset-console'],custom:[{id:'example',name:'Example',url:'https://example.test',icon:'link',openMode:'internal'}],order:['native:设置','managed:moke-aigc','managed:moke-aigc',null]}));window.opens=0;window.__aiyouAgentWorkspace__={open:()=>window.opens++};`);
  await client.evaluate(source);
  await waitForBrowserState(client,`document.querySelector('${grid}')?.dataset.codexShortcutLayout==='rail'`,'rail ready');
  const order=()=>client.evaluate(`[...document.querySelectorAll('${grid} [data-codex-shortcut-sort-key]')].map(n=>n.dataset.codexShortcutSortKey)`);
  assert.equal((await order())[0],'managed:moke-aigc');
- async function point(key,where='rail',offset=.5){const selector=where==='rail'?`${grid} [data-codex-shortcut-sort-key="${key}"]`:`${panel} [data-codex-shortcut-sort-key="${key}"] [data-codex-shortcut-drag-handle]`;return client.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height*${offset}}})()`);}
+ // Keep the pressed handle out of the 35px auto-scroll zone. Otherwise the list
+ // moves while the long press activates, invalidating the measured drop point.
+ async function point(key,where='rail',offset=.5){
+  const block=where==='settings'&&offset===.5?'center':'nearest';
+  const selector=where==='rail'?`${grid} [data-codex-shortcut-sort-key="${key}"]`:`${panel} [data-codex-shortcut-sort-key="${key}"] [data-codex-shortcut-drag-handle]`;return client.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.scrollIntoView({block:'${block}',behavior:'instant'});const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height*${offset}}})()`);}
  async function press(p){await client.send('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});}
  async function release(p){await client.send('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});}
  async function longPress(p){await press(p);await waitForBrowserState(client,"document.documentElement.hasAttribute('data-aiyou-menu-sorting')",'long press activated');}
- async function drag(key,target,where='rail'){const a=await point(key,where);await longPress(a);const b=await point(target,where,.9);await client.send('Input.dispatchMouseEvent',{type:'mouseMoved',...b,buttons:1});await waitForBrowserState(client,`!!document.querySelector('[data-codex-shortcut-sort-key="${target}"][data-aiyou-menu-drop]')`,'drop target highlighted');await release(b);}
+ async function drag(key,target,where='rail'){const a=await point(key,where);const b=await point(target,where,.9);await longPress(a);await client.send('Input.dispatchMouseEvent',{type:'mouseMoved',...b,buttons:1});await waitForBrowserState(client,`!!document.querySelector('[data-codex-shortcut-sort-key="${target}"][data-aiyou-menu-drop]')`,'drop target highlighted');await release(b);}
  await drag('enhancement:agent-workspace','managed:moke-aigc');
  await waitForBrowserState(client,`[...document.querySelectorAll('${grid} [data-codex-shortcut-sort-key]')][1]?.dataset.codexShortcutSortKey==='enhancement:agent-workspace'`,'order saved');
  assert.deepEqual((await order()).slice(0,2),['managed:moke-aigc','enhancement:agent-workspace']);
@@ -70,16 +74,16 @@ test('long-press menus reorder without opening, cancel safely, persist hidden en
  await client.evaluate(`document.querySelector('${panel} [data-codex-shortcut-custom-form] input[name="name"]').value='入口草稿'`);
  await drag('enhancement:asset-console','managed:moke-aigc','settings');
  assert.equal(await client.evaluate(`document.querySelector('${panel} [data-codex-shortcut-custom-form] input[name="name"]').value`),'入口草稿','sorting preserves unsaved form');
- assert.equal(JSON.parse(await client.evaluate(storage)).order[1],'enhancement:asset-console','hidden entries also reorder');
+ assert.equal(JSON.parse(await client.evaluate(storage)).order.filter(key=>key!=='native:设置')[1],'enhancement:asset-console','hidden entries also reorder');
  assert.equal((await order()).includes('enhancement:asset-console'),false);
  await client.evaluate(`document.querySelector('${panel} [data-codex-shortcut-visible="enhancement:asset-console"]').click()`);
  await waitForBrowserState(client,`document.querySelector('${grid} [data-codex-shortcut-sort-key="enhancement:asset-console"]')!==null`,'restored menu');
  assert.deepEqual((await order()).slice(0,3),['managed:moke-aigc','enhancement:asset-console','enhancement:agent-workspace']);
- assert.equal(await client.evaluate(`document.querySelector('${panel} [data-codex-shortcut-visible="native:设置"]').disabled`),true,'settings cannot be hidden');
- // Settings itself is sortable, and keyboard adjustment remains available.
- await client.evaluate(`document.querySelector('${panel} [data-codex-shortcut-sort-key="native:设置"] [data-codex-shortcut-drag-handle]').focus()`);
+ assert.equal(await client.evaluate(`document.querySelector('[data-codex-sidebar-shortcut-settings]').closest('#native-rail') !== null && !document.querySelector('[data-codex-shortcut-sort-key="native:设置"]')`),true,'legacy order cannot move fixed settings');
+ // Keyboard sorting remains available for the other tools.
+ await client.evaluate(`document.querySelector('${panel} [data-codex-shortcut-sort-key="enhancement:agent-workspace"] [data-codex-shortcut-drag-handle]').focus()`);
  await client.send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowUp',code:'ArrowUp',modifiers:1,windowsVirtualKeyCode:38});
- assert.notEqual(JSON.parse(await client.evaluate(storage)).order.at(-1),'native:设置');
+ await waitForBrowserState(client,`[...document.querySelectorAll('${grid} [data-codex-shortcut-sort-key]')][1]?.dataset.codexShortcutSortKey==='enhancement:agent-workspace'`,'keyboard sort still moves a tool');
  for(const theme of ['default','mecha-control','pink-candy']){
   await client.evaluate(`(()=>{document.getElementById('fixture-theme')?.remove();document.documentElement.dataset.aiyouTheme=${JSON.stringify(theme)};const s=document.createElement('style');s.id='fixture-theme';s.textContent=${JSON.stringify(themes[theme]||'')};document.head.append(s)})()`);
   for(const height of [650,1300]){

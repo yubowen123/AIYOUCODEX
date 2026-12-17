@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-12-15.2-sidebar-rail";
+  const RUNTIME_VERSION = "2026-12-17.1-rail-footer";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -149,7 +149,6 @@
   const railNativeButtons = new Map();
   const concealedRailSources = new Set();
   let railNativeMenu = null;
-  let railThemeOrigin = null;
   let taskContextButton = null;
   let workspaceFolderButton = null;
   let workspaceFolderMenu = null;
@@ -1002,7 +1001,7 @@
         min-height: 0;
         overflow-y: auto;
       }
-      [data-aiyoucodex-icon-rail="true"]:not([data-app-navigation-rail]) > :not(#${SHORTCUT_GRID_ID}) { flex-shrink: 0; }
+      [data-aiyoucodex-icon-rail="true"]:not([data-app-navigation-rail]) > :not(#${SHORTCUT_GRID_ID}, [data-aiyou-rail-native-controls="navigation"]) { flex-shrink: 0; }
       [data-aiyoucodex-icon-rail="true"][data-aiyoucodex-fallback-icon-rail] {
         box-sizing: border-box;
         flex: 0 0 46px;
@@ -1015,23 +1014,32 @@
       }
       [data-aiyoucodex-fallback-icon-rail] > #${SHORTCUT_GRID_ID}[data-codex-shortcut-layout="rail"] {
         box-sizing: border-box;
-        min-height: 0;
+        min-height: 44px;
         overscroll-behavior: contain;
       }
       [data-aiyou-rail-native-source] { display: none !important; }
       [data-aiyou-rail-native-controls] {
-        display: flex; flex-direction: column; align-items: center; gap: 3px;
+        box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 3px;
         padding: 4px 0; color: var(--aiyou-muted, var(--color-text-secondary, currentColor));
       }
       [data-aiyou-rail-native-controls="navigation"] {
-        max-height: 42%; overflow-y: auto; scrollbar-width: none;
+        min-height: 0; max-height: 42%; overflow-y: auto; scrollbar-width: none;
         border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
       }
       [data-aiyou-rail-native-controls="footer"] {
+        max-height: 48%; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
         border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+        gap: 4px; padding: 6px 0 0;
       }
+      [data-aiyou-rail-native-controls="settings"] {
+        flex: none; order: 1; align-self: center; margin-top: auto; padding: 4px 0 8px;
+        color: var(--aiyou-text, var(--color-text-primary, currentColor));
+      }
+      /* The theme runtime owns its launcher. Keep it mounted for standalone
+         use, but expose only the unified settings entry while the rail exists. */
+      body:has([data-aiyou-rail-native-controls="settings"]) #aiyou-theme-trigger { display: none !important; }
       [data-aiyou-rail-native-controls] button {
-        display: grid; place-items: center; flex: 0 0 32px; width: 36px; height: 32px;
+        box-sizing: border-box; display: grid; place-items: center; flex: 0 0 32px; width: 36px; height: 32px;
         padding: 0; border: 1px solid transparent; border-radius: 9px;
         background: transparent; color: inherit; cursor: pointer; -webkit-app-region: no-drag;
       }
@@ -1048,7 +1056,6 @@
         flex-basis: 20px; height: 20px;
       }
       [data-aiyou-rail-native-controls] [data-aiyou-rail-native-button="space-create"] svg { width: 14px; height: 14px; }
-      [data-aiyoucodex-fallback-icon-rail] > #aiyou-theme-trigger { align-self: center; }
       [data-aiyou-rail-menu] { transform: var(--aiyou-rail-menu-position) !important; }
       #${SHORTCUT_GRID_ID}[data-codex-shortcut-layout="rail"] {
         display: flex !important;
@@ -6654,7 +6661,7 @@
           <section data-aiyou-screenshot-settings data-aiyou-settings-group="appearance" data-aiyou-settings-owner="shortcuts">
             <h3>截屏与快捷键</h3>
             <button type="button" data-aiyou-screenshot-start>试截屏</button>
-            <p>框选后可调整选区、标注、钉图、识别文字或保存。按回车复制图片。</p>
+            <p>悬停预览窗口，单击选中整窗，拖动可自由框选。选中后可标注、钉图、识别文字或保存，按回车复制图片。</p>
             <div class="aiyou-shot-row">
               <div>
                 <strong>全局快捷键</strong>
@@ -7063,11 +7070,13 @@
           : data.configuring ? '请在截屏窗口中设置或清除快捷键。'
           : data.shortcut && !data.active ? '快捷键未生效，请尝试其他组合。'
           : data.captureAuthorized === false ? '首次截屏时，请在系统设置中允许「AIYOUcodex 截图」录制屏幕。'
+          : data.shortcut === '⌘A' ? '已使用 Command + A 全局截屏。要恢复全选，请修改或清除快捷键。'
+          : data.shortcut === '⌃A' ? '当前为 Control + A。要使用 Command + A，请点「修改快捷键」后选择「使用 ⌘A」。'
           : '';
       }
       if (!data && edit) showNativeShortcutNotice(fallback);
       if (editNext) requestScreenshotConfig(true);
-      else if (data?.configuring && edit) screenshotRefreshTimer = setTimeout(refreshScreenshotConfig, 1250);
+      else if (data?.configuring) screenshotRefreshTimer = setTimeout(refreshScreenshotConfig, 1250);
       return true;
     }
     if (!destroyed && screenshotPending && response?.requestId === screenshotPending.requestId) {
@@ -7358,10 +7367,9 @@
         ...managedItems,
         ...enhancementItems,
         ...normalizedCustomShortcuts(),
-        settingsItem,
       ]);
-      const items = catalogItems.filter((item) => item.kind === "settings"
-        || !shortcutSettings.hidden.includes(shortcutItemKey(item)));
+      // A saved sort position for settings must not put it back in the tool strip.
+      const items = catalogItems.filter((item) => !shortcutSettings.hidden.includes(shortcutItemKey(item)));
       return { mode: "rail", rail, mountHost: rail ? nativeIconRailMount(rail) : null, fallbackLane,
         newConversationRow: newConversationShortcutMount(newConversation)?.newConversationRow,
         sourceItems: [], catalogItems, items };
@@ -7445,7 +7453,7 @@
     if (item.managed) button.dataset.codexSidebarShortcutManaged = item.id;
     button.setAttribute("aria-label", item.kind === "settings" ? "打开 AIYOUcodex 设置" : `打开${item.name}`);
     button.title = item.id === "screenshot" && item.kind === "enhancement"
-      ? "截屏与标注 · 识别文字、离线翻译或按回车复制图片 · 右键设置快捷键 · 长按拖动排序"
+      ? "截屏与标注 · 单击选窗或拖动框选 · 识别文字、离线翻译或按回车复制图片 · 右键设置快捷键 · 长按拖动排序"
       : `${item.name} · 长按拖动排序`;
     if (item.id === 'screenshot' && item.kind === 'enhancement') button.oncontextmenu = event => {
       event.preventDefault(); event.stopPropagation(); requestScreenshotConfig(true);
@@ -7577,6 +7585,29 @@
     railNativeMenu.wrapper = wrapper;
   }
 
+  function mountRailSettings(rail) {
+    let slot = rail.querySelector(':scope > [data-aiyou-rail-native-controls="settings"]');
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.dataset.aiyouRailNativeControls = "settings";
+      rail.append(slot);
+    }
+    let button = slot.querySelector("[data-codex-sidebar-shortcut-settings]");
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.dataset.codexSidebarShortcutSettings = "true";
+      button.dataset.codexSidebarShortcutName = "设置";
+      button.setAttribute("aria-label", "打开 AIYOUcodex 设置");
+      button.setAttribute("aria-haspopup", "dialog");
+      button.setAttribute("aria-controls", SHORTCUT_SETTINGS_ID);
+      button.title = "AIYOUcodex 设置 · 主题与开机动画";
+      button.innerHTML = settingsShortcutSvg();
+      slot.replaceChildren(button);
+    }
+    if (button.onclick !== openShortcutSettings) button.onclick = openShortcutSettings;
+  }
+
   function mountRailNativeControls(rail, grid) {
     const sidebar = sidebarRoot();
     if (!sidebar) return;
@@ -7587,7 +7618,9 @@
     const labelled = (buttons, labels) => buttons.find(button => labels.includes(normalizedNativeLabel(
       button.getAttribute("aria-label") || button.textContent,
     )));
-    const footerButtons = Array.from(sidebar.querySelectorAll('button[aria-haspopup="menu"], button[data-skydive-launcher]'))
+    const footerButtons = Array.from(sidebar.querySelectorAll(
+      'button[aria-haspopup="menu"], button[data-skydive-launcher], :is([data-sidebar-navigation-root], footer) button:is([aria-label="更新"], [aria-label="update" i])',
+    ))
       .filter(button => !scroller?.contains(button) && !rail.contains(button) && nativeSidebarSourceAvailable(button));
     const groups = [
       ["navigation", [
@@ -7598,6 +7631,7 @@
         ["more", "更多", labelled(navButtons.filter(button => button.getAttribute("aria-haspopup") === "menu"), ["更多", "more"])],
       ]],
       ["footer", [
+        ["update", "更新", labelled(footerButtons, ["更新", "update"])],
         ["skydive", "Skydive", footerButtons.find(button => button.hasAttribute("data-skydive-launcher"))],
         ["profile", "个人资料", labelled(footerButtons, ["打开个人资料菜单", "个人资料", "open profile menu", "profile menu"])],
         ["usage", "用量", labelled(footerButtons, ["用量", "usage"])],
@@ -7701,7 +7735,8 @@
         cursor = button.nextElementSibling;
         button.title = usageDetail || label;
         button.setAttribute("aria-label", label);
-        button.disabled = source.disabled || source.getAttribute("aria-disabled") === "true";
+        button.disabled = source.disabled || source.getAttribute("aria-disabled") === "true"
+          || (key === "update" && source.getAttribute("aria-busy") === "true");
         if (source.hasAttribute("aria-current")) button.setAttribute("aria-current", source.getAttribute("aria-current"));
         else button.removeAttribute("aria-current");
         if (source.getAttribute("aria-haspopup") === "menu") button.setAttribute("aria-haspopup", "menu");
@@ -7716,21 +7751,12 @@
         }
       }
     }
-    const themeTrigger = document.getElementById("aiyou-theme-trigger");
-    if (themeTrigger && themeTrigger.parentElement !== rail) {
-      railThemeOrigin = { button: themeTrigger, parent: themeTrigger.parentElement, next: themeTrigger.nextSibling };
-      rail.appendChild(themeTrigger);
-    }
     positionRailNativeMenu();
   }
 
   function clearShortcutEnhancement() {
     if (shortcutDrag?.container.id === SHORTCUT_GRID_ID) clearShortcutDrag();
-    if (railThemeOrigin?.parent.isConnected && railThemeOrigin.button.closest("[data-aiyoucodex-fallback-icon-rail]")) {
-      const { button, parent, next } = railThemeOrigin;
-      parent.insertBefore(button, next?.parentNode === parent ? next : null);
-    }
-    railThemeOrigin = null;
+    document.querySelectorAll('[data-aiyou-rail-native-controls="settings"]').forEach((slot) => slot.remove());
     document.getElementById(SHORTCUT_GRID_ID)?.remove();
     document.querySelectorAll('[data-aiyoucodex-fallback-icon-rail]').forEach((node) => node.remove());
     for (const row of concealedRailSources) row.removeAttribute("data-aiyou-rail-native-source");
@@ -7754,8 +7780,8 @@
   function ensureShortcutGrid() {
     if (shortcutDrag?.active) return;
     const sources = nativeShortcutSources();
-    if (!sources || sources.items.length < 2) {
-      if (document.getElementById(SHORTCUT_GRID_ID) || railThemeOrigin || concealedRailSources.size) {
+    if (!sources || (sources.mode !== "rail" && sources.items.length < 2)) {
+      if (document.getElementById(SHORTCUT_GRID_ID) || document.querySelector('[data-aiyou-rail-native-controls="settings"]') || concealedRailSources.size) {
         shortcutSourcesMissingSince ||= Date.now();
         if (Date.now() - shortcutSourcesMissingSince < NATIVE_ANCHOR_GRACE_MS) {
           scheduleAnchorRetry();
@@ -7814,6 +7840,7 @@
       sources.newConversationRow?.setAttribute("data-codex-sidebar-shortcut-source-hidden", "true");
       for (const item of sources.items) updateShortcutCard(grid, item);
       if (fallbackLane) mountRailNativeControls(rail, grid);
+      mountRailSettings(rail);
       return;
     }
     // Replace the action row in normal flow. Appending to an inferred parent
@@ -10802,7 +10829,7 @@
   function observeHost() {
     if (!destroyed && observer) observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true,
-      attributeFilter: ["style", "hidden", "data-app-shell-frame", "data-sidebar-navigation-root", "data-app-shell-active-page", "data-app-shell-feature-navigation", "data-app-shell-sidebar-open", "data-app-navigation-rail", "data-state", "aria-expanded", "aria-label", "aria-disabled", "disabled", "title", "data-app-action-sidebar-project-id", "data-app-action-sidebar-project-label", "data-app-action-sidebar-thread-id", "data-app-action-sidebar-thread-title"],
+      attributeFilter: ["style", "hidden", "data-app-shell-frame", "data-sidebar-navigation-root", "data-app-shell-active-page", "data-app-shell-feature-navigation", "data-app-shell-sidebar-open", "data-app-navigation-rail", "data-state", "aria-expanded", "aria-label", "aria-disabled", "aria-busy", "disabled", "title", "data-app-action-sidebar-project-id", "data-app-action-sidebar-project-label", "data-app-action-sidebar-thread-id", "data-app-action-sidebar-thread-title"],
     });
   }
 
@@ -10811,6 +10838,7 @@
     const owned = `#aiyoucodex-skill-details, #${WORKSPACE_FOLDER_BUTTON_ID}, #${WORKSPACE_FOLDER_MENU_ID}, .codex-skill-context-menu, #aiyoucodex-native-shortcut-notice, #${SHORTCUT_GRID_ID}, #${SECTION_TABS_ID}, #${FOLDER_SWITCHER_ID}, #${SHORTCUT_SETTINGS_ID}, #${SKILL_ORGANIZER_ID}, #${CUSTOM_SHORTCUT_PAGE_ID}, #${ASSET_CONSOLE_PAGE_ID}, #${EFFICIENCY_PANEL_ID}, #${TASK_CONTEXT_BUTTON_ID}, #${USAGE_ID}, #${TOGGLE_ID}, #${FALLBACK_TOOLTIP_ID}, .${CARD_CONTENT_CLASS}, .${SUMMARY_CLASS}, .${STATUS_BUTTON_CLASS}`;
     if (records.some((record) => {
       const target = record.target?.nodeType === 1 ? record.target : record.target?.parentElement;
+      if (record.attributeName === "aria-busy") return target === railNativeButtons.get("update")?.source;
       if (target?.closest('[data-thread-find-target="conversation"], [data-codex-composer-root]')) {
         if (record.type === "childList" && target.closest('[data-thread-find-target="conversation"]')) scheduleHistorySync();
         return false;

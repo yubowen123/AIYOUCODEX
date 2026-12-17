@@ -19,7 +19,7 @@ namespace Aiyou
     public sealed class ScreenshotEditor : Form
     {
         enum Tool { Move, Box, Oval, Line, Arrow, Pen, Mosaic, Text, Number, Color, Undo, Ocr, Translate, Pin, Save, Copy, Cancel }
-        enum Drag { None, Select, Resize, Move, Draw }
+        enum Drag { None, PickWindow, Select, Resize, Move, Draw }
         const int LeftEdge = 1, TopEdge = 2, RightEdge = 4, BottomEdge = 8;
         static readonly Color Blue = Color.FromArgb(22, 107, 251);
         static readonly string[] Hints = { "移动选区", "矩形", "椭圆", "直线", "箭头", "画笔", "马赛克", "文字", "序号",
@@ -28,6 +28,8 @@ namespace Aiyou
         static bool pending;
         readonly string scripts, node;
         readonly Bitmap original;
+        readonly List<WindowFrame> windows;
+        Rectangle preview, previewScreen;
         readonly ToolTip tips = new ToolTip { InitialDelay = 260, ReshowDelay = 80 };
         readonly Panel bar = new Panel { BackColor = Color.White, Visible = false };
         readonly List<Mark> marks = new List<Mark>();
@@ -46,8 +48,100 @@ namespace Aiyou
         [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);
         public static void EnableDpiAwareness()
         {
-            try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } // Per-monitor v2
+            try { perMonitor = SetThreadDpiAwarenessContext(new IntPtr(-4)) != IntPtr.Zero; } // Per-monitor v2
             catch (EntryPointNotFoundException) { }
+        }
+
+        // Freeze only geometry, in front-to-back order, before our own overlay
+        // exists. Mouse movement must not query the live window list.
+        static bool perMonitor;
+        const int ExtendedStyle = -20, ClickThrough = 0x20, FrameBounds = 9, Cloaked = 14;
+        const uint OwnerWindow = 4;
+        delegate bool WindowCallback(IntPtr hwnd, IntPtr data);
+        [StructLayout(LayoutKind.Sequential)]
+        struct NativeRect { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] static extern bool EnumWindows(WindowCallback callback, IntPtr data);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint relation);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowStyle(IntPtr hwnd, int index);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out NativeRect rect, int size);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+
+        struct WindowFrame
+        {
+            public Rectangle Hit, Crop;
+            public WindowFrame(Rectangle hit, Rectangle crop) { Hit = hit; Crop = crop; }
+        }
+
+        static Rectangle LocalBounds(Rectangle desktop, Rectangle window)
+        {
+            Rectangle visible = Rectangle.Intersect(desktop, window);
+            if (visible.Width < 4 || visible.Height < 4) return Rectangle.Empty;
+            visible.Offset(-desktop.Left, -desktop.Top);
+            return visible;
+        }
+
+        static Rectangle VisibleBounds(IntPtr hwnd, Rectangle desktop)
+        {
+            if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return Rectangle.Empty;
+            int cloaked;
+            if (DwmGetWindowAttribute(hwnd, Cloaked, out cloaked, sizeof(int)) == 0 && cloaked != 0) return Rectangle.Empty;
+            NativeRect rect;
+            // DWMWA_EXTENDED_FRAME_BOUNDS omits invisible resize margins. Its
+            // coordinates are physical pixels, as is the per-monitor capture.
+            if (!perMonitor || DwmGetWindowAttribute(hwnd, FrameBounds, out rect, Marshal.SizeOf(typeof(NativeRect))) != 0) {
+                if (!GetWindowRect(hwnd, out rect)) return Rectangle.Empty;
+            }
+            return LocalBounds(desktop, Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom));
+        }
+
+        static List<WindowFrame> SnapshotWindows(Rectangle desktop)
+        {
+            var frames = new List<WindowFrame>();
+            var name = new StringBuilder(256);
+            EnumWindows(delegate(IntPtr hwnd, IntPtr data) {
+                try {
+                    // Ignore click-through layers, desktop surfaces, shadows and transient tips.
+                    if ((GetWindowStyle(hwnd, ExtendedStyle) & ClickThrough) != 0 || GetClassName(hwnd, name, name.Capacity) == 0) return true;
+                    string cls = name.ToString();
+                    switch (cls) {
+                        case "Progman": case "WorkerW": case "tooltips_class32": case "SysShadow":
+                        case "IME": case "MSCTFIME UI": return true;
+                    }
+                    Rectangle hit = VisibleBounds(hwnd, desktop);
+                    if (hit.IsEmpty) return true;
+                    Rectangle crop = hit;
+                    if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") crop = Rectangle.Empty;
+                    if (cls == "#32768") {
+                        // Popup menu outside the title bar still belongs to its owner.
+                        var owner = VisibleBounds(GetWindow(hwnd, OwnerWindow), desktop);
+                        if (!owner.IsEmpty) crop = owner;
+                    }
+                    frames.Add(new WindowFrame(hit, crop));
+                    return true;
+                } catch (DllNotFoundException) { return false; }
+                  catch (EntryPointNotFoundException) { return false; }
+            }, IntPtr.Zero);
+            return frames;
+        }
+        static Rectangle WindowAt(List<WindowFrame> frames, Point point)
+        {
+            foreach (var frame in frames) if (frame.Hit.Contains(point)) return frame.Crop;
+            return Rectangle.Empty;
+        }
+
+        void PreviewAt(Point point)
+        {
+            if (!region.IsEmpty || drag != Drag.None) return;
+            Rectangle next = WindowAt(windows, point);
+            if (preview == next && previewScreen.Contains(point)) return;
+            if (!previewScreen.Contains(point))
+                previewScreen = RectangleToClient(Screen.FromPoint(PointToScreen(point)).Bounds);
+            preview = next;
+            Invalidate();
         }
 
         public static void Open(string scripts, string node)
@@ -63,14 +157,16 @@ namespace Aiyou
                 Bitmap frame = null;
                 try {
                     Rectangle bounds = SystemInformation.VirtualScreen;
+                    var windows = SnapshotWindows(bounds);
                     frame = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppRgb);
                     using (Graphics g = Graphics.FromImage(frame))
                         g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size, CopyPixelOperation.SourceCopy);
-                    active = new ScreenshotEditor(scripts, node, frame, bounds);
+                    active = new ScreenshotEditor(scripts, node, frame, bounds, windows);
                     frame = null;
                     active.Show();
                     active.Bounds = bounds;
                     active.Activate();
+                    active.PreviewAt(active.PointToClient(Cursor.Position));
                 }
                 catch {
                     if (frame != null) frame.Dispose();
@@ -81,10 +177,11 @@ namespace Aiyou
             delay.Start();
         }
 
-        ScreenshotEditor(string scripts, string node, Bitmap frame, Rectangle desktop)
+        ScreenshotEditor(string scripts, string node, Bitmap frame, Rectangle desktop, List<WindowFrame> windows)
         {
             this.scripts = scripts;
             this.node = node;
+            this.windows = windows;
             original = frame;
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
@@ -323,12 +420,21 @@ namespace Aiyou
             if (dirty.IsEmpty) return;
             g.DrawImage(original, dirty, dirty, GraphicsUnit.Pixel);
             var saved = g.Save();
-            g.ExcludeClip(region);
+            g.ExcludeClip(preview.IsEmpty ? region : preview);
             using (var shade = new SolidBrush(veil)) g.FillRectangle(shade, ClientRectangle);
             g.Restore(saved);
+            if (!preview.IsEmpty) {
+                using (var edge = new Pen(Blue, 2) { Alignment = PenAlignment.Inset })
+                    g.DrawRectangle(edge, preview);
+                int badge = preview.Top - unit < previewScreen.Top ? preview.Top + 8 : preview.Top - unit;
+                LabelAt(g, preview.Width + " × " + preview.Height + " px   ·   单击选中窗口   ·   拖动框选",
+                        preview.Left, badge, previewScreen);
+                return;
+            }
             if (region.Width < 1 || region.Height < 1) {
                 Rectangle screen = RectangleToClient(Screen.FromPoint(Cursor.Position).Bounds);
-                LabelAt(g, "拖动框选区域   ·   Esc 取消", screen.Left + screen.Width / 2 - unit * 2, screen.Top + unit, screen);
+                string guide = windows.Count > 0 ? "单击窗口   ·   拖动框选   ·   Esc 取消" : "拖动框选区域   ·   Esc 取消";
+                LabelAt(g, guide, screen.Left + (screen.Width - (int)g.MeasureString(guide, ui).Width - 18) / 2, screen.Top + unit, screen);
                 return;
             }
             PaintMarks(g);
@@ -376,9 +482,11 @@ namespace Aiyou
             if (e.Button != MouseButtons.Left || drag != Drag.None) return;
             if (typing != null) { EndText(true); return; }
             anchor = Limit(e.Location, ClientRectangle);
+            PreviewAt(anchor);
             edges = HitEdge(anchor);
             beforeDrag = region;
-            if (edges != 0) drag = Drag.Resize;
+            if (!preview.IsEmpty) drag = Drag.PickWindow;
+            else if (edges != 0) drag = Drag.Resize;
             else if (!region.Contains(anchor)) {
                 drag = Drag.Select;
             } else if (tool == Tool.Move) drag = Drag.Move;
@@ -403,9 +511,18 @@ namespace Aiyou
             return Rect(new Point((sides & LeftEdge) != 0 ? p.X : start.Left, (sides & TopEdge) != 0 ? p.Y : start.Top),
                         new Point((sides & RightEdge) != 0 ? p.X : start.Right, (sides & BottomEdge) != 0 ? p.Y : start.Bottom));
         }
+        static bool StartsDrag(Point start, Point p, int threshold)
+        {
+            return Math.Abs(start.X - p.X) >= threshold || Math.Abs(start.Y - p.Y) >= threshold;
+        }
         void UpdateDrag(Point mouse)
         {
             var p = Limit(mouse, ClientRectangle);
+            if (drag == Drag.PickWindow) {
+                if (!StartsDrag(anchor, p, Math.Max(4, unit / 10))) return;
+                preview = Rectangle.Empty;
+                drag = Drag.Select;
+            }
             if (drag == Drag.Select) region = Rect(anchor, p);
             else if (drag == Drag.Resize) region = ResizeRegion(beforeDrag, edges, p);
             else if (drag == Drag.Move) {
@@ -433,12 +550,14 @@ namespace Aiyou
             draft = null;
             drag = Drag.None;
             region = beforeDrag;
+            PreviewAt(PointToClient(Cursor.Position));
             PositionBar();
             Invalidate();
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             if (drag != Drag.None) { UpdateDrag(e.Location); return; }
+            PreviewAt(e.Location);
             switch (HitEdge(e.Location)) {
                 case LeftEdge: case RightEdge: Cursor = Cursors.SizeWE; break;
                 case TopEdge: case BottomEdge: Cursor = Cursors.SizeNS; break;
@@ -452,12 +571,17 @@ namespace Aiyou
         {
             if (e.Button != MouseButtons.Left || drag == Drag.None) return;
             UpdateDrag(e.Location);
+            if (drag == Drag.PickWindow) {
+                region = preview;
+                preview = Rectangle.Empty;
+            }
             if (region.Width < 4 || region.Height < 4) region = beforeDrag;
             else if (drag == Drag.Select) { marks.Clear(); tool = Tool.Move; }
             if (draft != null && (draft.Kind == Tool.Pen || draft.A != draft.B)) marks.Add(draft);
             draft = null;
             drag = Drag.None;
             Capture = false;
+            PreviewAt(e.Location);
             PositionBar();
             Invalidate();
         }
@@ -742,6 +866,7 @@ namespace Aiyou
         // pixels, opening a window or touching the user's clipboard.
         public static void SelfTest()
         {
+            TestWindowSelection();
             var box = new Rectangle(20, 30, 100, 80);
             if (ResizeRegion(box, LeftEdge | BottomEdge, new Point(10, 140)) != new Rectangle(10, 30, 110, 110))
                 throw new InvalidOperationException("Invalid region resize.");
@@ -759,6 +884,21 @@ namespace Aiyou
                 if (image.GetPixel(14, 33).ToArgb() != Color.Red.ToArgb() || image.GetPixel(30, 33).ToArgb() != Color.White.ToArgb())
                     throw new InvalidOperationException("Annotation not rendered.");
             }
+        }
+        static void TestWindowSelection()
+        {
+            var desktop = new Rectangle(-1920, -300, 4480, 1740);
+            Rectangle back = LocalBounds(desktop, new Rectangle(-2100, -500, 3000, 1000));
+            Rectangle front = LocalBounds(desktop, new Rectangle(-1100, -100, 800, 600));
+            var frames = new List<WindowFrame> {
+                new WindowFrame(new Rectangle(1610, 230, 160, 100), front), // menu extending past the owner
+                new WindowFrame(front, front), new WindowFrame(back, back)
+            };
+            if (back != new Rectangle(0, 0, 2820, 800) || front != new Rectangle(820, 200, 800, 600) ||
+                WindowAt(frames, new Point(900, 201)) != front || WindowAt(frames, new Point(1700, 240)) != front ||
+                WindowAt(frames, new Point(70, 70)) != back || !WindowAt(frames, new Point(3000, 790)).IsEmpty ||
+                StartsDrag(new Point(21, 34), new Point(23, 35), 4) || !StartsDrag(new Point(21, 34), new Point(17, 34), 4))
+                throw new InvalidOperationException("Invalid window hit testing or selection threshold.");
         }
     }
 }
