@@ -1,6 +1,6 @@
 (() => {
   const KEY = '__AIYOU_SETTINGS_HUB__';
-  const VERSION = '2.3.0';
+  const VERSION = '2.3.1';
   if (window[KEY]?.version === VERSION) { window[KEY].refresh(); return; }
   window[KEY]?.dispose?.();
   const states = new Map(), listeners = [], requests = new Map();
@@ -131,6 +131,51 @@
     [data-aiyou-settings-panel=api] [data-deepseek-settings-form] input{width:100%;height:34px;color:var(--hub-text);background:var(--hub-control);border:1px solid var(--hub-line);border-radius:var(--hub-r);padding:6px 9px}
     [data-aiyou-settings-panel=api] [data-deepseek-settings-form] button{font:inherit;color:inherit;border:1px solid var(--hub-line);border-radius:var(--hub-r);padding:6px 10px;background:var(--hub-control);cursor:pointer}
     .aiyou-global-services>iframe{display:block;width:100%;height:100%;border:0;border-radius:var(--aiyou-ui-radius-card,12px);background:transparent}
+    /* Themes mount their modal on body and recreate it on each preview.
+       Scope layout to an open settings hub, preserving the standalone dialog. */
+    body:has([data-aiyou-settings-hub][open]) > #aiyou-theme-settings[open]{
+      container:theme-editor / inline-size;
+      padding:clamp(14px,3.5vw,22px);
+      --editor-field:min(57%,360px);
+      --editor-line:color-mix(in srgb,currentColor 16%,transparent);
+      font-size:14px;line-height:1.5;overflow-wrap:anywhere;
+
+      h2{margin:0;font-size:17px;line-height:1.45}
+      .aiyou-settings-note{font-size:12px;line-height:1.65;margin:5px 0 16px;text-wrap:balance}
+      fieldset{margin:16px 0 0;padding:16px 0 0;min-inline-size:0;border:0;border-top:1px solid var(--editor-line);border-radius:0}
+      legend{float:left;width:100%;padding:0;margin-bottom:8px;font-size:15px;line-height:1.5}
+      legend+*{clear:both}
+      fieldset>small,.aiyou-settings-scroll>small{display:block;margin:0 0 12px;font-size:12px;line-height:1.65;text-wrap:pretty}
+      label:where(:not([hidden])){
+        display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;
+        min-height:30px;gap:6px 12px;margin:0 0 9px;
+      }
+      label:last-child{margin-bottom:0}
+      label:has(>select){grid-template-columns:minmax(0,1fr) var(--editor-field)}
+      label:has(>input[type=range]){grid-template-columns:minmax(0,1fr) calc(var(--editor-field) - 54px) 42px}
+      label:has(>input[type=color]){grid-template-columns:minmax(0,1fr) 44px 100px}
+      label:has(>input[type=file]){grid-template-columns:minmax(0,1fr)}
+      input,select{min-width:0;max-width:100%;box-sizing:border-box}
+      select,input[type=range]{width:100%;margin:0}
+      select{min-height:34px;padding-block:5px;padding-inline:12px 8px;text-overflow:ellipsis}
+      input[type=number]{width:100px;padding:5px 8px;border:1px solid var(--editor-line);border-radius:6px;background:transparent;color:inherit}
+      output{white-space:nowrap;font-variant-numeric:tabular-nums}
+      [data-card-style]{margin:14px 0;padding-top:14px;border-top:1px solid var(--editor-line)}
+      [data-card-style] h3{margin:0 0 10px;font-size:14px}
+      .aiyou-custom-slot>div,footer{display:flex;gap:8px;flex-wrap:wrap}
+      .aiyou-custom-slot button{margin:0}
+      .aiyou-theme-sample,footer{margin-top:16px}
+      footer button{min-height:34px}
+
+      @container theme-editor (max-width:400px){
+        label:has(>select){grid-template-columns:minmax(0,1fr)}
+        label:has(>input[type=range]){grid-template-columns:minmax(0,1fr) 42px;row-gap:3px;margin-bottom:14px}
+        input[type=range]{grid-area:2 / 1 / 3 / -1}
+        output{grid-area:1 / 2}
+        label:has(>input[type=color]){grid-template-columns:minmax(0,1fr) 44px 85px;column-gap:6px}
+        footer button{padding-inline:8px}
+      }
+    }
     [data-aiyou-settings-hub] :is(button,summary,[tabindex="-1"]):focus-visible,.aiyou-settings-content [data-aiyou-found]{outline:2px solid var(--hub-accent);outline-offset:-2px}
     @container settings (max-width:680px){
       [data-aiyou-settings-hub] .codex-shortcut-settings-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"search" "nav" "content";gap:10px}

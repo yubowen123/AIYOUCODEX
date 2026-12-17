@@ -52,6 +52,8 @@ test("public installer copies a portable runtime and activates it under the curr
     await access(path.join(installDir, "inject", "claude-code.user.js"));
     for (const file of [
       "inject/settings-hub.user.js",
+      "inject/account-sessions.user.js", "inject/account-strip.user.js",
+      "lib/account-profiles.mjs", "lib/execution-accounts.mjs", "lib/execution-router.mjs", "lib/execution-worker.mjs",
       "scripts/renderer-manifest.mjs",
       "scripts/model-service-auth.mjs",
       ...["catalog", "registry", "http"].map(name => `lib/model-services/${name}.mjs`),

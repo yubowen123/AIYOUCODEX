@@ -17,7 +17,8 @@ test('a desktop-only installation without npm dependencies still starts native G
   const root = await mkdtemp(path.join(process.env.AIYOUCODEX_TEST_OUTPUT_DIRECTORY || os.tmpdir(), 'model-proxy-no-dependencies-'));
   t.after(() => rm(root, {recursive: true, force: true}));
   await mkdir(path.join(root, 'lib'));
-  for (const file of ['codex-model-proxy.mjs', 'codex-model-router.mjs', 'deepseek-config.mjs']) {
+  for (const file of ['codex-model-proxy.mjs', 'codex-model-router.mjs',
+    'account-profiles.mjs', 'execution-accounts.mjs', 'execution-router.mjs', 'execution-worker.mjs', 'deepseek-config.mjs']) {
     await copyFile(new URL('../lib/' + file, import.meta.url), path.join(root, 'lib', file));
   }
   const fixture = `

@@ -471,6 +471,30 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
     const { data } = await client.send('Page.captureScreenshot', {format:'png'});
     await writeFile(process.env.AIYOUCODEX_TEST_SCREENSHOT, Buffer.from(data, 'base64'));
   }
+  // A different desktop identity must not overwrite the execution footer.
+  const stripSource=await readFile(new URL('../inject/account-strip.user.js',import.meta.url),'utf8');
+  await client.evaluate(`(()=>{
+    document.body.insertAdjacentHTML('beforeend','<header data-app-shell-titlebar="true"><div data-app-shell-header-slot="start" style="position:fixed;top:0;left:160px;width:300px;height:46px"></div></header>');
+    const profiles=[{id:'a',name:'A',remaining:99},{id:'b',name:'B',remaining:1}].map(p=>({...p,plan:'pro',period:'本周',canLogout:true}));
+    window.__aiyouNativeAccounts__={bind({sync}){
+      const select=id=>sync({profiles,max:4,canSwitch:true,execution:true,desktopId:'a',currentId:id,version:1,routing:{version:2}});
+      select('b');
+      return {action:async(op,id)=>{if(op==='switch')select(id);return ''},inspect(){},adding:()=>false,destroy(){}};
+    }};
+    document.getElementById('profile').onkeydown=e=>{if(e.key==='ArrowDown')window.profileOpened=true};
+  })()`);
+  await client.evaluate(stripSource);
+  const accountRoot="document.getElementById('aiyoucodex-account-strip').shadowRoot";
+  const footerState=`[document.querySelector('[data-execution-avatar]')?.textContent,document.querySelector('[data-aiyou-rail-usage-value]')?.textContent,${accountRoot}.querySelector('.chip[aria-current=true] small')?.textContent]`;
+  await waitForBrowserState(client,`JSON.stringify(${footerState})==='["B","1%","1%"]'`,'Execution avatar and both quotas update together');
+  await client.evaluate(`document.querySelector('[data-aiyou-rail-native-button="profile"]').click()`);
+  assert.equal(await client.evaluate(`!window.profileOpened && !${accountRoot}.querySelector('.panel').hidden && ${accountRoot}.querySelector('.panel').getBoundingClientRect().bottom<=innerHeight`),true);
+  await client.evaluate(`${accountRoot}.querySelector('[data-target="a"]').click()`);
+  await waitForBrowserState(client,`JSON.stringify(${footerState})==='["A","99%","99%"]'`,'Switch from footer follows the top strip');
+  await client.evaluate(`document.querySelector('[data-aiyou-rail-native-button="usage"]').click();
+    Array.from(${accountRoot}.querySelectorAll('button')).find(b=>b.textContent.includes('桌面设置')).click()`);
+  assert.equal(await client.evaluate('window.profileOpened'),true);
+  await client.evaluate('window.__aiyouAccountStrip__.destroy()');
   await client.evaluate('window.__codexConversationPreviewInjection__.destroy()');
   assert.equal(await client.evaluate("document.querySelectorAll('[data-aiyoucodex-icon-rail]').length"), 0);
   assert.equal(await client.evaluate(`document.querySelectorAll('${fallback}').length`), 0);

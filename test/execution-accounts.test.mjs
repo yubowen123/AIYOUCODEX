@@ -1,0 +1,181 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createExecutionAccounts} from '../lib/execution-accounts.mjs';
+import {createExecutionRouter} from '../lib/execution-router.mjs';
+import {readLogin} from '../lib/execution-worker.mjs';
+
+const user=id=>({sessionId:'login-'+id,userId:'user-'+id,email:id+'@example.test',selectedWorkspaceAccountId:'workspace-'+id,isActive:true});
+function fixture(){
+  const log=[],busy=new Set(),workers=new Map(),profiles=[{id:'default'},{id:'first'},{id:'second'}];
+  const state={profiles,activeId:'default',version:1};
+  const store={paths:{defaultCodexHome:'/master'},read:async()=>structuredClone(state),
+    add:async()=>{const profile={id:'extra'};profiles.push(profile);state.version++;return {profile};}};
+  const start=async({profile:{id}})=>{
+    const worker={login:id==='extra'?null:user(id),close(){},async call(m){
+      log.push([id,m]);
+      if(m==='account/logout'){this.login=null;return {};}
+      if(m==='account/login/start')return {authUrl:'https://auth.openai.com/test',loginId:'only-once'};
+      if(m==='account/rateLimits/read')return {accountId:worker.override || worker.login.selectedWorkspaceAccountId,
+        rateLimits:{primary:{usedPercent:id==='first'?100:13,windowDurationMins:10080}}};
+      throw Error('unexpected method');
+    }};
+    worker.call=worker.call.bind(worker);
+    workers.set(id,worker);
+    return worker;
+  };
+  const host=async method=>{
+    log.push(['desktop',method]);
+    assert.equal(method,'accountSession/list');
+    return {sessions:[user('first'),user('second')],activeSessionId:'login-first'};
+  };
+  const service=createExecutionAccounts({env:{},store,host,start,inspect:w=>w.login,retire:async id=>log.push([id,'retire']),busy:k=>busy.has(k)});
+  const list=force=>service.control('list',{force});
+  const act=(m,s,i)=>service.control(m,{id:s.profiles[i]?.id,expected:s.version});
+  return {service,list,act,busy,workers,log};
+}
+test('independent active and idle quotas, stale workspace response, no host logout even on current selection',async()=>{
+  const f=fixture(),s=await f.list();
+  assert.deepEqual(s.profiles.map(p=>p.remaining),[0,87]);
+  assert.doesNotMatch(JSON.stringify(s),/@example|login-|user-|workspace-/);
+  assert.ok(s.profiles.every(p=>p.canLogout));
+  await f.act('switch',s,1);
+  const next=await f.list();
+  assert.equal(next.currentId,s.profiles[1].id);
+  assert.equal((await f.service.target(next.currentId)).key,'second');
+  f.workers.get('second').override='workspace-first';
+  const stale=await f.list(true);
+  assert.equal(stale.profiles[1].stale,true);
+  assert.equal(stale.profiles[1].remaining,87);
+  await assert.rejects(f.act('logout',s,0));
+  f.busy.add('second');
+  await assert.rejects(f.act('logout',next,1));
+  f.busy.clear();
+  await f.act('logout',next,1);
+  const end=await f.list();
+  assert.equal(end.profiles.length,1);
+  assert.equal(end.currentId,null);
+  await assert.rejects(f.service.target(null));
+  assert.deepEqual(f.log.filter(x=>x[1]==='account/logout'),[['second','account/logout']]);
+  await f.act('switch',end,0);
+  assert.equal((await f.list()).currentId,s.currentId);
+});
+test('signing out inactive desktop duplicate does not change the execution target or desktop session',async()=>{
+  const f=fixture(),s=await f.list();
+  await f.act('switch',s,1);
+  await f.act('logout',await f.list(),0);
+  const result=await f.list();
+  assert.deepEqual(result.profiles.map(p=>p.id),[s.profiles[1].id]);
+  assert.equal(result.currentId,s.profiles[1].id);
+  assert.deepEqual(f.log.filter(x=>x[1]==='account/logout'),[['first','account/logout']]);
+});
+test('expired identity fails closed, duplicate authorization only undoes the new login',async()=>{
+  const f=fixture(),s=await f.list();
+  await f.act('add',s);
+  assert.equal((await f.list()).adding,true);
+  f.workers.get('extra').login={...user('other'),email:' FIRST@example.test '};
+  const done=await f.list();
+  assert.equal(done.profiles.length,2);
+  assert.match(done.message,/不会|没有重复/);
+  assert.deepEqual(f.log.filter(x=>x[1]==='account/logout'),[['extra','account/logout']]);
+  await f.act('switch',done,1);
+  f.workers.get('second').login=user('other');
+  await assert.rejects(f.service.target(done.profiles[1].id));
+  await assert.rejects(f.act('logout',done,1));
+});
+test('multi-login native services are never single-user workers',async()=>{
+  await assert.rejects(readLogin({call:async()=>({sessions:[user('first'),user('second')]})}),/多个/);
+});
+
+function routing({duringTarget,readModels}={}){
+  const log=[],sent=[],messages=[];
+  let receive,selected='first',corrupt=false;
+  const t={id:'t',modelProvider:'openai',cwd:'/project',projectId:'project',section:{id:'original'},path:'/original',historyMode:'paginated',status:{type:'idle'}};
+  const make=side=>async(method,p)=>{
+    log.push([side,method]);
+    if(method==='model/list')return readModels(side,p);
+    if(method==='thread/read')return {thread:t};
+    if(method==='thread/turns/list')return {data:[{id:'turn-before'}]};
+    if(method==='thread/unsubscribe')return {};
+    if(method==='thread/loaded/list')return {data:[]};
+    if(method==='thread/resume')return {thread:corrupt&&side==='second'?{...t,projectId:null}:t};
+    if(method==='turn/start')return {turn:{status:'inProgress'}};
+    return {};
+  };
+  const host={request:make('first'),notification:()=>true},worker={call:make('second'),send:m=>sent.push(m)};
+  const router=createExecutionRouter({host,native:host.request,write:m=>messages.push(m),isPersisted:async()=>true,
+    accountsFactory:({emit,lost})=>{
+      receive=msg=>emit('second',msg);
+      const desktop={call:host.request};
+      return {get selection(){return selected;},control:async()=>({currentId:selected}),
+        idForKey:k=>k||'first',
+        target:async (s,{catalog=false}={})=>{
+          duringTarget?.({lost,catalog});
+          if(s==='second')return {key:'second',worker};
+          return catalog?{key:'first',worker:desktop}:null;
+        },close(){}};
+    }});
+  return {router,log,sent,messages,receive,choose:s=>{selected=s;},breakResume:()=>{corrupt=true;},
+    turn:()=>router.request('turn/start',{threadId:'t',input:[{type:'text',text:'fixture'}]})};
+}
+test('switch during a running turn preserves the original stream and routes approvals and interrupt to its owner',async()=>{
+  const f=routing();
+  f.choose('second');await f.turn();f.choose('first');
+  f.receive({id:4,method:'item/commandExecution/requestApproval',params:{threadId:'t'}});
+  const ref=f.messages.at(-1).id;
+  assert.notEqual(ref,4);
+  assert.equal(f.router.reply({id:ref,result:{decision:'decline'}}),true);
+  assert.deepEqual(f.sent,[{id:4,result:{decision:'decline'}}]);
+  f.receive({method:'account/updated',params:{}});
+  assert.equal(f.messages.length,1);
+  await assert.rejects(f.turn(),/执行/);
+  await f.router.request('turn/interrupt',{threadId:'t'});
+  assert.deepEqual(f.log.at(-1),['second','turn/interrupt']);
+  f.receive({method:'turn/completed',params:{threadId:'t'}});
+  await f.turn();
+  assert.deepEqual(f.log.filter(x=>x[1]==='turn/start').map(x=>x[0]),['second','first']);
+});
+test('invalid partition restores original owner without dispatching or retrying the user message',async()=>{
+  const f=routing();f.choose('second');f.breakResume();
+  await assert.rejects(f.turn(),/分区/);
+  assert.deepEqual(f.log.at(-1),['first','thread/resume']);
+  assert.ok(!f.log.some(r=>r[1]==='turn/start'));
+});
+test('steer and queued input never reach the previous login, actual running id remains observable',async()=>{
+  const f=routing(),rpc=f.router.request;
+  const params={threadId:'t',expectedTurnId:'old',input:[{type:'text',text:'one'}]};
+  await f.turn();
+  await rpc('turn/steer',params);
+  f.choose('second');
+  const snapshot=await rpc('aiyou/accounts/list',{threadId:'t'});
+  assert.equal(snapshot.currentId,'second');
+  assert.equal(snapshot.routing.runningId,'first');
+  for(const op of ['turn/steer','thread/queue/add','thread/queue/start','thread/queue/update'])
+    await assert.rejects(rpc(op,params),/未追加/);
+  assert.equal(f.log.filter(([,m])=>m==='turn/steer'||m.startsWith('thread/queue/')).length,1);
+  f.router.notification({method:'turn/completed',params:{threadId:'t'}});
+  await rpc('turn/start',{threadId:'t',input:[{type:'audio'}]});
+  assert.equal((await rpc('aiyou/accounts/list',{threadId:'t'})).routing.runningId,'second');
+  await rpc('turn/steer',{...params,expectedTurnId:'new'});
+  assert.deepEqual(f.log.at(-1),['second','turn/steer']);
+});
+test('picker follows login; hidden and previous-only models are rejected before detaching',async()=>{
+  const f=routing({readModels:(side,p)=>p.cursor?{data:[{model:'shared'}]}:
+    {data:[{model:side},{model:'hidden',hidden:true}],nextCursor:'page2'}});
+  const rpc=f.router.request;
+  assert.equal((await rpc('model/list')).data[0].model,'first');
+  f.choose('second');
+  assert.equal((await rpc('model/list')).data[0].model,'second');
+  const send=model=>rpc('turn/start',{threadId:'t',input:[{type:'text'}],collaborationMode:{settings:{model}}});
+  for(const slug of ['first','hidden'])await assert.rejects(send(slug),/重新选择模型/);
+  assert.ok(!f.log.some(([,op])=>op==='thread/unsubscribe'||op==='turn/start'));
+  await send('shared');
+  assert.deepEqual(f.log.at(-1),['second','turn/start']);
+});
+test('late catalog for previous selection is discarded and lost workers cannot fall back to desktop',async()=>{
+  let n=0;
+  const f=routing({duringTarget:({lost,catalog})=>{if(!catalog && ++n===2)lost('second');},
+    readModels:()=>{f.choose('second');return {data:[{model:'old'}]};}});
+  await assert.rejects(f.router.request('model/list'),/执行账号/);
+  await assert.rejects(f.turn(),/执行账号/);
+  assert.ok(!f.log.some(([,op])=>op==='turn/start'));
+});

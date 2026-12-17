@@ -23,6 +23,7 @@ test("public package contains every managed runtime and excludes local-only outp
   assert.ok(taskboardEntry, "built Taskboard entry script must be referenced by index.html");
   const required = [
     "inject/conversation-preview.user.js",
+    "inject/account-sessions.user.js", "inject/account-strip.user.js",
     "inject/openchatcut.user.js",
     "inject/settings-hub.user.js",
     "scripts/renderer-manifest.mjs",
@@ -38,6 +39,7 @@ test("public package contains every managed runtime and excludes local-only outp
     "scripts/check-first-launch.mjs",
     "lib/codex-model-proxy.mjs",
     "lib/codex-model-router.mjs",
+    'lib/account-profiles.mjs', 'lib/execution-accounts.mjs', 'lib/execution-router.mjs', 'lib/execution-worker.mjs',
     "lib/deepseek-settings.mjs",
     "lib/deepseek-config.mjs",
     "models/deepseek-flash.json",

@@ -1,0 +1,358 @@
+;(() => {
+  // Use the running desktop's local account service. Never start another host or
+  // switch CODEX_HOME: the project catalog, partitions and selected thread stay put.
+  async function localClient() {
+    const sources = [...document.scripts].map(script=>script.src)
+      .filter(url=>/^app:\/\/-\/assets\/[\w.-]+\.js$/.test(url)).slice(0,8);
+    for (const url of sources) {
+      if (!(await (await fetch(url)).text()).includes("__webpack_require__")) continue;
+      // As with the conversation adapter, limit discovery to already loaded modules.
+      const runtime = (await import(url)).__webpack_require__;
+      if (!runtime?.c || !runtime.m) continue;
+      const module = Object.entries(runtime.c).find(([key])=>{
+        const factory = String(runtime.m[key]);
+        return factory.includes("Desktop app server service is unavailable") && factory.includes("AppServerRequestError");
+      });
+      const atom = Object.values(module?.[1]?.exports || {}).find(v=>v?.resolve && v.scope?.id);
+      if (!atom) continue;
+      const root = document.getElementById("root");
+      const queue = [root?.[Object.keys(root || {}).find(k=>k.startsWith("__reactContainer"))]];
+      for (let i=0;i<256 && queue.length;i++) {
+        const f=queue.shift(), scopes=f?.memoizedProps?.value;
+        const scope=scopes instanceof Map && scopes.get(atom.scope.id);
+        if (scope) try {
+          const client=(scope.graph || scope.store).get(atom.resolve(scope, scopes, "local"));
+          if (client?.hostId==="local" && typeof client.sendRequest==="function") return client;
+        } catch {}
+        if(f?.child) queue.push(f.child);
+        if(f?.sibling) queue.push(f.sibling);
+      }
+    }
+    throw Error("本机账号服务尚未连接。");
+  }
+
+  const normalize = s=>typeof s==="string" ? s.trim().toLowerCase() : "";
+  function uniqueAccounts(result) {
+    const rows=[], users=new Set(), emails=new Set();
+    for (const s of result.sessions || []) {
+      if (!s.sessionId) continue;
+      const active=s.sessionId===result.activeSessionId || (!result.activeSessionId && s.isActive);
+      if (active) rows.unshift(s); else rows.push(s);
+    }
+    return rows.filter(s=>{
+      const email=normalize(s.email);
+      if ((s.userId && users.has(s.userId)) || (email && emails.has(email))) return false;
+      if(s.userId) users.add(s.userId);
+      if(email) emails.add(email);
+      return true;
+    });
+  }
+
+  function quotaFor(result, accountId) {
+    if(result?.accountId && result.accountId!==accountId) return null;
+    const b=result?.rateLimitsByLimitId?.codex || result?.rateLimits;
+    const windows=[b?.primary,b?.secondary].filter(w=>Number.isFinite(w?.usedPercent) && w.usedPercent>=0 && w.usedPercent<=100);
+    const weekly=windows.find(w=>w.windowDurationMins>=10000 && w.windowDurationMins<=11520);
+    const bucket=weekly || windows[0];
+    if(!bucket) return null;
+    return {period:weekly?"本周":bucket.windowDurationMins===300?"5 小时":"", remaining:Math.round(100-bucket.usedPercent), checkedAt:new Date().toISOString()};
+  }
+
+  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function digest(value) {
+    const bytes=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return [...new Uint8Array(bytes)].slice(0,16).map(v=>v.toString(16).padStart(2,"0")).join("");
+  }
+  const saved="aiyoucodex.native-account-display.v1";
+  const safePhoto=value=>typeof value==="string" && (
+    /^data:image\/jpeg;base64,[\da-zA-Z+/=]{1,16000}$/.test(value) ||
+    /^https:\/\/cdn\.auth0\.com\/avatars\/[a-zA-Z0-9]{1,2}\.png$/.test(value)) ? value : "";
+  function readCache() {
+    try {return new Map(JSON.parse(localStorage.getItem(saved)||"[]"));} catch {return new Map();}
+  }
+  function currentThread(){
+    try{return window.__codexConversationPreviewInjection__?.getActiveTaskContext?.()?.threadId || null;}
+    catch{return null;}
+  }
+  // The desktop query key contains the host but not the execution login.
+  // Reset just this picker so a late response cannot repopulate the old list.
+  async function refreshPicker(){
+    const root=document.getElementById?.("root");
+    const queue=[root?.[Object.keys(root||{}).find(k=>k.startsWith("__reactContainer"))]];
+    const filters={queryKey:["models","list","local"]};
+    for(let i=0;i<300 && queue.length;i++){
+      const node=queue.shift(),props=node?.memoizedProps;
+      for(const q of [props?.client,props?.value]){
+        if(typeof q?.getQueryCache!=="function" || typeof q?.resetQueries!=="function")continue;
+        if(!q.getQueryCache().findAll(filters).length)continue;
+        await q.resetQueries(filters,{cancelRefetch:true,throwOnError:true});
+        return true;
+      }
+      if(node?.child)queue.push(node.child);
+      if(node?.sibling)queue.push(node.sibling);
+    }
+    return false;
+  }
+  function bind({sync,identity,feedback,connect=localClient}) {
+    let client,activeId,version=0,signature="",model,disposed=false,changing=false,reading,adding;
+    let execution, revision, nextProbe=0, probeDelay=12000;
+    let quotaAt=0, lastAttempt=0, timer, loginTimer;
+    const cache=readCache(), accounts=new Map();
+    const send=(method,params)=>client.sendRequest(method,params,{timeoutMs:15000});
+    const list=()=>send("accountSession/list",{refreshWorkspaceMetadata:false});
+    const activeSession=result=>result.activeSessionId || result.sessions.find(s=>s.isActive)?.sessionId;
+    const persist=()=>{try{
+      const value=JSON.stringify([...cache]);
+      if(localStorage.getItem(saved)!==value) localStorage.setItem(saved,value);
+    }catch{}};
+    async function connectHost(){
+      client=await connect();
+      if(disposed) return;
+      // Process-local opt-in for the host's built-in saved logins. No config
+      // files, feature overrides for other settings or credential stores.
+      await send("experimentalFeature/enablement/set",{enablement:{chatgpt_account_switching:true}});
+    }
+    const exec=(op,params)=>client.sendRequest("aiyou/accounts/"+op,params,{timeoutMs:45000});
+    async function updateExecution(force) {
+      const threadId=currentThread();
+      const state=await exec("list",{force,threadId});
+      if(!state?.execution || !Array.isArray(state.profiles))throw Error("账号服务未连接。");
+      if(disposed)return;
+      const face=identity();
+      if(face?.email){
+        // Profile decoration must not block the verified execution snapshot.
+        const savedLogins=await list().catch(()=>null);
+        const u=savedLogins?.sessions?.find(s=>s.sessionId===activeSession(savedLogins));
+        if(u && normalize(u.email)===normalize(face.email) && (!face.workspace || face.workspace===u.selectedWorkspaceAccountId)){
+          const key=await digest((u.userId || normalize(u.email))+"\n"+(u.selectedWorkspaceAccountId || ""));
+          state.desktopId??=key;
+          if(state.profiles.some(p=>p.id===key)){
+            const item=cache.get(key)||{};
+            if(face.name && !face.name.includes("@"))item.name=face.name.slice(0,40);
+            item.avatar=safePhoto(face.avatar)||item.avatar||"";
+            cache.set(key,item);
+          }
+        }
+      }
+      if(disposed)return;
+      for(const key of cache.keys())if(!state.profiles.some(p=>p.id===key))cache.delete(key);
+      for(const profile of state.profiles){
+        const item=cache.get(profile.id)||{};
+        profile.name=item.name||profile.name;
+        profile.avatar=safePhoto(item.avatar)||safePhoto(profile.avatar);
+        if(profile.checkedAt)Object.assign(item,{remaining:profile.remaining,period:profile.period,checkedAt:profile.checkedAt,stale:profile.stale});
+        else if(item.checkedAt)Object.assign(profile,{remaining:item.remaining,period:item.period,checkedAt:item.checkedAt,stale:true});
+        cache.set(profile.id,item);
+      }
+      persist();
+      if(state.adding && !loginTimer)loginTimer=setInterval(()=>{if(!changing)void refresh();},2500);
+      if(!state.adding){clearInterval(loginTimer);loginTimer=null;}
+      adding=state.adding;
+      const changed=!execution || activeId!==state.currentId;
+      activeId=state.currentId;
+      if(!execution || revision!==state.version)version++;
+      revision=state.version;
+      execution=true;
+      if(state.routing && state.routing.threadId!==currentThread()){
+        state.routing={version:state.routing.version};
+      }
+      let pickerFailed=model?.pickerFailed;
+      if((changed || force || pickerFailed) && state.routing?.version>=2){
+        pickerFailed=!await refreshPicker().catch(()=>false);
+        if(disposed)return;
+      }
+      model={...state,version,pickerFailed};
+      sync(model);
+      if(state.message)feedback(state.message);
+    }
+    async function update(force) {
+      if(!client) await connectHost();
+      if(disposed) return;
+      // The host can reject the first request while the execution bridge starts.
+      // Re-probe on visible refreshes, without interrupting native authorization.
+      if(execution || (!adding && (force || Date.now()>=nextProbe))){
+        try{return await updateExecution(force);}
+        catch(error){
+          if(execution || ![-32600,-32601].includes(error?.code))throw error;
+          nextProbe=Date.now()+probeDelay;
+          probeDelay=Math.min(120000,probeDelay*2);
+        }
+      }
+      const result=await list();
+      if(disposed) return;
+      const selected=activeSession(result), users=uniqueAccounts(result);
+      if(!selected || !users.length) {
+        accounts.clear();cache.clear();persist();activeId=null;model=null;signature="";
+        sync(null);return;
+      }
+      const next=new Map();
+      for(const user of users){
+        const key=await digest((user.userId || normalize(user.email) || user.sessionId)+"\n"+(user.selectedWorkspaceAccountId || ""));
+        next.set(key,user);
+      }
+      const id=[...next.keys()].find(key=>next.get(key).sessionId===selected);
+      if(!id || disposed) return;
+      const changed=id!==activeId;
+      if(changed) {quotaAt=0;lastAttempt=0;}
+      activeId=id;
+      // Keep the visual order stable even when the host puts the current login first.
+      const keys=[...new Set([...cache.keys(),...next.keys()])].filter(key=>next.has(key));
+      const current=next.get(id);
+      const sig=[selected,...keys.map(k=>next.get(k).sessionId)].join("|");
+      if(sig!==signature){signature=sig;version++;}
+      accounts.clear();
+      for(const key of keys) accounts.set(key,next.get(key));
+      for(const key of cache.keys()) if(!next.has(key)) cache.delete(key);
+      for(const key of keys) if(!cache.has(key)) cache.set(key,{});
+      const previous=cache.get(id);
+      const face=identity();
+      if(face && normalize(face.email) && normalize(face.email)===normalize(current.email) &&
+         (!face.workspace || current.selectedWorkspaceAccountId===face.workspace)) {
+        if(face.name && !face.name.includes("@")) previous.name=face.name.slice(0,40);
+        previous.avatar=safePhoto(face.avatar)||previous.avatar||"";
+      }
+      function paint(refreshing=false){
+        if(disposed)return;
+        const canSwitch=result.supportsChatgptAccountSwitching===true;
+        model={currentId:id,version,canSwitch,max:canSwitch?5:2,profiles:keys.map((key,index)=>{
+          const account=next.get(key),item=cache.get(key);
+          return {id:key, name:item?.name || account.displayName?.slice(0,40) || normalize(account.email).split("@")[0].slice(0,32) || "账号 "+(index+1),
+            avatar:safePhoto(item?.avatar)||safePhoto(account.imageUrl), signedIn:true, refreshing:refreshing && key===id,
+            remaining:item?.remaining??null,period:item?.period||"",checkedAt:item?.checkedAt||null,
+            stale:!!item?.checkedAt && (item.stale || Date.now()-Date.parse(item.checkedAt)>300000)};
+        })};
+        sync(model);
+      }
+      if(force || (Date.now()-quotaAt>=120000 && Date.now()-lastAttempt>15000)){
+        lastAttempt=Date.now();
+        paint(true);
+        try {
+          const q=quotaFor(await send("account/rateLimits/read",{}),current.selectedWorkspaceAccountId);
+          if(disposed || activeSession(await list())!==selected) return;
+          if(q){Object.assign(previous,q,{stale:false});quotaAt=Date.now();}
+          else previous.stale=true;
+        } catch {previous.stale=true;}
+      }
+      if(disposed) return;
+      persist();
+      paint();
+    }
+    async function refresh(force=false){
+      if(reading) return reading;
+      reading=update(force).catch(()=>{client=null;if(force)feedback("未能更新账号数据，已保留上次结果。");})
+        .finally(()=>{reading=null;});
+      return reading;
+    }
+    async function switchTo(id) {
+      const target=accounts.get(id), current=accounts.get(activeId);
+      const before=await list();
+      if(before.supportsChatgptAccountSwitching!==true) return "此版本仅支持切换同一账号的工作区。";
+      const live=uniqueAccounts(before).find(s=>s.sessionId===target?.sessionId);
+      if(!live || !current || live.sessionId===current.sessionId || activeSession(before)!==current.sessionId)
+        return "账号列表已变化，请重新选择。";
+      const workspace=live.workspaces?.find(w=>w.accountId===live.selectedWorkspaceAccountId && !w.isDeactivated);
+      if(!workspace) return "账号工作区暂不可用，请刷新后重试。";
+      const result=await send("accountSession/switch",{sessionId:live.sessionId,accountId:workspace.accountId,allowBrowserLogin:false});
+      if(result?.authUrl || result?.auth_url) return "登录已过期，请在官方页面重新验证。";
+      for(let i=0;i<10 && !disposed;i++){
+        if(activeSession(await list())===live.sessionId) return "";
+        await pause(200);
+      }
+      return "尚未确认切换，已保留原页面。";
+    }
+    async function addAccount() {
+      if(adding) return "已有登录请求，请先完成或取消。";
+      if(accounts.size>=model.max) return "已达到当前版本的账号上限。";
+      const before=await list();
+      if(activeSession(before)!==accounts.get(activeId)?.sessionId) return "当前账号已变化，请重试。";
+      if(uniqueAccounts(before).length>=model.max) return "已达到当前版本的账号上限。";
+      const response=await send("accountSession/add",{switchToAddedAccount:false});
+      const url=new URL(response.authUrl);
+      if(!response.loginId || url.origin!=="https://auth.openai.com" || url.username || url.password) return "官方登录入口暂不可用。";
+      adding={id:response.loginId,start:Date.now(),count:uniqueAccounts(before).length,seen:before.sessions.map(s=>s.sessionId+"|"+s.lastUsedAt).sort().join(",")};
+      const link=document.createElement("a");
+      link.href=url.href;
+      link.target="_blank";
+      link.rel="noopener noreferrer";
+      link.click();
+      loginTimer=setInterval(checkLogin,2500);
+      return "请在官方授权页选择其他账号，重复账号不会添加。";
+    }
+    async function checkLogin(){
+      if(!adding || disposed || changing) return;
+      const pending=adding;
+      try {
+        const result=await list();
+        if(adding!==pending)return;
+        const after=result.sessions.map(s=>s.sessionId+"|"+s.lastUsedAt).sort().join(",");
+        if(after===pending.seen && Date.now()-pending.start<300000)return;
+        clearInterval(loginTimer);
+        adding=null;
+        await refresh();
+        feedback(after===pending.seen?"授权未完成，请重试。":uniqueAccounts(result).length<=pending.count?"该账号已登录，未重复添加。":"账号已添加，可直接切换。");
+      } catch {}
+    }
+    async function perform(type,id){
+      const result=await exec(type,{id,expected:revision});
+      if(type==="add"){
+        const url=new URL(result.authUrl);
+        if(url.origin!=="https://auth.openai.com" || url.username || url.password)return "官方登录入口不可用。";
+        const link=document.createElement("a");
+        link.href=url.href;
+        link.target="_blank";
+        link.rel="noopener noreferrer";
+        link.click();
+        return "首次使用请在官方页面授权。";
+      }
+      if(type==="switch" && result.currentId!==id)return "未能确认执行账号，请刷新。";
+      if(type==="logout" && result.removed!==id)return "尚未确认退出，请刷新。";
+      return "";
+    }
+    async function action(type,id,expected) {
+      if(disposed || changing) return "请等待当前操作完成。";
+      changing=true;
+      try {
+        if(reading)await reading;
+        if(!client)await connectHost();
+        if(expected!==version) return "账号已变化，请重试。";
+        if(type==="refresh"){await refresh(true);return "";}
+        if(execution){
+          const result=await perform(type,id);
+          await refresh();
+          if(type==="switch" && activeId!==id)return "未确认切换，请刷新后核对当前账号。";
+          if(type==="switch" && model.pickerFailed)return "已选账号，模型列表刷新失败，请点刷新重试。";
+          if(type==="switch" && model.routing?.active && model.routing.runningId!==id)return "已选为下轮账号。请在本轮结束后发送。";
+          if(type==="logout" && model.profiles.some(p=>p.id===id && p.canLogout))return "尚未确认退出，请刷新。";
+          return result;
+        }
+        if(type==="switch")return await switchTo(id);
+        if(type==="add")return await addAccount();
+        if(type==="cancel" && adding){
+          const {id:loginId}=adding;
+          clearInterval(loginTimer);adding=null;
+          await send("account/login/cancel",{loginId});
+          return "已取消本次添加。";
+        }
+        if(type==="logout")return "当前桌面服务不支持单独退出，请启用执行账号。";
+        return "请选择可用的账号。";
+      } catch (error) {
+        if(execution && /^(该账号仍有任务|对话正在执行|请完成或取消|执行账号已变化|请等待账号操作)/.test(error?.message||""))return error.message;
+        return type==="switch" ? "宿主未确认切换，请刷新账号状态。" : "未能完成账号操作，请稍后重试。";
+      } finally {
+        changing=false;
+        if(!disposed && !execution && type!=="refresh")void refresh();
+      }
+    }
+    const tick=()=>{if(!disposed&&!changing&&!document.hidden)void refresh();};
+    document.addEventListener?.("visibilitychange",tick);
+    timer=setInterval(tick,12000);
+    window.addEventListener("focus",tick);
+    void refresh();
+    return {action,adding:()=>!!adding,inspect:tick,destroy(){
+      disposed=true;clearInterval(timer);clearInterval(loginTimer);
+      window.removeEventListener("focus",tick);
+      document.removeEventListener?.("visibilitychange",tick);
+    }};
+  }
+  window.__aiyouNativeAccounts__={bind,uniqueAccounts,quotaFor};
+})();

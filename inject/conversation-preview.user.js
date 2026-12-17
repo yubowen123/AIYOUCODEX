@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-12-17.1-rail-footer";
+  const RUNTIME_VERSION = "2026-12-18.1-execution-footer";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -1052,6 +1052,13 @@
       [data-aiyou-rail-native-controls] svg { display: block; width: 19px; height: 19px; }
       [data-aiyou-rail-native-controls] img { display: block; width: 22px; height: 22px; border-radius: 50%; }
       [data-aiyou-rail-native-controls] [data-aiyou-rail-usage-value] { font: 600 11px system-ui; }
+      [data-aiyou-rail-native-button="profile"][data-aiyou-execution] > :not([data-execution-avatar]),
+      [data-aiyou-rail-native-button="usage"][data-aiyou-execution] > :not([data-aiyou-rail-usage-value]) { display: none !important; }
+      [data-execution-avatar] {
+        display:grid; place-items:center; width:22px; height:22px; border-radius:50%;
+        color:white; font:600 11px system-ui; overflow:hidden;
+      }
+      [data-aiyou-rail-native-button="usage"][data-aiyou-execution="low"] { color: var(--aiyou-danger,#f07057); }
       [data-aiyou-rail-native-controls] [data-aiyou-rail-native-button="space-create"] {
         flex-basis: 20px; height: 20px;
       }
@@ -7712,14 +7719,18 @@
             }
             icon.setAttribute("aria-hidden", "true");
             button.append(icon);
-          } else button.textContent = label.slice(0, 1);
+          } else {
+            const fallbackIcon=document.createElement("span");
+            fallbackIcon.textContent=label.slice(0,1);
+            button.append(fallbackIcon);
+          }
           if (key === "usage") {
             const value = document.createElement("span");
             value.dataset.aiyouRailUsageValue = "";
             value.setAttribute("aria-hidden", "true");
             button.append(value);
           }
-          button.onclick = () => {
+          const openNative = () => {
             if (!source.isConnected || source.disabled) return;
             const isMenu = source.getAttribute("aria-haspopup") === "menu";
             if (!isMenu && !source.hasAttribute("aria-expanded")) { source.click(); return; }
@@ -7729,10 +7740,21 @@
             requestAnimationFrame(positionRailNativeMenu);
             scheduleSync();
           };
-          railNativeButtons.set(key, { source, button });
+          button.onclick = () => {
+            if (button.hasAttribute("data-aiyou-execution") && window.__aiyouAccountStrip__?.showRail?.(button)) return;
+            openNative();
+          };
+          railNativeButtons.set(key, { source, button, openNative });
         }
         if (button !== cursor) group.insertBefore(button, cursor);
         cursor = button.nextElementSibling;
+        if ((key === "profile" || key === "usage") && window.__aiyouAccountStrip__?.renderRail?.(key,button)) continue;
+        if (button.hasAttribute("data-aiyou-execution")) {
+          button.removeAttribute("data-aiyou-execution");
+          button.querySelector("[data-execution-avatar]")?.remove();
+          button.removeAttribute("aria-haspopup");
+          button.removeAttribute("aria-expanded");
+        }
         button.title = usageDetail || label;
         button.setAttribute("aria-label", label);
         button.disabled = source.disabled || source.getAttribute("aria-disabled") === "true"
@@ -10921,6 +10943,7 @@
   }
 
   function destroy() {
+    window.__aiyouAccountStrip__?.destroy?.();
     window.__AIYOU_SETTINGS_HUB__?.dispose?.();
     clearTimeout(folderSearchTimer); folderSearchTimer = null;
     window.removeEventListener("message", onModuleFrameReady);
@@ -11106,6 +11129,10 @@
     closeEfficiencyPanel,
     getEfficiencyState,
     getActiveTaskContext: currentCodexTaskContext,
+    refreshAccountRail: scheduleSync,
+    openDesktopAccountMenu: key => {
+      if (key === "profile" || key === "usage") railNativeButtons.get(key)?.openNative?.();
+    },
     setEfficiencyData,
     resolveEfficiencyRequest,
     resolveLayaSearchRequest,
