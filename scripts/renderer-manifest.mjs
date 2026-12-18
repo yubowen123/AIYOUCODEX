@@ -1,3 +1,4 @@
+import { optionalRenderer } from '../lib/renderer-source.mjs';
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -11,11 +12,21 @@ export function rendererFiles(root) {
 }
 
 export async function readRendererSource(root, readTheme = readOptionalThemeSource) {
+  const [core, sessions, strip, ...others] = rendererFiles(root);
+  const read = file => readFile(file, 'utf8');
+  async function optional(id, load) {
+    try { return optionalRenderer(id, await load()); }
+    catch { return optionalRenderer(id); }
+  }
+  // The account facade depends on its client. Either install both or skip both.
   const parts = await Promise.all([
-    ...rendererFiles(root).map(file => readFile(file, "utf8")),
-    readTheme(root),
+    ';window.__AIYOUCODEX_RENDERER_FAILURES__=[];',
+    read(core),
+    optional('account-strip', async () => (await Promise.all([read(sessions),read(strip)])).join('\n')),
+    ...others.map(file => optional(path.basename(file,'.user.js'), () => read(file))),
+    optional('theme', () => readTheme(root)),
   ]);
-  return parts.join("\n");
+  return parts.join('\n');
 }
 
 export function rendererSourceHash(source, shortcuts) {

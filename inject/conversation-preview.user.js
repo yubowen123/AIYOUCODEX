@@ -3720,11 +3720,15 @@
           const parsed = new URL(url, location.href), page = new URL(location.href);
           return parsed.protocol === page.protocol && parsed.host === page.host && /^\/assets\/[\w.-]+\.js$/.test(parsed.pathname);
         } catch { return false; }
-      }).slice(0, 8);
+      }).reverse();
       for (const url of entries) {
-        const source = await read(url);
-        if (!source.includes("__webpack_require__")) continue;
-        const runtime = (await import(url)).__webpack_require__;
+        // The runtime can follow many vendor chunks, including stale entries.
+        let runtime;
+        try {
+          const source = await read(url);
+          if (!source.includes("__webpack_require__")) continue;
+          runtime = (await import(url)).__webpack_require__;
+        } catch { continue; }
         if (typeof runtime !== "function" || !runtime.c || !runtime.m) continue;
         for (const [id, cached] of Object.entries(runtime.c).slice(0, 8192)) {
           if (!isHostSelector(runtime.m[id])) continue;

@@ -72,3 +72,22 @@ test('replaying the generated catalog keeps the active theme and preview mounted
  vm.runInContext(updated.source,context);
  assert.equal(window.__AIYOUCODEX_THEME__.getState().themeId,'mecha-control');
 });
+
+test('cold document defers duplicate theme mounts until head and body exist',()=>{
+ const callbacks=[];
+ const document={head:null,body:null,readyState:'loading',addEventListener(type,run,options){
+  assert.equal(type,'DOMContentLoaded');assert.ok(options.once);callbacks.push(run);
+ }};
+ let mounts=0;
+ const window={addEventListener(){mounts++},removeEventListener(){}};
+ const context=vm.createContext({window,document,localStorage:{getItem:()=>null}});
+ const {source}=buildThemeCatalog([mech,pink]);
+ vm.runInContext(source,context);
+ vm.runInContext(source,context);
+ assert.equal(window.__AIYOUCODEX_THEME__,undefined);
+ Object.assign(document,{head:{},body:{},readyState:'interactive',getElementById:()=>null});
+ for(const run of callbacks)run();
+ assert.equal(mounts,1);
+ assert.equal(window.__AIYOUCODEX_THEME_CATALOG__.getState().activeId,mech.id);
+ assert.ok(window.__AIYOUCODEX_THEME__);
+});

@@ -157,6 +157,8 @@ test('DeepSeek catalog entry becomes a native picker model with its actual suppo
     description: 'Official DeepSeek', input_modalities: ['text', 'image'], default_reasoning_level: 'high',
     supported_reasoning_levels: [{effort: 'low', description: 'Low'}, {effort: 'high', description: 'High'}, {effort: 'max', description: 'Max'}]});
   assert.equal(converted.model, 'deepseek-flash');
+  assert.equal(converted.availableAccessPrograms?.cyber.includes('daybreakRed'),false);
+  assert.equal(converted.availableAccessPrograms.daybreakAvailability,'unavailable_for_model');
   assert.equal(converted.displayName, 'DeepSeek V4.1 Flash');
   assert.deepEqual(converted.supportedReasoningEfforts.map(x => x.reasoningEffort), ['low', 'high', 'max']);
   assert.deepEqual(converted.inputModalities, ['text', 'image']);

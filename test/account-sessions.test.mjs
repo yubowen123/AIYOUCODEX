@@ -6,7 +6,7 @@ import vm from "node:vm";
 import test from "node:test";
 const adapter=readFileSync(new URL("../inject/account-sessions.user.js",import.meta.url),"utf8");
 
-function fixture(supportsChatgptAccountSwitching=true){
+function fixture(supportsChatgptAccountSwitching=true,missingToggle=false,late=false){
   const storage=new Map(), calls=[], snapshots=[], events=new Map(), errors=[];
   let now=Date.now();
   const window={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
@@ -29,7 +29,9 @@ function fixture(supportsChatgptAccountSwitching=true){
   const document={hidden:false,createElement(){calls.push(["embedded"]);throw Error("no webview");}};
   const fakeTimers=new Map();
   vm.runInNewContext(adapter,{window,document,localStorage,TextEncoder,crypto:webcrypto,URL,Date:class extends Date {static now(){return now;}},
-    setInterval:(fn,ms)=>{fakeTimers.set(ms,fn);return ms;},clearInterval:ms=>fakeTimers.delete(ms),setTimeout,clearTimeout});
+    setInterval:(fn,ms)=>{fakeTimers.set(ms,fn);return ms;},clearInterval:ms=>fakeTimers.delete(ms),
+    setTimeout:late?(fn,ms)=>{fakeTimers.set(ms,fn);return ms;}:setTimeout,
+    clearTimeout:late?ms=>fakeTimers.delete(ms):clearTimeout});
   const api=window.__aiyouNativeAccounts__;
   const client={async sendRequest(method,params){
     calls.push([method,params]);
@@ -43,7 +45,9 @@ function fixture(supportsChatgptAccountSwitching=true){
       case "aiyou/accounts/list":
         if(state.execution)return structuredClone(state.execution);
         throw Object.assign(Error("unavailable"),{code:-32600});
-      case "experimentalFeature/enablement/set":return {enablement:params.enablement};
+      case "experimentalFeature/enablement/set":
+        if(missingToggle)throw Object.assign(Error("unknown method"),{code:-32601});
+        return {enablement:params.enablement};
       case "accountSession/list":if(state.listFailed)throw Error("profile temporarily unavailable");return state;
       case "accountSession/switch":
         if(state.reject)throw Error("denied");
@@ -61,7 +65,7 @@ function fixture(supportsChatgptAccountSwitching=true){
       default:throw Error("unexpected operation");
     }
   }};
-  const service=api.bind({connect:async()=>client,identity:()=>({name:"Alpha",email:"a@example.test",workspace:"a"}),sync:s=>snapshots.push(s),feedback:e=>errors.push(e)});
+  const service=api.bind({connect:async()=>{if(late && !state.online)throw Error("graph pending");return client;},identity:()=>({name:"Alpha",email:"a@example.test",workspace:"a"}),sync:s=>snapshots.push(s),feedback:e=>errors.push(e)});
   return {api,storage,calls,service,state,window,events,errors,fakeTimers,current:()=>snapshots.at(-1),advance:ms=>{now+=ms;}};
 }
 async function settle(f) {
@@ -327,4 +331,48 @@ test('legacy and active proxies can select the next account with readback',async
   assert.match(await swap(b.id),/未确认切换/);
   assert.equal(f.current().currentId,a.id);
   assert.equal(f.calls.filter(([op])=>op==='aiyou/accounts/switch').length,3);
+});
+
+test('cold desktop finds local account service after 23 chunks and skips stale assets',async()=>{
+  const entry='app://-/assets/runtime.js';
+  const stale='app://-/assets/stale.js';
+  const scripts=[...Array.from({length:23},(_,i)=>'app://-/assets/'+i+'.js'),entry,stale,'https://external.invalid/assets/test.js'].map(src=>({src}));
+  const client={hostId:'local',sendRequest(){}};
+  const scope={graph:{get:key=>key==='account'?client:null}};
+  const root={__reactContainerFixture:{memoizedProps:{value:new Map([['main',scope]])}}};
+  const runtime={c:{account:{exports:{atom:{scope:{id:'main'},resolve:()=> 'account'}}}},
+    m:{account:'Desktop app server service is unavailable AppServerRequestError'}};
+  const reads=[];
+  const source=adapter.slice(adapter.indexOf('async function localClient'),adapter.indexOf('const normalize'))
+    .replace('import(url)','load(url)');
+  const result=await vm.runInNewContext(source+';localClient()',{
+    Map,document:{scripts,getElementById:()=>root},
+    fetch:async url=>{reads.push(url);if(url===stale)throw Error('missing');return {ok:true,text:()=>url===entry?'__webpack_require__':''};},
+    load:async url=>{assert.equal(url,entry);return {__webpack_require__:runtime};}
+  });
+  assert.equal(result,client);
+  assert.deepEqual(reads,[stale,entry]);
+});
+
+test('missing optional host toggle does not prevent discovery of the execution service',async t=>{
+  const f=fixture(true,true);t.after(()=>f.service.destroy());
+  const m=await settle(f);
+  assert.ok(f.calls.some(([method])=>method==='aiyou/accounts/list'));
+  assert.equal(m.profiles.length,2);
+});
+
+test('cold account discovery retries reads twice, then recovers on the normal poll without mutations',async t=>{
+  const f=fixture(true,false,true);t.after(()=>f.service.destroy());
+  for (const ms of [1000,3000]){
+    await yieldTurn();
+    const retry=f.fakeTimers.get(ms);
+    assert.equal(typeof retry,'function');
+    f.fakeTimers.delete(ms);retry();
+  }
+  await yieldTurn();
+  assert.deepEqual([...f.fakeTimers.keys()],[12000]);
+  assert.equal(f.current(),undefined);
+  f.state.online=true;f.fakeTimers.get(12000)();
+  assert.equal((await settle(f)).profiles.length,2);
+  assert.equal(f.calls.some(([method])=>/switch|reset|consume|logout|login\/start/i.test(method)),false);
 });

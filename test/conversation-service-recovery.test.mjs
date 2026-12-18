@@ -56,7 +56,8 @@ for (const bundler of ['vite', 'rspack']) test(`${bundler}: cold archive discove
   const {frameTree} = await client.send('Page.getFrameTree');
   const id = '11111111-1111-4111-8111-111111111111';
   const remoteId = `remote:host-a:${id}`;
-  const boot = bundler === 'rspack' ? '<script type="module" src="/assets/348410.46c6a64506.js"></script>'
+  const chunks=Array.from({length:23},(_,i)=>`<script type="module" src="/assets/vendor-${i}.js"></script>`).join('');
+  const boot = bundler === 'rspack' ? chunks+'<script type="module" src="/assets/348410.46c6a64506.js"></script>'
     : '<link rel="modulepreload" href="/assets/app-shared-deadbeef.js"><script type="module" src="/assets/index-deadbeef.js"></script>';
   await client.send('Page.setDocumentContent', {frameId: frameTree.frame.id, html: `<div id="root"></div><aside id="app-shell-sidebar"><nav><section data-app-action-sidebar-section-heading="项目"><header><button data-app-action-sidebar-section-toggle>项目</button></header><div role="listitem" id="remote-card"><button id="remote" data-app-action-sidebar-thread-row data-app-action-sidebar-thread-id="${remoteId}" data-app-action-sidebar-thread-title="远程测试">远程测试</button></div><div role="listitem" id="local-card"><button id="local" data-app-action-sidebar-thread-row data-app-action-sidebar-thread-id="${id}" data-app-action-sidebar-thread-title="本机测试">本机测试</button></div></section></nav></aside><main><div id="draft" contenteditable="true">保留草稿</div></main>${boot}`});
   if (bundler === 'rspack') await waitForBrowserState(client, '!!window.fixtureRuntime', 'Host has booted its native runtime');

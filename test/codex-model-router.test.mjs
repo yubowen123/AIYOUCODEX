@@ -4,6 +4,7 @@ import { createModelRouter } from '../lib/codex-model-router.mjs';
 
 const deepseek = {
   id: 'deepseek-flash', model: 'deepseek-flash', displayName: 'DeepSeek V4.1 Flash',
+  availableAccessPrograms: {cyber: [], daybreakAvailability:'unavailable_for_model'},
   supportedReasoningEfforts: [{reasoningEffort: 'low'}, {reasoningEffort: 'high'}, {reasoningEffort: 'max'}],
 };
 
@@ -245,4 +246,30 @@ test('native path-based resume keeps its own resolution precedence without inspe
   const params = {threadId: 'placeholder', path: '/rollout.jsonl', model: 'gpt-6.1-sol'};
   await router.request('thread/resume', params);
   assert.deepEqual(calls, [{method: 'thread/resume', params}]);
+});
+
+test('both model menus preserve the native response on incompatible or incomplete metadata',async()=>{
+  const valid={id:'gpt',model:'gpt',availableAccessPrograms:{cyber:['native-only'],daybreakAvailability:'test'}};
+  for(const [sample,extra] of [
+    [valid,{...deepseek,availableAccessPrograms:[]}],
+    [valid,{...deepseek,availableAccessPrograms:{}}],
+    [{...valid,availableAccessPrograms:{cyber:[],futureProgram:[]}},deepseek],
+    [{...valid,newCapabilities:{features:[]}},deepseek],
+    [{...valid,availableAccessPrograms:[]},deepseek],
+    [valid,{...deepseek,supportedReasoningEfforts:null}],
+    [null,deepseek]
+  ]){
+    const page={data:[sample],nextCursor:null};
+    const router=createModelRouter({call:async()=>page,extraModel:extra,catalogPath:'test'});
+    assert.equal(await router.request('model/list'),page);
+    assert.equal(router.withDesktopModels(page),page);
+  }
+  const page={data:[valid]};
+  const router=createModelRouter({call:async()=>page,extraModel:deepseek,catalogPath:'test'});
+  for(const result of [await router.request('model/list'),router.withDesktopModels(page)]){
+    assert.equal(result.data[0],valid);
+    assert.deepEqual(result.data[1].availableAccessPrograms.cyber,[]);
+    assert.equal(result.data[1].availableAccessPrograms?.cyber.includes('daybreakRed'),false);
+    assert.equal(page.data.length,1);
+  }
 });

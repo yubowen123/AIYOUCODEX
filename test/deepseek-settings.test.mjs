@@ -33,6 +33,17 @@ test('snapshot reports absence without creating credential storage', async t => 
   assert.deepEqual(await readdir(f.home), []);
 });
 
+test('a fresh CODEX_HOME does not inherit or overwrite the desktop model configuration', async t => {
+  const f = await fixture(t);
+  await f.controller.request({action: 'save', apiKey: KEY_A});
+  const directory = path.join(f.home, 'isolated profile');
+  const other = createDeepSeekSettingsController({home: f.home, env: {CODEX_HOME: directory}});
+  assert.deepEqual(await other.request({action: 'snapshot'}), EMPTY);
+  await other.request({action: 'save', apiKey: KEY_B});
+  assert.equal(await readFile(f.filename, 'utf8'), `DEEPSEEK_API_KEY=${KEY_A}\n`);
+  assert.equal(await readFile(path.join(directory, 'keys.md'), 'utf8'), `DEEPSEEK_API_KEY=${KEY_B}\n`);
+});
+
 test('save creates only keys.md atomically with private permissions and redacted state', async t => {
   const f = await fixture(t);
   assert.deepEqual(await f.controller.request({action: 'save', apiKey: KEY_A}), FILE);

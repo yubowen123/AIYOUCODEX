@@ -2,12 +2,17 @@
   // Use the running desktop's local account service. Never start another host or
   // switch CODEX_HOME: the project catalog, partitions and selected thread stay put.
   async function localClient() {
-    const sources = [...document.scripts].map(script=>script.src)
-      .filter(url=>/^app:\/\/-\/assets\/[\w.-]+\.js$/.test(url)).slice(0,8);
+    // The desktop can put dozens of vendor chunks before the runtime entry.
+    // Check newest first and stop as soon as the local service resolves.
+    const sources = new Set([...document.scripts].map(script=>script.src).reverse());
     for (const url of sources) {
-      if (!(await (await fetch(url)).text()).includes("__webpack_require__")) continue;
-      // As with the conversation adapter, limit discovery to already loaded modules.
-      const runtime = (await import(url)).__webpack_require__;
+      if (!/^app:\/\/-\/assets\/[\w.-]+\.js$/.test(url)) continue;
+      let runtime;
+      try {
+        const response=await fetch(url);
+        if (!response.ok || !(await response.text()).includes("__webpack_require__")) continue;
+        runtime=(await import(url)).__webpack_require__;
+      } catch { continue; } // An unavailable chunk cannot rule out other entries.
       if (!runtime?.c || !runtime.m) continue;
       const module = Object.entries(runtime.c).find(([key])=>{
         const factory = String(runtime.m[key]);
@@ -107,7 +112,7 @@
     let client,activeId,version=0,signature="",model,disposed=false,changing=false,reading,adding;
     let execution, revision, nextProbe=0, probeDelay=12000;
     const attempts=new Map();
-    let legacyQuota;
+    let legacyQuota, startupRetry, startupFailures=0;
     let quotaAt=0, lastAttempt=0, timer, loginTimer;
     const cache=readCache(), accounts=new Map();
     const send=(method,params)=>client.sendRequest(method,params,{timeoutMs:15000});
@@ -125,7 +130,12 @@
       if(disposed) return;
       // Process-local opt-in for the host's built-in saved logins. No config
       // files, feature overrides for other settings or credential stores.
-      await send("experimentalFeature/enablement/set",{enablement:{chatgpt_account_switching:true}});
+      try {
+        await send("experimentalFeature/enablement/set",{enablement:{chatgpt_account_switching:true}});
+      } catch (error) {
+        // A host may drop this optional toggle while the local proxy is usable.
+        if (![-32600,-32601,-32602].includes(error?.code))throw error;
+      }
     }
     const exec=(op,params)=>client.sendRequest("aiyou/accounts/"+op,params,{timeoutMs:45000});
     const readQuota=async(account,details=false)=>quotaFor(await send("account/rateLimits/read",
@@ -301,8 +311,18 @@
     }
     async function refresh(force=false){
       if(reading) return reading;
-      reading=update(force).catch(()=>{client=null;if(force)feedback("未能更新账号数据，已保留上次结果。");})
-        .finally(()=>{reading=null;});
+      reading=update(force).catch(()=>{
+        client=null;
+        // First mount can precede the host graph. Retry reads only, then use
+        // the normal visible-window poll. Never replay a switch or redemption.
+        if(!disposed && !model && !startupRetry && startupFailures<2){
+          startupRetry=setTimeout(()=>{
+            startupRetry=null;
+            if(!disposed && !model && !changing && !document.hidden)void refresh();
+          },[1000,3000][startupFailures++]);
+        }
+        if(force)feedback("未能更新账号数据，已保留上次结果。");
+      }).finally(()=>{reading=null;});
       return reading;
     }
     async function switchTo(id) {
@@ -523,7 +543,7 @@
     window.addEventListener("focus",tick);
     void refresh();
     return {action,adding:()=>!!adding,inspect:tick,destroy(){
-      disposed=true;clearInterval(timer);clearInterval(loginTimer);
+      disposed=true;clearTimeout(startupRetry);clearInterval(timer);clearInterval(loginTimer);
       if(opening)resolveAccountAuthorization({requestId:opening.id});
       if(host?.resolveAccountAuthorization===resolveAccountAuthorization)delete host.resolveAccountAuthorization;
       window.removeEventListener("focus",tick);
