@@ -65,7 +65,7 @@
       c.status==="available" && typeof c.id==="string" && c.id.trim() && (c.expiresAt==null || c.expiresAt>Date.now()/1000)));
     const canReset=eligible && !!accountId && accountId===result.accountId && resetCount>0 &&
       windows.some(w=>w.usedPercent>0 && (!w.resetsAt || w.resetsAt>Date.now()/1000));
-    return {resetCount,resetWindows,canReset,period:weekly?"本周":bucket.windowDurationMins===300?"5 小时":"", remaining:Math.round(100-bucket.usedPercent), checkedAt:new Date().toISOString()};
+    return {resetCount,resetWindows,canReset,period:weekly?"本周":bucket.windowDurationMins===300?"5 小时":bucket.windowDurationMins===43200?"30 天":"", remaining:Math.round(100-bucket.usedPercent), checkedAt:new Date().toISOString()};
   }
 
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -149,8 +149,8 @@
         if(!q || (await desktopSession(desktop.id))?.sessionId!==user.sessionId)return;
         legacyQuota={id:desktop.id,at:Date.now(),q};
       }
-      const {resetWindows,resetCount}=legacyQuota.q;
-      Object.assign(desktop,{resetWindows,resetCount,canReset:false});
+      const {resetWindows,resetCount,checkedAt,period,remaining}=legacyQuota.q;
+      Object.assign(desktop,{resetWindows,resetCount,checkedAt,period,remaining,canReset:false});
     }
     async function updateExecution(force) {
       const threadId=currentThread();
@@ -397,7 +397,13 @@
       } catch {}
     }
     async function perform(type,id,isolated=false){
-      const result=await exec(type,{id,expected:revision});
+      const switchThread=type==="switch"?currentThread():undefined;
+      if(type==="switch"){
+        if(!model.routing?.guardedSwitch)return "后台尚未支持切换核验，未切换。请完全退出 ChatGPT，再从 AIYOUcodex 启动。";
+        if(switchThread && model.routing.threadId!==switchThread)return "对话已变化，请刷新后再切换。";
+        if(model.routing.active)return "本轮仍在执行，未切换账号。请等本轮结束后再切换。";
+      }
+      const result=await exec(type,{id,expected:revision,...(type==="switch"?{threadId:switchThread}:{})});
       if(type==="add"){
         if(await openAuthorization(result?.authUrl,isolated))return isolated?privateHint:"请在系统默认浏览器中完成官方授权。";
         // Allocating the worker can change the registry revision. Keep the
@@ -483,9 +489,10 @@
         if(execution){
           const result=await perform(type,id,isolated);
           await refresh();
-          if(type==="switch" && activeId!==id)return "未确认切换，请刷新后核对当前账号。";
+          if(type==="switch" && result)return result;
+          if(type==="switch" && (!client || activeId!==id))return "未确认切换，请刷新后核对当前账号。";
           if(type==="switch" && model.pickerFailed)return "已选账号，模型列表刷新失败，请点刷新重试。";
-          if(type==="switch" && model.routing?.active && model.routing.runningId!==id)return "已选为下轮账号。请在本轮结束后发送。";
+          if(type==="switch" && model.routing?.active && model.routing.runningId!==id)return "本轮执行账号未改变。请等待本轮结束，核对所选账号后再发送。";
           if(type==="logout" && model.profiles.some(p=>p.id===id && p.canLogout))return "尚未确认退出，请刷新。";
           return result;
         }

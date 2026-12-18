@@ -14,6 +14,7 @@
       ".bar,.panel{position:fixed;display:flex;gap:5px;align-items:center} button{font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:none;border:1px solid transparent;padding:0;border-radius:9px;outline-offset:2px} button:disabled{cursor:default} button:focus-visible{outline:2px solid var(--accent)}",
       ".chip,.more,.add{height:28px;flex:none;border-color:var(--edge);background:var(--aiyou-fill-control,color-mix(in srgb,var(--surface) 85%,transparent))} .chip{padding:0 7px 0 4px;gap:5px;border-radius:15px;font-weight:600;font-size:11px;letter-spacing:-.15px} .chip[aria-current=true]{border-color:color-mix(in srgb,var(--accent) 82%,var(--edge));background:color-mix(in srgb,var(--surface) 91%,var(--accent))}",
       ".bar.compact{gap:2px} .compact .chip{width:25px;height:36px;flex-direction:column;gap:0;padding:1px 0;border-radius:9px;font-size:9px} .compact .chip small{min-width:0;line-height:11px} .compact .more{width:25px;font-size:10px}",
+      ".chip[data-running=true]{position:relative;box-shadow:inset 0 0 0 1px #33be8e}.chip[data-running=true]::after{content:'';position:absolute;top:0;right:1px;width:7px;height:7px;border-radius:50%;background:#33be8e;box-shadow:0 0 0 1px var(--surface)}",
       ".chip{width:62px} .chip small{font:inherit;min-width:25px;text-align:center} .chip[data-low=true] small,.down{color:color-mix(in srgb,#f06048 85%,var(--ink))} .add,.more{border-radius:50%;width:26px;height:26px;color:var(--muted)} .more{font-weight:600;font-size:11px} .add{font:18px/1 sans-serif;border-style:dashed}",
       ".avatar{display:grid;place-items:center;overflow:hidden;border-radius:50%;width:19px;height:19px;flex:none;color:white;background:var(--tint);font-size:10px;font-weight:600} .avatar img{width:100%;height:100%;object-fit:cover} .panel .avatar{width:34px;height:34px;font-size:14px}",
       ".panel{display:block;width:min(364px,calc(100vw - 16px));color:var(--ink);background:color-mix(in srgb,var(--surface) 97%,transparent);border:1px solid var(--edge);border-radius:16px;box-shadow:0 10px 32px #0004,0 2px 6px #0002;backdrop-filter:blur(24px);padding:10px;overflow-y:auto;overscroll-behavior:contain}",
@@ -219,7 +220,8 @@
     function selectionLabel(){
       if(!model.execution)return "当前";
       const r=route();
-      if(!r?.active)return "已选";
+      if(!model.routing?.guardedSwitch)return "待核验";
+      if(!r?.active || r.external)return "已选";
       return r.runningId===model.currentId?"本轮":"下轮";
     }
     function resetTime(seconds){
@@ -235,7 +237,7 @@
       const times=(p.resetWindows||[]).filter(w=>Number.isFinite(w.resetsAt)&&w.resetsAt>0)
         .sort((a,b)=>a.minutes-b.minutes);
       for(const w of times){
-        const period=w.minutes===300?"5 小时":w.minutes>=10000&&w.minutes<=11520?"每周":w.minutes?w.minutes+" 分钟":"额度";
+        const period=w.minutes===300?"5 小时":w.minutes>=10000&&w.minutes<=11520?"每周":w.minutes&&w.minutes%1440===0?w.minutes/1440+" 天":w.minutes?w.minutes+" 分钟":"额度";
         const line=element("div",group);
         element("span",line,"",period+"自动重置");
         const at=element("time",line,"",resetTime(w.resetsAt));
@@ -251,7 +253,7 @@
       element("span",credits,known&&p.resetCount>0&&!stale?"usable":"",
         (known?"可用重置 "+p.resetCount+" 次":p.refreshing?"正在查询重置次数…":"重置次数未返回")+(known&&stale?" · 待刷新":""));
       if(p.resetCheckedAt)element("span",credits,"","核对于 "+new Date(checked).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false}));
-      if(!current || !p.canReset || !known || p.resetCount===0 || stale || p.refreshing || service?.adding())return;
+      if(!current || (model.execution && !model.routing?.guardedSwitch) || !p.canReset || !known || p.resetCount===0 || stale || p.refreshing || service?.adding())return;
       const run=element("button",credits,"reset","立即重置");
       run.setAttribute("aria-label","重置 "+p.name+" 的额度");
       run.onclick=()=>{
@@ -297,11 +299,11 @@
         const r=route();
         limits.textContent=!model.profiles.length?"尚无执行账号，请添加账号。":
           !model.currentId?"请选择执行账号后再发送消息。":
-          model.legacyReset?"旧后台仅显示上次核对的重置数据。请完全退出 ChatGPT，再从 AIYOUcodex 启动以刷新并使用重置。":
+          !model.routing?.guardedSwitch?"旧后台无法核验实际请求账号，已暂停切换。请完全退出 ChatGPT，再从 AIYOUcodex 启动。重置数据仅供查看。":
+          r?.active && !r.external?"本轮执行 · "+(model.profiles.find(p=>p.id===r.runningId)?.name||"身份待核验")+"。请在本轮结束后再切换。":
           !model.routing?.version?"切换仅对新一轮生效。请完全退出 ChatGPT，从 AIYOUcodex 重启以启用模型联动。":
           model.pickerFailed?"模型列表未刷新，请点击上方刷新重试。":
           r?.external?"本轮使用独立配置的 DeepSeek。所选账号用于 GPT。":
-          r?.active && r.runningId!==model.currentId?"本轮仍在执行。请等结束后再发，或切回本轮账号继续追加。":
           model.unavailable?"部分账号暂时无法连接，请刷新。":
           "GPT 模型随所选账号更新，原对话和分区保留。";
       }
@@ -346,7 +348,13 @@
         }
         choose.dataset.target=p.id;
         choose.setAttribute("aria-current",String(current));
-        choose.disabled=current || !model.canSwitch;
+        const locked=model.execution && (!model.routing?.guardedSwitch || !!route()?.active);
+        choose.disabled=current || !model.canSwitch || locked;
+        if(!current && locked){
+          choose.textContent="暂不可切";
+          choose.style.width="auto";
+          choose.title=limits.textContent;
+        }
         if(!current && !model.canSwitch) {
           choose.textContent="已保存";
           choose.title=limits.textContent;
@@ -387,13 +395,15 @@
         chip.dataset.chip=p.id;
         chip.dataset.low=String(p.remaining!=null && p.remaining<=10);
         chip.setAttribute("aria-current",String(current));
-        const role=current?selectionLabel()+"账号":route()?.runningId===p.id?"本轮执行":model.canSwitch?"切换账号":"已保存";
+        const running=route()?.runningId===p.id;
+        chip.dataset.running=String(running);
+        const role=running?"本轮执行":current?selectionLabel()+"账号":model.execution && (!model.routing?.guardedSwitch || route()?.active)?"暂不可切换":model.canSwitch?"切换账号":"已保存";
         chip.setAttribute("aria-label",p.name+"，"+(p.signedIn===false?"待登录":p.period+"剩余 "+percent(p))+"，"+role);
         chip.title=p.name+" · "+role;
         avatar(chip,p);
         element("small",chip,"",p.signedIn===false?"登录":percent(p));
         chip.onpointerenter=chip.onfocus=()=>show(p.id);
-        chip.onclick=()=>current || !model.canSwitch ? show(p.id) : request("switch",p.id);
+        chip.onclick=()=>current || !model.canSwitch || (model.execution && (!model.routing?.guardedSwitch || route()?.active)) ? show(p.id) : request("switch",p.id);
         if(focused===p.id && !panel.hidden) chip.focus({preventScroll:true});
       }
       if(limit<n) {

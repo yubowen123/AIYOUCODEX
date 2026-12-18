@@ -478,7 +478,8 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
     const profiles=[{id:'a',name:'A',remaining:99},{id:'b',name:'B',remaining:1}].map(p=>({...p,plan:'pro',period:'本周',canLogout:true}));
     window.__aiyouNativeAccounts__={bind({sync}){
       window.simulatedResets=[];
-      const select=id=>sync({profiles:profiles.map(p=>({...p,checkedAt:new Date().toISOString(),resetWindows:[{minutes:300,remaining:80,resetsAt:Math.floor(Date.now()/1000)+3000},{minutes:10080,remaining:p.remaining,resetsAt:Math.floor(Date.now()/1000)+50000}],resetCount:p.id==='b'?2:0,canReset:p.id==='b'})),max:4,canSwitch:true,execution:true,desktopId:'a',currentId:id,version:1,routing:{version:2}});
+      const select=(id,routing={version:2,guardedSwitch:true})=>sync({profiles:profiles.map(p=>({...p,checkedAt:new Date().toISOString(),resetWindows:[{minutes:300,remaining:80,resetsAt:Math.floor(Date.now()/1000)+3000},{minutes:10080,remaining:p.remaining,resetsAt:Math.floor(Date.now()/1000)+50000}],resetCount:p.id==='b'?2:0,canReset:p.id==='b'})),max:4,canSwitch:true,execution:true,desktopId:'a',currentId:id,version:1,routing});
+      window.mockAccountSelection=select;
       select('b');
       return {action:async(op,id)=>{if(op==='switch')select(id);if(op==='reset')window.simulatedResets.push(id);return ''},inspect(){},adding:()=>false,destroy(){}};
     }};
@@ -495,6 +496,10 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   assert.equal(await client.evaluate(`${accountRoot}.querySelector('.desktopTools button').textContent`),'桌面设置');
   assert.equal(await client.evaluate(`${accountRoot}.querySelectorAll('.quotaTimes').length`),2);
   assert.match(await client.evaluate(`${accountRoot}.querySelector('.row[data-current=false] .quotaTimes').textContent`),/可用重置 0 次/);
+  await client.evaluate(`window.mockAccountSelection('b',{version:2})`);
+  assert.equal(await client.evaluate(`${accountRoot}.querySelector('[data-target="a"]').disabled`),true);
+  assert.equal(await client.evaluate(`${accountRoot}.querySelector(".reset")===null`),true);
+  await client.evaluate(`window.mockAccountSelection('b')`);
   const resetRoot=`${accountRoot}.querySelector('.row[data-current=true]')`;
   assert.equal(await client.evaluate(`${resetRoot}.querySelectorAll("time").length`),2);
   assert.equal(await client.evaluate(`${accountRoot}.querySelectorAll(".reset").length`),1);

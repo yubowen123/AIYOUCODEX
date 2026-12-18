@@ -31,7 +31,7 @@ function fixture(){
   const service=createExecutionAccounts({env:{},store,host,start,inspect:w=>w.login,retire:async id=>log.push([id,'retire']),busy:k=>busy.has(k)});
   const list=force=>service.control('list',{force});
   const act=(m,s,i)=>service.control(m,{id:s.profiles[i]?.id,expected:s.version});
-  return {service,list,act,busy,workers,log};
+  return {service,list,act,busy,workers,log,state};
 }
 test('independent active and idle quotas, stale workspace response, no host logout even on current selection',async()=>{
   const f=fixture(),s=await f.list();
@@ -301,4 +301,28 @@ test('changed credit, no valid detail, zero count, identity mismatch and stale q
   assert.equal(p.resetCount,null);
   assert.deepEqual(p.resetWindows,[]);
   assert.equal(f.consumes().length,0);
+});
+test('active thread rejects a switch before control, and tagged steer cannot bypass ownership',async()=>{
+  const f=routing(),rpc=f.router.request;
+  await f.turn();
+  const q=await rpc('aiyou/accounts/list',{threadId:'t'});
+  assert.equal(q.routing.guardedSwitch,true);
+  assert.equal(q.routing.runningId,'first');
+  await assert.rejects(rpc('aiyou/accounts/switch',{threadId:'t',id:'second'}),/执行/);
+  await assert.rejects(rpc('aiyou/accounts/switch',{id:'second'}),/执行/);
+  f.choose('second');
+  await assert.rejects(rpc('turn/steer',{threadId:'t',rootTurnId:'parent',expectedTurnId:'old',input:[]}),/未追加/);
+  assert.equal(f.log.some(([,m])=>m==='turn/steer'),false);
+  f.router.notification({method:'turn/completed',params:{threadId:'t'}});
+  await rpc('aiyou/accounts/switch',{threadId:'t',id:'second'});
+  await f.turn();
+  assert.deepEqual(f.log.at(-1),['second','turn/start']);
+});
+test('selection changed in another process blocks old route until refreshed',async()=>{
+  const f=fixture(),s=await f.list();
+  f.state.executionSelection={baseId:s.desktopId,currentId:s.profiles[1].id};
+  await assert.rejects(f.service.verifySelection(),/其他窗口/);
+  const refreshed=await f.list();
+  assert.equal(refreshed.currentId,s.profiles[1].id);
+  await f.service.verifySelection();
 });

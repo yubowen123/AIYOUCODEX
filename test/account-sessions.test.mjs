@@ -304,3 +304,14 @@ test("legacy proxies show only the matching execution profile's dated reset data
   f.advance(86400001);await refresh();
   assert.equal(f.current().profiles[0].resetCount,undefined);
 });
+test('an old proxy or an active stream must not acknowledge an account switch',async t=>{
+  const f=fixture();t.after(()=>f.service.destroy());const m=await settle(f);
+  f.state.execution={execution:true,version:2,currentId:m.currentId,canSwitch:true,profiles:m.profiles,max:4};
+  await f.service.action('refresh',null,m.version);
+  const swap=()=>f.service.action('switch',m.profiles[1].id,f.current().version);
+  assert.match(await swap(),/未切换/);
+  f.state.execution.routing={version:2,threadId:null,guardedSwitch:true,active:true,runningId:m.currentId};
+  await f.service.action('refresh',null,f.current().version);
+  assert.match(await swap(),/本轮仍在执行/);
+  assert.ok(!f.calls.some(([op])=>op.endsWith('/switch')));
+});
