@@ -477,9 +477,10 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
     document.body.insertAdjacentHTML('beforeend','<header data-app-shell-titlebar="true"><div data-app-shell-header-slot="start" style="position:fixed;top:0;left:160px;width:300px;height:46px"></div></header>');
     const profiles=[{id:'a',name:'A',remaining:99},{id:'b',name:'B',remaining:1}].map(p=>({...p,plan:'pro',period:'本周',canLogout:true}));
     window.__aiyouNativeAccounts__={bind({sync}){
-      const select=id=>sync({profiles,max:4,canSwitch:true,execution:true,desktopId:'a',currentId:id,version:1,routing:{version:2}});
+      window.simulatedResets=[];
+      const select=id=>sync({profiles:profiles.map(p=>({...p,checkedAt:new Date().toISOString(),resetWindows:[{minutes:300,remaining:80,resetsAt:Math.floor(Date.now()/1000)+3000},{minutes:10080,remaining:p.remaining,resetsAt:Math.floor(Date.now()/1000)+50000}],resetCount:p.id==='b'?2:0,canReset:p.id==='b'})),max:4,canSwitch:true,execution:true,desktopId:'a',currentId:id,version:1,routing:{version:2}});
       select('b');
-      return {action:async(op,id)=>{if(op==='switch')select(id);return ''},inspect(){},adding:()=>false,destroy(){}};
+      return {action:async(op,id)=>{if(op==='switch')select(id);if(op==='reset')window.simulatedResets.push(id);return ''},inspect(){},adding:()=>false,destroy(){}};
     }};
     document.getElementById('profile').onkeydown=e=>{if(e.key==='ArrowDown')window.profileOpened=true};
   })()`);
@@ -489,8 +490,18 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await waitForBrowserState(client,`JSON.stringify(${footerState})==='["B","1%","1%"]'`,'Execution avatar and both quotas update together');
   await client.evaluate(`document.querySelector('[data-aiyou-rail-native-button="profile"]').click()`);
   assert.equal(await client.evaluate(`!window.profileOpened && !${accountRoot}.querySelector('.panel').hidden && ${accountRoot}.querySelector('.panel').getBoundingClientRect().bottom<=innerHeight`),true);
+  const resetRoot=`${accountRoot}.querySelector('.row[data-current=true]')`;
+  assert.equal(await client.evaluate(`${resetRoot}.querySelectorAll("time").length`),2);
+  assert.equal(await client.evaluate(`${accountRoot}.querySelectorAll(".reset").length`),1);
+  await client.evaluate(`${resetRoot}.querySelector(".reset").click()`);
+  assert.equal(await client.evaluate(`window.simulatedResets.length`),0);
+  await client.evaluate(`${resetRoot}.querySelector(".resetPrompt button").click()`);
+  assert.equal(await client.evaluate(`window.simulatedResets.length`),0);
+  await client.evaluate(`${resetRoot}.querySelector(".reset").click();${resetRoot}.querySelector(".accept").click()`);
+  assert.deepEqual(await client.evaluate("window.simulatedResets"),["b"]);
   await client.evaluate(`${accountRoot}.querySelector('[data-target="a"]').click()`);
   await waitForBrowserState(client,`JSON.stringify(${footerState})==='["A","99%","99%"]'`,'Switch from footer follows the top strip');
+  assert.equal(await client.evaluate(`${accountRoot}.querySelectorAll(".reset").length`),0);
   await client.evaluate(`document.querySelector('[data-aiyou-rail-native-button="usage"]').click();
     Array.from(${accountRoot}.querySelectorAll('button')).find(b=>b.textContent.includes('桌面设置')).click()`);
   assert.equal(await client.evaluate('window.profileOpened'),true);

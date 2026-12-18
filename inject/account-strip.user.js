@@ -20,7 +20,8 @@
       ".heading,.row,.info,.actions{display:flex;align-items:center;gap:9px} .heading{margin:0 4px 8px;font-weight:600;font-size:13px} .heading small{font-weight:400;color:var(--muted)} .heading button{margin-left:auto;gap:4px;color:var(--muted);font-weight:400;font-size:11px;height:24px;padding:0 6px}",
       ".row{padding:11px 8px;border:1px solid transparent;border-radius:11px;margin:2px 0} .row[data-current=true]{background:color-mix(in srgb,var(--accent) 6%,transparent)} .row[data-highlight=true]{border-color:var(--edge);background-color:color-mix(in srgb,var(--ink) 6%,transparent)}",
       ".body{flex:1;min-width:0} .info{justify-content:space-between;gap:5px} .name{font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} .pct{white-space:nowrap;font-size:11px;font-weight:600} .stamp,.hint{font-size:11px;color:var(--muted)} .meter{height:4px;overflow:hidden;background:color-mix(in srgb,var(--muted) 20%,transparent);border-radius:3px;margin:6px 0 4px} .meter i{display:block;height:100%;background:var(--accent);border-radius:3px}",
-      ".rowBtns{display:grid;gap:3px}.exit{font-size:11px;color:var(--muted);height:21px}.exit:hover{color:#ec6654!important}.choose{font-size:12px;border-color:var(--edge);height:28px;width:48px;flex:none} .choose[aria-current=true]{background:none;border-color:transparent;color:var(--muted)} .actions{flex-wrap:wrap;border-top:1px solid var(--edge);margin-top:6px;padding:9px 2px 0;justify-content:space-between} .actions button{height:30px;font-weight:600;padding:0 7px} button:hover:not(:disabled){color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--surface));border-color:var(--edge)} .notice{padding:6px;font-size:12px;color:var(--ink)}"
+      ".rowBtns{display:grid;gap:3px}.exit{font-size:11px;color:var(--muted);height:21px}.exit:hover{color:#ec6654!important}.choose{font-size:12px;border-color:var(--edge);height:28px;width:48px;flex:none} .choose[aria-current=true]{background:none;border-color:transparent;color:var(--muted)} .actions{flex-wrap:wrap;border-top:1px solid var(--edge);margin-top:6px;padding:9px 2px 0;justify-content:space-between} .actions button{height:30px;font-weight:600;padding:0 7px} button:hover:not(:disabled){color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--surface));border-color:var(--edge)} .notice{padding:6px;font-size:12px;color:var(--ink)}",
+      ".quotaTimes{display:grid;gap:4px;margin:7px 0 3px;font-size:11px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--muted)} .quotaTimes>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px} .quotaTimes time{color:var(--ink)} .quotaTimes .usable{color:var(--accent);font-weight:600} .quotaTimes .reset{height:24px;font-size:11px;font-weight:600;padding:0 8px;border-color:var(--accent);color:var(--accent)} .quotaTimes .reset:disabled{opacity:.55} .resetPrompt{padding:8px 0;line-height:1.5} .resetPrompt button{height:28px;padding:0 10px;font-size:12px;border-color:var(--edge)} .resetPrompt .accept{background:var(--accent);color:var(--surface);font-weight:600} .resetPrompt .actions{border:none;padding-top:0} .notice[role=status]{overflow-wrap:anywhere}"
     ].join("\n");
     shadow.append(style);
     function element(tag, parent, className="", text="") {
@@ -67,7 +68,7 @@
     const buttons=element("div",confirm,"actions");
     const dismiss=element("button",buttons,"","取消");
     const leaveAccount=element("button",buttons,"down","确认退出");
-    let confirming=null;
+    let confirming=null, resetPrompt=null;
     const notice = element("div",panel,"notice");
     notice.setAttribute("role","status");
     notice.hidden = true;
@@ -99,6 +100,7 @@
       if(anchor)schedule();
       anchor?.setAttribute("aria-expanded","false");
       anchor=null;
+      resetPrompt?.remove();resetPrompt=null;
       panel.hidden=true;
       confirm.hidden=true;confirming=null;
       highlight=null;
@@ -131,10 +133,11 @@
       if(pending || !model) return;
       show(id,!!anchor);
       pending=true;
-      feedback(({refresh:"正在刷新…",add:"正在请求官方授权…",retry:"正在重新请求授权…",isolated:"正在打开独立窗口…",isolatedRetry:"正在重新申请独立授权…",switch:"正在切换账号…",logout:"正在退出…",cancel:"正在取消…"})[action]);
+      feedback(({refresh:"正在刷新…",add:"正在请求官方授权…",retry:"正在重新请求授权…",isolated:"正在打开独立窗口…",isolatedRetry:"正在重新申请独立授权…",switch:"正在切换账号…",logout:"正在退出…",cancel:"正在取消…",reset:"正在核对账号并提交重置，请勿重复点击…"})[action]);
       try {
         const message=await service.action(action,id,model.version);
         feedback(message);
+        if(action==="reset" && message && !panel.hidden)notice.scrollIntoView({block:"nearest"});
         if(!message && (action==="switch" || action==="logout")) hide();
       } finally {
         pending=false;
@@ -217,7 +220,55 @@
       if(!r?.active)return "已选";
       return r.runningId===model.currentId?"本轮":"下轮";
     }
+    function resetTime(seconds){
+      const at=new Date(seconds*1000), now=new Date();
+      if(!Number.isFinite(at.getTime()))return "";
+      if(at<=now)return "等待刷新";
+      const two=x=>String(x).padStart(2,"0");
+      const date=at.toDateString()===now.toDateString()?"今天":two(at.getMonth()+1)+"/"+two(at.getDate());
+      return date+" "+two(at.getHours())+":"+two(at.getMinutes());
+    }
+    function renderQuota(parent,p,current){
+      const group=element("div",parent,"quotaTimes");
+      const times=(p.resetWindows||[]).filter(w=>Number.isFinite(w.resetsAt)&&w.resetsAt>0)
+        .sort((a,b)=>a.minutes-b.minutes);
+      for(const w of times){
+        const period=w.minutes===300?"5 小时":w.minutes>=10000&&w.minutes<=11520?"每周":w.minutes?w.minutes+" 分钟":"额度";
+        const line=element("div",group);
+        element("span",line,"",period+"自动重置");
+        const at=element("time",line,"",resetTime(w.resetsAt));
+        at.title=new Date(w.resetsAt*1000).toLocaleString()+" · 剩余 "+w.remaining+"%";
+      }
+      if(!current){if(!times.length)group.remove();return;}
+      if(!times.length&&!p.refreshing)element("div",group,"","自动重置时间未返回");
+      const credits=element("div",group);
+      const known=Number.isSafeInteger(p.resetCount)&&p.resetCount>=0;
+      const stale=p.stale||!Number.isFinite(Date.parse(p.checkedAt))||Date.now()-Date.parse(p.checkedAt)>300000;
+      element("span",credits,known&&p.resetCount>0&&!stale?"usable":"",
+        (known?"可用重置 "+p.resetCount+" 次":p.refreshing?"正在查询重置次数…":"重置次数未返回")+(known&&stale?" · 待刷新":""));
+      if(!p.canReset || !known || p.resetCount===0 || stale || p.refreshing || service?.adding())return;
+      const run=element("button",credits,"reset","立即重置");
+      run.setAttribute("aria-label","重置 "+p.name+" 的额度");
+      run.onclick=()=>{
+        if(pending || model.currentId!==p.id || resetPrompt?.isConnected)return;
+        const version=model.version;
+        confirm.hidden=true;confirming=null;
+        const prompt=resetPrompt=element("div",parent,"resetPrompt");
+        element("div",prompt,"","使用「"+p.name+"」的 1 次重置？当前可用 "+p.resetCount+" 次。");
+        const bar=element("div",prompt,"actions");
+        const cancel=element("button",bar,"","取消");
+        const ok=element("button",bar,"accept","确认使用 1 次");
+        cancel.onclick=()=>{prompt.remove();resetPrompt=null;run.focus({preventScroll:true});};
+        ok.onclick=()=>{
+          if(!prompt.isConnected || pending || model.currentId!==p.id || model.version!==version)return;
+          prompt.remove();resetPrompt=null;run.disabled=true;
+          void request("reset",p.id).finally(()=>{run.disabled=false;});
+        };
+        cancel.focus();prompt.scrollIntoView({block:"nearest"});
+      };
+    }
     function renderRows() {
+      resetPrompt=null;
       const active=shadow.activeElement?.dataset?.target;
       count.textContent=model.profiles.length+" / "+model.max;
       label.textContent=model.execution?"执行账号":"我的账号";
@@ -229,6 +280,7 @@
         const r=route();
         limits.textContent=!model.profiles.length?"尚无执行账号，请添加账号。":
           !model.currentId?"请选择执行账号后再发送消息。":
+          model.legacyReset?"后台待更新。完全退出后从 AIYOUcodex 启动，可查看各账号重置详情。":
           !model.routing?.version?"切换仅对新一轮生效。请完全退出 ChatGPT，从 AIYOUcodex 重启以启用模型联动。":
           model.pickerFailed?"模型列表未刷新，请点击上方刷新重试。":
           r?.external?"本轮使用独立配置的 DeepSeek。所选账号用于 GPT。":
@@ -261,12 +313,14 @@
         if (low) fill.style.background="#ee694c";
         const tag=route()?.runningId===p.id?"本轮执行 · ":model.execution && !p.canLogout?"桌面登录 · ":"";
         element("div",body,"stamp",tag+(plan(p)?plan(p)+" · ":"")+time(p));
+        renderQuota(body,p,current);
         const group=element("div",row,"rowBtns");
         const choose=element("button",group,"choose",current?selectionLabel():p.signedIn===false?"登录":"切换");
         if(model.execution && p.canLogout){
           const exit=element("button",group,"exit","退出");
           exit.setAttribute("aria-label","退出 "+p.name);
           exit.onclick=()=>{
+            resetPrompt?.remove();resetPrompt=null;
             confirming={id:p.id,version:model.version};
             explanation.textContent="只退出「"+p.name+"」的执行登录，保留桌面登录、其他账号和本地对话。"+(current?"退出后请重新选择执行账号。":"");
             confirm.hidden=false;

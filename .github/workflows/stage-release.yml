@@ -1,0 +1,58 @@
+name: Stage verified downloads in an existing draft
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful main macOS Offline Installer run ID
+        required: true
+      arm_digest:
+        description: Locally verified Apple Silicon SHA256
+        required: true
+      intel_digest:
+        description: Locally verified Intel SHA256
+        required: true
+permissions: {}
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify candidate and upload only to draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.build_run }}
+          ARM: ${{ inputs.arm_digest }}
+          INTEL: ${{ inputs.intel_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$ARM" =~ ^[a-f0-9]{64}$ && "$INTEL" =~ ^[a-f0-9]{64}$ ]]
+          tag="v$(jq -er .version package.json)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e --arg sha "$GITHUB_SHA" '
+            .head_sha == $sha and .head_branch == "main" and .event == "push" and
+            .path == ".github/workflows/macos-offline.yml" and .conclusion == "success"'
+          dest="$(mktemp -d)"
+          prefix="AIYOUcodex-$tag"
+          git archive --format=tar.gz --prefix="$prefix/" -o "$dest/$prefix-source.tar.gz" "$GITHUB_SHA"
+          cd "$dest"
+          for edition in apple-silicon-arm64 intel-x64; do
+            name="$prefix-macos-$edition-${GITHUB_SHA:0:12}.zip"
+            digest="$ARM"
+            if [[ "$edition" == intel-x64 ]]; then digest="$INTEL"; fi
+            gh run download "$RUN_ID" -n "AIYOUcodex-macos-$edition" -D "$edition"
+            cp "$edition/$name" .
+            printf '%s  %s\n' "$digest" "$name" | sha256sum -c -
+          done
+          sha256sum *.zip *.tar.gz > SHA256SUMS
+          gh release view "$tag" --json isDraft,assets | jq -e '.isDraft and (.assets | length == 0)'
+          gh release upload "$tag" *.zip *.tar.gz SHA256SUMS

@@ -49,7 +49,9 @@ function fixture(supportsChatgptAccountSwitching=true){
       case "aiyou/accounts/cancel":
         assert.equal(params.expected,state.execution.version);
         state.execution.adding=false;return {};
-      case "account/rateLimits/read":return {accountId:key,rateLimits:{primary:{usedPercent:key==="a"?100:7,windowDurationMins:10080}}};
+      case "aiyou/accounts/reset":return {outcome:"reset"};
+      case "account/rateLimitResetCredit/consume":if(state.timeout)throw Error("timeout");return {outcome:"reset"};
+      case "account/rateLimits/read":return state.quota || {accountId:key,rateLimits:{primary:{usedPercent:key==="a"?100:7,windowDurationMins:10080}}};
       case "account/logout":state.sessions=[];state.activeSessionId=null;return {};
       default:throw Error("unexpected operation");
     }
@@ -241,4 +243,44 @@ for(const mode of ["native","execution"])test(mode+" isolated authorization work
   assert.equal(f.calls.filter(([op])=>op==="external").at(-1)[1],f.state.addUrl);
   assert.equal(f.current().currentId,model.currentId);
   assert.ok(!f.calls.some(([op])=>op==="embedded"||op.endsWith("/switch")||op.endsWith("/logout")));
+});
+
+test("native display separates both reset windows, unknown quota, no credits and unverified ownership",async t=>{
+  const f=fixture(); t.after(()=>f.service.destroy());await settle(f);
+  const now=Math.floor(Date.now()/1000);
+  const state={accountId:"a",rateLimits:{primary:{windowDurationMins:300,usedPercent:20,resetsAt:now+60},
+    secondary:{windowDurationMins:10080,usedPercent:80,resetsAt:now+600},credits:{balance:50}}};
+  const quota=()=>f.api.quotaFor(state,"a");
+  assert.equal(quota().resetCount,null);
+  assert.deepEqual([...quota().resetWindows].map(w=>[w.minutes,w.remaining,w.resetsAt]),[[300,80,now+60],[10080,20,now+600]]);
+  state.rateLimitResetCredits={availableCount:0};assert.equal(quota().resetCount,0);assert.equal(quota().canReset,false);
+  state.rateLimitResetCredits={availableCount:2};assert.equal(quota().canReset,true);
+  delete state.accountId;assert.equal(quota().canReset,false);
+});
+test("native use checks new quota before redeeming once and never replays a timed out request",async t=>{
+  const f=fixture();t.after(()=>f.service.destroy());const m=await settle(f);
+  const act=(op,id=m.currentId)=>f.service.action(op,id,f.current().version);
+  f.state.quota={accountId:"a",rateLimitResetCredits:{availableCount:2},rateLimits:{primary:{windowDurationMins:300,usedPercent:20}}};
+  const sent=()=>f.calls.filter(([op])=>op.endsWith("/consume"));
+  await act("refresh"); await act("reset",m.profiles[1].id);
+  f.state.quota.accountId="b"; await act("reset");assert.equal(sent().length,0);
+  f.state.quota.accountId="a";await act("refresh");
+  f.state.timeout=true;
+  const pending=act("reset");await act("reset");assert.match(await pending,/未确认/);
+  assert.equal(sent().length,1);assert.ok(sent()[0][1].idempotencyKey);
+  await act("refresh");assert.equal(sent().length,1);
+  f.state.timeout=false;
+  assert.match(await act("reset"),/已使用/);
+  assert.equal(sent()[0][1].idempotencyKey,sent()[1][1].idempotencyKey);
+});
+test("independent quota resets go only to the selected execution worker route",async t=>{
+  const f=fixture();t.after(()=>f.service.destroy());const m=await settle(f);
+  f.state.execution={execution:true,version:19,currentId:m.profiles[1].id,max:4,profiles:m.profiles.map(p=>({...p,resetCount:1,canReset:true,checkedAt:new Date().toISOString()}))};
+  await f.service.action("refresh",null,m.version);
+  const send=id=>f.service.action("reset",id,f.current().version);
+  await send(m.currentId);assert.ok(!f.calls.some(([op])=>op.endsWith("/reset")));
+  assert.match(await send(f.current().currentId),/已使用/);
+  const sent=f.calls.filter(([op])=>op==="aiyou/accounts/reset");
+  assert.equal(sent.length,1);assert.equal(sent[0][1].id,m.profiles[1].id);assert.equal(sent[0][1].expected,19);
+  assert.ok(!f.calls.some(([op])=>op.endsWith("/consume")));
 });

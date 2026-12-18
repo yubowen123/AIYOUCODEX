@@ -155,3 +155,17 @@ test("a dead process lock is recovered without dropping its already saved state"
   await store.setPolicy({ expectedVersion: 0, patch: { mode: "concise" } });
   assert.equal((await store.read({ threadId: "a" })).context.goal, "preserved");
 });
+
+test("an initializing replacement owner is not reclaimed or parsed as saved state", async t => {
+  const {store}=await fixture(t);
+  const lock=store.filePath+".lock", owner=path.join(lock,"owner.json");
+  await mkdir(lock);
+  await writeFile(owner,"");
+  let writes=0;
+  const result=withEfficiencyFileLock(store.filePath,async()=>++writes,{timeoutMs:2000});
+  await new Promise(resolve=>setTimeout(resolve,40));
+  assert.equal(writes,0);
+  assert.equal(await readFile(owner,"utf8"),"");
+  await rm(lock,{recursive:true});
+  assert.equal(await result,1);
+});

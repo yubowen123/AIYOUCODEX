@@ -203,3 +203,102 @@ test("expired authorization releases its listener, rejects stale cancellation an
   assert.deepEqual(cancelled,["only-once"]);
   assert.ok(!f.log.some(([,op])=>op==="account/logout"));
 });
+
+const attemptId='4f1b1234-5678-4abc-8def-1234567890ab';
+async function resetFixture(){
+  const f=fixture();
+  await f.list();
+  const now=Math.floor(Date.now()/1000);
+  const report={
+    accountId:'workspace-second',
+    rateLimitsByLimitId:{codex:{
+      primary:{windowDurationMins:300,usedPercent:23,resetsAt:now+900},
+      secondary:{windowDurationMins:10080,usedPercent:100,resetsAt:now+3600}}},
+    rateLimitResetCredits:{availableCount:5n,credits:[
+      {id:'used',resetType:'codexRateLimits',status:'redeemed',expiresAt:null},
+      {id:'expired',resetType:'codexRateLimits',status:'available',expiresAt:now-5},
+      {id:'later',resetType:'codexRateLimits',status:'available',expiresAt:null},
+      {id:'soon',resetType:'codexRateLimits',status:'available',expiresAt:now+300}]}};
+  const w=f.workers.get('second'), calls=[];
+  w.call=async (method,params)=>{
+    calls.push({method,params});
+    if(method==='account/rateLimits/read')return structuredClone(report);
+    assert.equal(method,'account/rateLimitResetCredit/consume');
+    if(w.failed)throw Error('Transport timed out');
+    report.rateLimitResetCredits.availableCount--;
+    report.rateLimitsByLimitId.codex.secondary.usedPercent=0;
+    return {outcome:'reset'};
+  };
+  const first=await f.list(true);
+  await f.act('switch',first,1);
+  const view=await f.list();
+  const reset=(s=view,id=s.currentId,key=attemptId)=>f.service.control('reset',{expected:s.version,id,attemptId:key});
+  return {...f,reset,first,view,w,report,calls,now,consumes:()=>calls.filter(c=>c.method.endsWith('/consume'))};
+}
+
+test('5h and weekly windows use server time; only the selected account can redeem an eligible credit',async()=>{
+  const f=await resetFixture();
+  assert.equal(f.first.profiles[0].resetCount,null);
+  assert.equal(f.first.profiles[1].canReset,false);
+  const p=f.view.profiles[1];
+  assert.equal(p.canReset,true);
+  assert.equal(p.resetCount,5);
+  assert.deepEqual(p.resetWindows,[
+    {minutes:300,resetsAt:f.now+900,remaining:77},
+    {minutes:10080,resetsAt:f.now+3600,remaining:0}]);
+  assert.doesNotMatch(JSON.stringify(p),/workspace|soon|later|expired|creditId/);
+  await assert.rejects(f.reset(f.view,f.view.profiles[0].id));
+  await assert.rejects(f.reset(f.first));
+  await assert.rejects(f.reset(f.view,p.id,'invalid'));
+  assert.equal(f.consumes().length,0);
+  const pending=f.reset();
+  await assert.rejects(f.reset());
+  assert.deepEqual(await pending,{outcome:'reset'});
+  assert.deepEqual(f.calls.at(-2),{method:'account/rateLimits/read',params:{excludeResetCreditDetails:false}});
+  assert.deepEqual(f.consumes().map(c=>c.params),[{idempotencyKey:attemptId,creditId:'soon'}]);
+  const updated=await f.list();
+  assert.equal(updated.profiles[1].resetCount,4);
+  assert.equal(updated.profiles[1].remaining,100);
+  await assert.rejects(f.reset());
+  assert.deepEqual(await f.reset(updated),{outcome:'reset'});
+  assert.equal(f.consumes().length,1);
+});
+test('count-only balance asks the server to choose once; ambiguous response is never retried',async()=>{
+  const f=await resetFixture();
+  f.report.rateLimitResetCredits={availableCount:'1',credits:null};
+  f.w.failed=true;
+  const s=await f.list(true);
+  assert.equal(s.profiles[1].canReset,true);
+  assert.deepEqual(await f.reset(s),{outcome:'unknown'});
+  assert.deepEqual(await f.reset(await f.list()),{outcome:'unknown'});
+  assert.deepEqual(f.consumes().map(x=>x.params),[{idempotencyKey:attemptId}]);
+});
+test('changed credit, no valid detail, zero count, identity mismatch and stale quotas cannot consume',async()=>{
+  const f=await resetFixture(), credits=f.report.rateLimitResetCredits;
+  credits.credits[3].id='changed';
+  assert.deepEqual(await f.reset(),{outcome:'unavailable'});
+  credits.credits=[];
+  assert.equal((await f.list(true)).profiles[1].canReset,false);
+  credits.credits=null;
+  const good=await f.list(true);
+  credits.availableCount=0;
+  assert.deepEqual(await f.reset(good),{outcome:'noCredit'});
+  assert.equal((await f.list()).profiles[1].resetCount,0);
+  credits.availableCount=1;
+  await f.list(true);
+  f.report.accountId=null;
+  assert.deepEqual(await f.reset(),{outcome:'unavailable'});
+  const unverified=(await f.list()).profiles[1];
+  assert.equal(unverified.resetCount,1);
+  assert.equal(unverified.canReset,false);
+  f.report.accountId='workspace-second';
+  await f.list(true);
+  f.report.accountId='workspace-first';
+  assert.deepEqual(await f.reset(),{outcome:'unavailable'});
+  const p=(await f.list()).profiles[1];
+  assert.equal(p.stale,true);
+  assert.equal(p.canReset,false);
+  assert.equal(p.resetCount,null);
+  assert.deepEqual(p.resetWindows,[]);
+  assert.equal(f.consumes().length,0);
+});

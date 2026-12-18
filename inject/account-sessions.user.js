@@ -55,7 +55,17 @@
     const weekly=windows.find(w=>w.windowDurationMins>=10000 && w.windowDurationMins<=11520);
     const bucket=weekly || windows[0];
     if(!bucket) return null;
-    return {period:weekly?"本周":bucket.windowDurationMins===300?"5 小时":"", remaining:Math.round(100-bucket.usedPercent), checkedAt:new Date().toISOString()};
+    const raw=result.rateLimitResetCredits?.availableCount;
+    const count=typeof raw==="bigint" || (typeof raw==="string" && /^\d+$/.test(raw))?Number(raw):raw;
+    const resetCount=Number.isSafeInteger(count)&&count>=0?count:null;
+    const resetWindows=windows.filter(w=>Number.isSafeInteger(w.resetsAt)&&w.resetsAt>Date.now()/1000&&w.resetsAt<8640000000000)
+      .map(w=>({minutes:w.windowDurationMins,resetsAt:w.resetsAt,remaining:Math.round(100-w.usedPercent)}));
+    const credits=result.rateLimitResetCredits?.credits;
+    const eligible=credits==null || (Array.isArray(credits) && credits.some(c=>c?.resetType==="codexRateLimits" &&
+      c.status==="available" && typeof c.id==="string" && c.id.trim() && (c.expiresAt==null || c.expiresAt>Date.now()/1000)));
+    const canReset=eligible && !!accountId && accountId===result.accountId && resetCount>0 &&
+      windows.some(w=>w.usedPercent>0 && (!w.resetsAt || w.resetsAt>Date.now()/1000));
+    return {resetCount,resetWindows,canReset,period:weekly?"本周":bucket.windowDurationMins===300?"5 小时":"", remaining:Math.round(100-bucket.usedPercent), checkedAt:new Date().toISOString()};
   }
 
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -96,13 +106,18 @@
   function bind({sync,identity,feedback,connect=localClient}) {
     let client,activeId,version=0,signature="",model,disposed=false,changing=false,reading,adding;
     let execution, revision, nextProbe=0, probeDelay=12000;
+    const attempts=new Map();
+    let legacyQuota;
     let quotaAt=0, lastAttempt=0, timer, loginTimer;
     const cache=readCache(), accounts=new Map();
     const send=(method,params)=>client.sendRequest(method,params,{timeoutMs:15000});
     const list=()=>send("accountSession/list",{refreshWorkspaceMetadata:false});
     const activeSession=result=>result.activeSessionId || result.sessions.find(s=>s.isActive)?.sessionId;
     const persist=()=>{try{
-      const value=JSON.stringify([...cache]);
+      const value=JSON.stringify([...cache].map(([id,item])=>{
+        const {canReset,...display}=item;
+        return [id,display];
+      }));
       if(localStorage.getItem(saved)!==value) localStorage.setItem(saved,value);
     }catch{}};
     async function connectHost(){
@@ -113,6 +128,30 @@
       await send("experimentalFeature/enablement/set",{enablement:{chatgpt_account_switching:true}});
     }
     const exec=(op,params)=>client.sendRequest("aiyou/accounts/"+op,params,{timeoutMs:45000});
+    const readQuota=async(account,details=false)=>quotaFor(await send("account/rateLimits/read",
+      {excludeResetCreditDetails:!details}),account);
+    // Older running proxies omit reset metadata. Only enrich the exact desktop
+    // identity, never apply its limits to a selected independent login.
+    async function desktopSession(id){
+      const sessions=await list(), sid=activeSession(sessions);
+      const user=sessions.sessions?.find(s=>s.sessionId===sid);
+      if(!user?.selectedWorkspaceAccountId || !user.userId)return null;
+      const key=await digest(user.userId+"\n"+user.selectedWorkspaceAccountId);
+      return key===id?user:null;
+    }
+    async function enrichLegacy(state,force){
+      const desktop=state.profiles.find(p=>p.id===state.desktopId);
+      if(!desktop || "resetCount" in desktop)return;
+      if(force || legacyQuota?.id!==desktop.id || Date.now()-legacyQuota.at>=120000){
+        const user=await desktopSession(desktop.id);
+        if(!user)return;
+        const q=await readQuota(user.selectedWorkspaceAccountId);
+        if(!q || (await desktopSession(desktop.id))?.sessionId!==user.sessionId)return;
+        legacyQuota={id:desktop.id,at:Date.now(),q};
+      }
+      const {resetWindows,resetCount}=legacyQuota.q;
+      Object.assign(desktop,{resetWindows,resetCount,canReset:false});
+    }
     async function updateExecution(force) {
       const threadId=currentThread();
       const state=await exec("list",{force,threadId});
@@ -135,6 +174,11 @@
         }
       }
       if(disposed)return;
+      if(state.profiles.some(p=>!("resetCount" in p))){
+        state.legacyReset=true;
+        await enrichLegacy(state,force).catch(()=>{});
+        if(disposed)return;
+      }
       for(const key of cache.keys())if(!state.profiles.some(p=>p.id===key))cache.delete(key);
       for(const profile of state.profiles){
         const item=cache.get(profile.id)||{};
@@ -219,15 +263,18 @@
           return {id:key, name:item?.name || account.displayName?.slice(0,40) || normalize(account.email).split("@")[0].slice(0,32) || "账号 "+(index+1),
             avatar:safePhoto(item?.avatar)||safePhoto(account.imageUrl), signedIn:true, refreshing:refreshing && key===id,
             remaining:item?.remaining??null,period:item?.period||"",checkedAt:item?.checkedAt||null,
+            resetWindows:item?.resetWindows||[],resetCount:item?.resetCount??null,
+            canReset:key===id && !!item?.canReset && !refreshing,
             stale:!!item?.checkedAt && (item.stale || Date.now()-Date.parse(item.checkedAt)>300000)};
         })};
         sync(model);
       }
-      if(force || (Date.now()-quotaAt>=120000 && Date.now()-lastAttempt>15000)){
+      const due=previous.resetWindows?.some(w=>w.resetsAt*1000>Date.parse(previous.checkedAt) && w.resetsAt*1000<=Date.now());
+      if(force || ((due || Date.now()-quotaAt>=120000) && Date.now()-lastAttempt>15000)){
         lastAttempt=Date.now();
         paint(true);
         try {
-          const q=quotaFor(await send("account/rateLimits/read",{}),current.selectedWorkspaceAccountId);
+          const q=await readQuota(current.selectedWorkspaceAccountId);
           if(disposed || activeSession(await list())!==selected) return;
           if(q){Object.assign(previous,q,{stale:false});quotaAt=Date.now();}
           else previous.stale=true;
@@ -347,6 +394,39 @@
       if(type==="logout" && result.removed!==id)return "尚未确认退出，请刷新。";
       return "";
     }
+    async function resetQuota(id){
+      const profile=model?.profiles.find(p=>p.id===id);
+      if(!id || id!==activeId || !profile?.canReset || !(profile.resetCount>0) || profile.stale ||
+         profile.refreshing || adding || !Number.isFinite(Date.parse(profile.checkedAt)) || Date.now()-Date.parse(profile.checkedAt)>300000)
+        return "请刷新额度后确认当前账号及重置次数。";
+      const attemptId=attempts.get(id)?.key || crypto.randomUUID();
+      let outcome="unknown";
+      try {
+        if(execution){
+          attempts.set(id,{key:attemptId,count:profile.resetCount});
+          outcome=(await exec("reset",{id,expected:revision,attemptId}))?.outcome;
+        }else{
+          const session=await desktopSession(id);
+          if(!session || session.sessionId!==accounts.get(id)?.sessionId)return "账号已变化，请重新确认。";
+          const q=await readQuota(session.selectedWorkspaceAccountId,true);
+          if(!q?.canReset || q.resetCount!==profile.resetCount || disposed ||
+             (await desktopSession(id))?.sessionId!==session.sessionId)
+            return "账号或额度已变化，请刷新后重新确认。";
+          attempts.set(id,{key:attemptId,count:profile.resetCount});
+          outcome=(await send("account/rateLimitResetCredit/consume",{idempotencyKey:attemptId}))?.outcome;
+        }
+      }catch{ /* Never automatically replay a consume request. */ }
+      finally{if(!disposed)await refresh(true);}
+      const messages={
+        reset:"已使用 1 次重置，额度以官方刷新结果为准。",
+        noCredit:"当前账号已没有可用重置次数。",
+        nothingToReset:"当前没有需要重置的用量。",
+        alreadyRedeemed:"该次重置已使用，请核对最新额度。",
+        unavailable:"暂时无法重置，请检查当前账号和额度。"
+      };
+      if(Object.hasOwn(messages,outcome)){attempts.delete(id);return messages[outcome];}
+      return "重置结果尚未确认，未自动重试。请刷新后核对剩余次数。";
+    }
     async function action(type,id,expected) {
       if(disposed || changing) return "请等待当前操作完成。";
       changing=true;
@@ -354,7 +434,16 @@
         if(reading)await reading;
         if(!client)await connectHost();
         if(expected!==version) return "账号已变化，请重试。";
-        if(type==="refresh"){await refresh(true);return "";}
+        if(type==="refresh"){
+          await refresh(true);
+          if(!client)return "暂时无法刷新，请稍后重试。";
+          for(const [key,attempt] of attempts){
+            const fresh=model?.profiles.find(p=>p.id===key);
+            if(fresh && !fresh.stale && fresh.resetCount!=null && fresh.resetCount!==attempt.count)attempts.delete(key);
+          }
+          return "";
+        }
+        if(type==="reset")return await resetQuota(id);
         const isolated=type==="isolated" || type==="isolatedRetry";
         if(isolated)type=type==="isolatedRetry"?"retry":"add";
         if((type==="add" || type==="retry") && !browserReady())return notConnected;
@@ -400,7 +489,7 @@
         return type==="switch" ? "宿主未确认切换，请刷新账号状态。" : "未能完成账号操作，请稍后重试。";
       } finally {
         changing=false;
-        if(!disposed && !execution && type!=="refresh")void refresh();
+        if(!disposed && !execution && type!=="refresh" && type!=="reset")void refresh();
       }
     }
     const tick=()=>{if(!disposed&&!changing&&!document.hidden)void refresh();};
