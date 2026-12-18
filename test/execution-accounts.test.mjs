@@ -106,7 +106,7 @@ function routing({duringTarget,readModels}={}){
     accountsFactory:({emit,lost})=>{
       receive=msg=>emit('second',msg);
       const desktop={call:host.request};
-      return {get selection(){return selected;},control:async()=>({currentId:selected}),
+      return {get selection(){return selected;},control:async(op,p)=>{if(op==='switch')selected=p.id;return {currentId:selected};},
         idForKey:k=>k||'first',
         target:async (s,{catalog=false}={})=>{
           duringTarget?.({lost,catalog});
@@ -302,19 +302,19 @@ test('changed credit, no valid detail, zero count, identity mismatch and stale q
   assert.deepEqual(p.resetWindows,[]);
   assert.equal(f.consumes().length,0);
 });
-test('active thread rejects a switch before control, and tagged steer cannot bypass ownership',async()=>{
+test('active thread keeps its owner when selecting the next account, and tagged steer cannot bypass ownership',async()=>{
   const f=routing(),rpc=f.router.request;
   await f.turn();
   const q=await rpc('aiyou/accounts/list',{threadId:'t'});
   assert.equal(q.routing.guardedSwitch,true);
   assert.equal(q.routing.runningId,'first');
-  await assert.rejects(rpc('aiyou/accounts/switch',{threadId:'t',id:'second'}),/执行/);
-  await assert.rejects(rpc('aiyou/accounts/switch',{id:'second'}),/执行/);
-  f.choose('second');
+  await rpc('aiyou/accounts/switch',{threadId:'t',id:'second'});
+  const after=await rpc('aiyou/accounts/list',{threadId:'t'});
+  assert.equal(after.currentId,'second');
+  assert.equal(after.routing.runningId,'first');
   await assert.rejects(rpc('turn/steer',{threadId:'t',rootTurnId:'parent',expectedTurnId:'old',input:[]}),/未追加/);
   assert.equal(f.log.some(([,m])=>m==='turn/steer'),false);
   f.router.notification({method:'turn/completed',params:{threadId:'t'}});
-  await rpc('aiyou/accounts/switch',{threadId:'t',id:'second'});
   await f.turn();
   assert.deepEqual(f.log.at(-1),['second','turn/start']);
 });

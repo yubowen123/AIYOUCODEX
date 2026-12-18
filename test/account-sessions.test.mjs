@@ -35,6 +35,11 @@ function fixture(supportsChatgptAccountSwitching=true){
     calls.push([method,params]);
     const key=state.activeSessionId==="login-a"?"a":"b";
     switch(method) {
+      case "aiyou/accounts/switch":
+        assert.equal(params.expected,state.execution.version);
+        if(!state.ignoreSelection)state.execution.currentId=params.id;
+        state.execution.version++;
+        return {currentId:params.id};
       case "aiyou/accounts/list":
         if(state.execution)return structuredClone(state.execution);
         throw Object.assign(Error("unavailable"),{code:-32600});
@@ -304,14 +309,22 @@ test("legacy proxies show only the matching execution profile's dated reset data
   f.advance(86400001);await refresh();
   assert.equal(f.current().profiles[0].resetCount,undefined);
 });
-test('an old proxy or an active stream must not acknowledge an account switch',async t=>{
+test('legacy and active proxies can select the next account with readback',async t=>{
   const f=fixture();t.after(()=>f.service.destroy());const m=await settle(f);
-  f.state.execution={execution:true,version:2,currentId:m.currentId,canSwitch:true,profiles:m.profiles,max:4};
+  const [a,b]=m.profiles;
+  f.window.__codexConversationPreviewInjection__.getActiveTaskContext=()=>({threadId:'t'});
+  f.state.execution={execution:true,version:2,currentId:a.id,canSwitch:true,profiles:m.profiles,max:4};
   await f.service.action('refresh',null,m.version);
-  const swap=()=>f.service.action('switch',m.profiles[1].id,f.current().version);
-  assert.match(await swap(),/未切换/);
-  f.state.execution.routing={version:2,threadId:null,guardedSwitch:true,active:true,runningId:m.currentId};
+  const swap=id=>f.service.action('switch',id,f.current().version);
+  assert.match(await swap(b.id),/下一轮生效/);
+  assert.equal(f.current().currentId,b.id);
+  f.state.execution.routing={version:2,threadId:'t',guardedSwitch:true,active:true,runningId:b.id};
   await f.service.action('refresh',null,f.current().version);
-  assert.match(await swap(),/本轮仍在执行/);
-  assert.ok(!f.calls.some(([op])=>op.endsWith('/switch')));
+  assert.match(await swap(a.id),/本轮仍由.*下一轮使用/);
+  assert.equal(f.current().currentId,a.id);
+  assert.equal(f.current().routing.runningId,b.id);
+  f.state.ignoreSelection=true;
+  assert.match(await swap(b.id),/未确认切换/);
+  assert.equal(f.current().currentId,a.id);
+  assert.equal(f.calls.filter(([op])=>op==='aiyou/accounts/switch').length,3);
 });

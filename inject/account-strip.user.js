@@ -220,7 +220,7 @@
     function selectionLabel(){
       if(!model.execution)return "当前";
       const r=route();
-      if(!model.routing?.guardedSwitch)return "待核验";
+      if(!r)return "下轮";
       if(!r?.active || r.external)return "已选";
       return r.runningId===model.currentId?"本轮":"下轮";
     }
@@ -299,9 +299,8 @@
         const r=route();
         limits.textContent=!model.profiles.length?"尚无执行账号，请添加账号。":
           !model.currentId?"请选择执行账号后再发送消息。":
-          !model.routing?.guardedSwitch?"旧后台无法核验实际请求账号，已暂停切换。请完全退出 ChatGPT，再从 AIYOUcodex 启动。重置数据仅供查看。":
-          r?.active && !r.external?"本轮执行 · "+(model.profiles.find(p=>p.id===r.runningId)?.name||"身份待核验")+"。请在本轮结束后再切换。":
-          !model.routing?.version?"切换仅对新一轮生效。请完全退出 ChatGPT，从 AIYOUcodex 重启以启用模型联动。":
+          r?.active && !r.external?"本轮执行 · "+(model.profiles.find(p=>p.id===r.runningId)?.name||"身份待核验")+(r.runningId===model.currentId?"。切换从下一轮生效。":" · 下轮使用 "+(selected?.name||"未选择")):
+          !model.routing?.guardedSwitch?"可直接切换，下一轮生效。本轮追加仍用原账号。重启后可核验本轮账号和使用重置。":
           model.pickerFailed?"模型列表未刷新，请点击上方刷新重试。":
           r?.external?"本轮使用独立配置的 DeepSeek。所选账号用于 GPT。":
           model.unavailable?"部分账号暂时无法连接，请刷新。":
@@ -348,13 +347,7 @@
         }
         choose.dataset.target=p.id;
         choose.setAttribute("aria-current",String(current));
-        const locked=model.execution && (!model.routing?.guardedSwitch || !!route()?.active);
-        choose.disabled=current || !model.canSwitch || locked;
-        if(!current && locked){
-          choose.textContent="暂不可切";
-          choose.style.width="auto";
-          choose.title=limits.textContent;
-        }
+        choose.disabled=current || !model.canSwitch;
         if(!current && !model.canSwitch) {
           choose.textContent="已保存";
           choose.title=limits.textContent;
@@ -397,13 +390,13 @@
         chip.setAttribute("aria-current",String(current));
         const running=route()?.runningId===p.id;
         chip.dataset.running=String(running);
-        const role=running?"本轮执行":current?selectionLabel()+"账号":model.execution && (!model.routing?.guardedSwitch || route()?.active)?"暂不可切换":model.canSwitch?"切换账号":"已保存";
+        const role=running?"本轮执行":current?selectionLabel()+"账号":model.canSwitch?"切换账号":"已保存";
         chip.setAttribute("aria-label",p.name+"，"+(p.signedIn===false?"待登录":p.period+"剩余 "+percent(p))+"，"+role);
         chip.title=p.name+" · "+role;
         avatar(chip,p);
         element("small",chip,"",p.signedIn===false?"登录":percent(p));
         chip.onpointerenter=chip.onfocus=()=>show(p.id);
-        chip.onclick=()=>current || !model.canSwitch || (model.execution && (!model.routing?.guardedSwitch || route()?.active)) ? show(p.id) : request("switch",p.id);
+        chip.onclick=()=>current || !model.canSwitch ? show(p.id) : request("switch",p.id);
         if(focused===p.id && !panel.hidden) chip.focus({preventScroll:true});
       }
       if(limit<n) {

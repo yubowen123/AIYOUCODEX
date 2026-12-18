@@ -398,11 +398,6 @@
     }
     async function perform(type,id,isolated=false){
       const switchThread=type==="switch"?currentThread():undefined;
-      if(type==="switch"){
-        if(!model.routing?.guardedSwitch)return "后台尚未支持切换核验，未切换。请完全退出 ChatGPT，再从 AIYOUcodex 启动。";
-        if(switchThread && model.routing.threadId!==switchThread)return "对话已变化，请刷新后再切换。";
-        if(model.routing.active)return "本轮仍在执行，未切换账号。请等本轮结束后再切换。";
-      }
       const result=await exec(type,{id,expected:revision,...(type==="switch"?{threadId:switchThread}:{})});
       if(type==="add"){
         if(await openAuthorization(result?.authUrl,isolated))return isolated?privateHint:"请在系统默认浏览器中完成官方授权。";
@@ -491,8 +486,16 @@
           await refresh();
           if(type==="switch" && result)return result;
           if(type==="switch" && (!client || activeId!==id))return "未确认切换，请刷新后核对当前账号。";
-          if(type==="switch" && model.pickerFailed)return "已选账号，模型列表刷新失败，请点刷新重试。";
-          if(type==="switch" && model.routing?.active && model.routing.runningId!==id)return "本轮执行账号未改变。请等待本轮结束，核对所选账号后再发送。";
+          if(type==="switch"){
+            const r=model.routing;
+            const name=model.profiles.find(p=>p.id===id)?.name;
+            const warning=model.pickerFailed?" 模型列表刷新失败，请点刷新重试。":"";
+            if(!r?.guardedSwitch || !r.threadId || r.threadId!==currentThread())
+              return "已选「"+name+"」，下一轮生效。正在执行的请求不会换号。"+warning;
+            if(r.active && !r.external && r.runningId!==id)
+              return "本轮仍由「"+(model.profiles.find(p=>p.id===r.runningId)?.name||"原账号")+"」执行，下一轮使用「"+name+"」。"+warning;
+            if(warning)return "已选「"+name+"」。"+warning;
+          }
           if(type==="logout" && model.profiles.some(p=>p.id===id && p.canLogout))return "尚未确认退出，请刷新。";
           return result;
         }
