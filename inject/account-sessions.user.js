@@ -182,6 +182,21 @@
       for(const key of cache.keys())if(!state.profiles.some(p=>p.id===key))cache.delete(key);
       for(const profile of state.profiles){
         const item=cache.get(profile.id)||{};
+        // A hot-updated UI may still be attached to a running older proxy.
+        // Reuse only the same identity's dated display data, never permission.
+        if("resetCount" in profile && !profile.stale && profile.checkedAt){
+          item.resetWindows=profile.resetWindows;
+          item.resetCount=profile.resetCount;
+          item.resetCheckedAt=profile.checkedAt;
+        }else if(!("resetCount" in profile) && Array.isArray(item.resetWindows)){
+          const age=Date.now()-Date.parse(item.resetCheckedAt);
+          if(age>=0 && age<86400000){
+            profile.resetWindows=item.resetWindows.filter(w=>Number.isSafeInteger(w?.resetsAt) && w.resetsAt>Date.now()/1000);
+            profile.resetCount=item.resetCount;
+            profile.resetCheckedAt=item.resetCheckedAt;
+            profile.canReset=false;
+          }
+        }
         profile.name=item.name||profile.name;
         profile.avatar=safePhoto(item.avatar)||safePhoto(profile.avatar);
         if(profile.checkedAt)Object.assign(item,{remaining:profile.remaining,period:profile.period,checkedAt:profile.checkedAt,stale:profile.stale});

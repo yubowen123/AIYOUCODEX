@@ -284,3 +284,23 @@ test("independent quota resets go only to the selected execution worker route",a
   assert.equal(sent.length,1);assert.equal(sent[0][1].id,m.profiles[1].id);assert.equal(sent[0][1].expected,19);
   assert.ok(!f.calls.some(([op])=>op.endsWith("/consume")));
 });
+test("legacy proxies show only the matching execution profile's dated reset data without granting redemption",async t=>{
+  const f=fixture();t.after(()=>f.service.destroy());
+  const m=await settle(f), [a,b]=m.profiles;
+  const now=Date.now(), checkedAt=new Date(now-1000).toISOString();
+  const profiles=[a,b].map(({id,name},i)=>({id,name,checkedAt,remaining:20,resetCount:i,
+    resetWindows:[{minutes:10080,resetsAt:Math.floor(now/1000)+5000+i}],canReset:i===1}));
+  f.state.execution={execution:true,currentId:b.id,profiles,version:1,max:4,canSwitch:true};
+  const refresh=()=>f.service.action("refresh",null,f.current().version);
+  await refresh();
+  f.state.execution.profiles=[b,a].map(({id,name})=>({id,name,checkedAt,remaining:30}));
+  f.state.quota={accountId:"a",rateLimitResetCredits:{availableCount:0},rateLimits:{primary:{windowDurationMins:10080,usedPercent:20}}};
+  await refresh();
+  const [first,second]=f.current().profiles;
+  assert.equal(first.resetCount,1);
+  assert.equal(first.resetWindows[0].resetsAt,profiles[1].resetWindows[0].resetsAt);
+  assert.equal(first.canReset,false);
+  assert.equal(second.resetCount,0);
+  f.advance(86400001);await refresh();
+  assert.equal(f.current().profiles[0].resetCount,undefined);
+});

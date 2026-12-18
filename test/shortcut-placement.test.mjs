@@ -490,6 +490,11 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   await waitForBrowserState(client,`JSON.stringify(${footerState})==='["B","1%","1%"]'`,'Execution avatar and both quotas update together');
   await client.evaluate(`document.querySelector('[data-aiyou-rail-native-button="profile"]').click()`);
   assert.equal(await client.evaluate(`!window.profileOpened && !${accountRoot}.querySelector('.panel').hidden && ${accountRoot}.querySelector('.panel').getBoundingClientRect().bottom<=innerHeight`),true);
+  const identityName=`${accountRoot}.querySelector('.selectedIdentity bdi')?.textContent`;
+  assert.equal(await client.evaluate(identityName),'B','The settings footer follows execution, not desktop login A');
+  assert.equal(await client.evaluate(`${accountRoot}.querySelector('.desktopTools button').textContent`),'桌面设置');
+  assert.equal(await client.evaluate(`${accountRoot}.querySelectorAll('.quotaTimes').length`),2);
+  assert.match(await client.evaluate(`${accountRoot}.querySelector('.row[data-current=false] .quotaTimes').textContent`),/可用重置 0 次/);
   const resetRoot=`${accountRoot}.querySelector('.row[data-current=true]')`;
   assert.equal(await client.evaluate(`${resetRoot}.querySelectorAll("time").length`),2);
   assert.equal(await client.evaluate(`${accountRoot}.querySelectorAll(".reset").length`),1);
@@ -501,6 +506,7 @@ test("shortcut grid stays above conversations with optional quick chat, rerender
   assert.deepEqual(await client.evaluate("window.simulatedResets"),["b"]);
   await client.evaluate(`${accountRoot}.querySelector('[data-target="a"]').click()`);
   await waitForBrowserState(client,`JSON.stringify(${footerState})==='["A","99%","99%"]'`,'Switch from footer follows the top strip');
+  assert.equal(await client.evaluate(identityName),'A','The previous selection is removed immediately');
   assert.equal(await client.evaluate(`${accountRoot}.querySelectorAll(".reset").length`),0);
   await client.evaluate(`document.querySelector('[data-aiyou-rail-native-button="usage"]').click();
     Array.from(${accountRoot}.querySelectorAll('button')).find(b=>b.textContent.includes('桌面设置')).click()`);

@@ -21,6 +21,7 @@
       ".row{padding:11px 8px;border:1px solid transparent;border-radius:11px;margin:2px 0} .row[data-current=true]{background:color-mix(in srgb,var(--accent) 6%,transparent)} .row[data-highlight=true]{border-color:var(--edge);background-color:color-mix(in srgb,var(--ink) 6%,transparent)}",
       ".body{flex:1;min-width:0} .info{justify-content:space-between;gap:5px} .name{font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} .pct{white-space:nowrap;font-size:11px;font-weight:600} .stamp,.hint{font-size:11px;color:var(--muted)} .meter{height:4px;overflow:hidden;background:color-mix(in srgb,var(--muted) 20%,transparent);border-radius:3px;margin:6px 0 4px} .meter i{display:block;height:100%;background:var(--accent);border-radius:3px}",
       ".rowBtns{display:grid;gap:3px}.exit{font-size:11px;color:var(--muted);height:21px}.exit:hover{color:#ec6654!important}.choose{font-size:12px;border-color:var(--edge);height:28px;width:48px;flex:none} .choose[aria-current=true]{background:none;border-color:transparent;color:var(--muted)} .actions{flex-wrap:wrap;border-top:1px solid var(--edge);margin-top:6px;padding:9px 2px 0;justify-content:space-between} .actions button{height:30px;font-weight:600;padding:0 7px} button:hover:not(:disabled){color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--surface));border-color:var(--edge)} .notice{padding:6px;font-size:12px;color:var(--ink)}",
+      ".desktopTools{gap:4px 6px} .desktopTools button{font-size:11px;flex:none;padding:0 5px} .selectedIdentity{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 138px;padding:0 4px;font-size:12px;font-weight:600} .selectedIdentity .avatar{width:22px;height:22px;font-size:11px} .selectedIdentity bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis} .selectedIdentity small{flex:none;color:var(--muted);font-size:11px;font-weight:400}",
       ".quotaTimes{display:grid;gap:4px;margin:7px 0 3px;font-size:11px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--muted)} .quotaTimes>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px} .quotaTimes time{color:var(--ink)} .quotaTimes .usable{color:var(--accent);font-weight:600} .quotaTimes .reset{height:24px;font-size:11px;font-weight:600;padding:0 8px;border-color:var(--accent);color:var(--accent)} .quotaTimes .reset:disabled{opacity:.55} .resetPrompt{padding:8px 0;line-height:1.5} .resetPrompt button{height:28px;padding:0 10px;font-size:12px;border-color:var(--edge)} .resetPrompt .accept{background:var(--accent);color:var(--surface);font-weight:600} .resetPrompt .actions{border:none;padding-top:0} .notice[role=status]{overflow-wrap:anywhere}"
     ].join("\n");
     shadow.append(style);
@@ -54,8 +55,9 @@
     isolated.title="登录会话失效时，结束未完成的请求并在临时浏览器窗口重新授权。已有账号不受影响。";
     const cancel = element("button",foot,"","取消添加");
     cancel.hidden=true;
-    const desktop=element("div",panel,"actions");
-    const settings=element("button",desktop,"","桌面账号与设置");
+    const desktop=element("div",panel,"actions desktopTools");
+    const selectedIdentity=element("div",desktop,"selectedIdentity");
+    const settings=element("button",desktop,"","桌面设置");
     const desktopUsage=element("button",desktop,"","桌面用量");
     desktop.hidden=true;
     let anchor=null;
@@ -239,14 +241,17 @@
         const at=element("time",line,"",resetTime(w.resetsAt));
         at.title=new Date(w.resetsAt*1000).toLocaleString()+" · 剩余 "+w.remaining+"%";
       }
-      if(!current){if(!times.length)group.remove();return;}
-      if(!times.length&&!p.refreshing)element("div",group,"","自动重置时间未返回");
-      const credits=element("div",group);
       const known=Number.isSafeInteger(p.resetCount)&&p.resetCount>=0;
-      const stale=p.stale||!Number.isFinite(Date.parse(p.checkedAt))||Date.now()-Date.parse(p.checkedAt)>300000;
+      if(!times.length && !current && !known){group.remove();return;}
+      if(!times.length && current && !p.refreshing)element("div",group,"",model.legacyReset?"重启后可查自动重置时间":"自动重置时间未返回");
+      if(!known && !current)return;
+      const credits=element("div",group);
+      const checked=Date.parse(p.resetCheckedAt||p.checkedAt);
+      const stale=p.stale||!Number.isFinite(checked)||Date.now()-checked>300000;
       element("span",credits,known&&p.resetCount>0&&!stale?"usable":"",
         (known?"可用重置 "+p.resetCount+" 次":p.refreshing?"正在查询重置次数…":"重置次数未返回")+(known&&stale?" · 待刷新":""));
-      if(!p.canReset || !known || p.resetCount===0 || stale || p.refreshing || service?.adding())return;
+      if(p.resetCheckedAt)element("span",credits,"","核对于 "+new Date(checked).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false}));
+      if(!current || !p.canReset || !known || p.resetCount===0 || stale || p.refreshing || service?.adding())return;
       const run=element("button",credits,"reset","立即重置");
       run.setAttribute("aria-label","重置 "+p.name+" 的额度");
       run.onclick=()=>{
@@ -273,14 +278,26 @@
       count.textContent=model.profiles.length+" / "+model.max;
       label.textContent=model.execution?"执行账号":"我的账号";
       desktop.hidden=!model.execution || !host.openDesktopAccountMenu;
-      const native=model.profiles.find(p=>p.id===model.desktopId);
-      settings.textContent=native?"桌面设置 · "+Array.from(native.name).slice(0,12).join(""):"桌面账号与设置";
+      // The selection follows execution. The two native commands still
+      // belong to the signed-in desktop session, independently of selection.
+      const selected=model.profiles.find(p=>p.id===model.currentId);
+      selectedIdentity.replaceChildren();
+      selectedIdentity.title=selected?"已选执行账号 · "+selected.name:"未选择执行账号";
+      if(selected){
+        avatar(selectedIdentity,selected);
+        element("small",selectedIdentity,"",selectionLabel());
+        element("bdi",selectedIdentity,"",selected.name);
+      }else selectedIdentity.textContent="未选择执行账号";
+      for(const button of [settings,desktopUsage]){
+        button.title="打开桌面登录账号的"+(button===settings?"设置":"用量")+"，不会切换执行账号";
+        button.setAttribute("aria-label",button.title);
+      }
       limits.hidden=!model.execution && (model.canSwitch || model.profiles.length<=1);
       if(model.execution){
         const r=route();
         limits.textContent=!model.profiles.length?"尚无执行账号，请添加账号。":
           !model.currentId?"请选择执行账号后再发送消息。":
-          model.legacyReset?"后台待更新。完全退出后从 AIYOUcodex 启动，可查看各账号重置详情。":
+          model.legacyReset?"旧后台仅显示上次核对的重置数据。请完全退出 ChatGPT，再从 AIYOUcodex 启动以刷新并使用重置。":
           !model.routing?.version?"切换仅对新一轮生效。请完全退出 ChatGPT，从 AIYOUcodex 重启以启用模型联动。":
           model.pickerFailed?"模型列表未刷新，请点击上方刷新重试。":
           r?.external?"本轮使用独立配置的 DeepSeek。所选账号用于 GPT。":
