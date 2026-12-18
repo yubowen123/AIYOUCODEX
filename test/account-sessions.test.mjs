@@ -16,10 +16,20 @@ function fixture(supportsChatgptAccountSwitching=true){
     {sessionId:"login-b",userId:"person-b",email:"B@example.test",selectedWorkspaceAccountId:"b",workspaces:[{accountId:"b"}]}
   ];
   const state={sessions:providers,activeSessionId:"login-a",supportsChatgptAccountSwitching};
-  const document={hidden:false,createElement:()=>({click(){calls.push(["authorization"]);}})};
+  state.addUrl="https://auth.openai.com/oauth/authorize?state=fixture%3D&scope=openid+profile";
+  window.__codexConversationPreviewInjection__={};
+  window.__AIYOUCODEX_ACCOUNT_AUTHORIZATION__=raw=>{
+    const {requestId,url,isolated}=JSON.parse(raw);
+    state.isolated=isolated;
+    calls.push(["external",url]);
+    const reply=window.__codexConversationPreviewInjection__.resolveAccountAuthorization;
+    reply({requestId:"stale",ok:false});
+    reply({requestId,ok:!state.openFailed,data:{opened:!state.openFailed,isolated}});
+  };
+  const document={hidden:false,createElement(){calls.push(["embedded"]);throw Error("no webview");}};
   const fakeTimers=new Map();
   vm.runInNewContext(adapter,{window,document,localStorage,TextEncoder,crypto:webcrypto,URL,Date:class extends Date {static now(){return now;}},
-    setInterval:(fn,ms)=>{fakeTimers.set(ms,fn);return ms;},clearInterval:ms=>fakeTimers.delete(ms),setTimeout});
+    setInterval:(fn,ms)=>{fakeTimers.set(ms,fn);return ms;},clearInterval:ms=>fakeTimers.delete(ms),setTimeout,clearTimeout});
   const api=window.__aiyouNativeAccounts__;
   const client={async sendRequest(method,params){
     calls.push([method,params]);
@@ -33,14 +43,19 @@ function fixture(supportsChatgptAccountSwitching=true){
       case "accountSession/switch":
         if(state.reject)throw Error("denied");
         state.activeSessionId=params.sessionId;return state;
-      case "accountSession/add":return {authUrl:"https://auth.openai.com/test",loginId:"pending-a"};
+      case "accountSession/add":return {authUrl:state.addUrl,loginId:"pending-a"};
+      case "account/login/cancel":return {};
+      case "aiyou/accounts/add":state.execution.adding=true;state.execution.version++;return {authUrl:state.addUrl};
+      case "aiyou/accounts/cancel":
+        assert.equal(params.expected,state.execution.version);
+        state.execution.adding=false;return {};
       case "account/rateLimits/read":return {accountId:key,rateLimits:{primary:{usedPercent:key==="a"?100:7,windowDurationMins:10080}}};
       case "account/logout":state.sessions=[];state.activeSessionId=null;return {};
       default:throw Error("unexpected operation");
     }
   }};
   const service=api.bind({connect:async()=>client,identity:()=>({name:"Alpha",email:"a@example.test",workspace:"a"}),sync:s=>snapshots.push(s),feedback:e=>errors.push(e)});
-  return {api,storage,calls,service,state,events,errors,fakeTimers,current:()=>snapshots.at(-1),advance:ms=>{now+=ms;}};
+  return {api,storage,calls,service,state,window,events,errors,fakeTimers,current:()=>snapshots.at(-1),advance:ms=>{now+=ms;}};
 }
 async function settle(f) {
   for(let i=0;i<1000;i++){
@@ -136,4 +151,94 @@ test("current desktop can save two users without exposing a rejected account swi
   assert.match(await f.service.action("add",null,model.version),/上限/);
   assert.ok(!f.calls.some(c=>["accountSession/switch","accountSession/add","account/logout"].includes(c[0])));
   f.service.destroy();
+});
+
+for(const mode of ["native","execution"])test(mode+" authorization uses the OS browser once and preserves the original login",async t=>{
+  const f=fixture();
+  t.after(()=>f.service.destroy());
+  const model=await settle(f);
+  if(mode==="execution"){
+    f.state.execution={execution:true,version:7,currentId:model.currentId,profiles:model.profiles,canSwitch:true,max:4};
+    await f.service.action("refresh",null,model.version);
+  }
+  const add=()=>f.service.action("add",null,f.current().version);
+  const cancel=()=>f.service.action("cancel",null,f.current().version);
+  const open=f.window.__AIYOUCODEX_ACCOUNT_AUTHORIZATION__;
+  delete f.window.__AIYOUCODEX_ACCOUNT_AUTHORIZATION__;
+  assert.match(await add(),/尚未连接/);
+  assert.ok(!f.calls.some(([op])=>op.endsWith("/add")));
+  f.window.__AIYOUCODEX_ACCOUNT_AUTHORIZATION__=open;
+  assert.match(await add(),/系统默认浏览器中完成/);
+  assert.equal(f.service.adding(),true);
+  await add();
+  assert.deepEqual(f.calls.filter(([op])=>op==="external"),[["external",f.state.addUrl]]);
+  await cancel();
+  assert.equal(f.service.adding(),false);
+  f.state.openFailed=true;
+  assert.match(await add(),/重试|取消添加/);
+  if(f.service.adding())await cancel();
+  assert.equal(f.service.adding(),false);
+  f.state.addUrl="https://auth.openai.com.invalid/oauth/authorize?state=fixture";
+  assert.match(await add(),/重试|取消添加/);
+  assert.equal(f.calls.filter(([op])=>op==="external").length,2);
+  assert.ok(!f.calls.some(([op])=>op==="embedded"||op.endsWith("/switch")||op.endsWith("/logout")));
+  assert.ok(!JSON.stringify([...f.storage]).includes("authorize?"));
+  assert.equal(f.current().currentId,model.currentId);
+});
+
+for(const mode of ["native","execution"])test(mode+" retry cancels only the pending attempt and opens a fresh URL once",async t=>{
+  const f=fixture();
+  t.after(()=>f.service.destroy());
+  const model=await settle(f);
+  if(mode==="execution"){
+    f.state.execution={execution:true,version:3,currentId:model.currentId,profiles:model.profiles,canSwitch:true,max:4};
+    await f.service.action("refresh",null,model.version);
+  }
+  const act=op=>f.service.action(op,null,f.current().version);
+  const old=f.state.addUrl;
+  await act("add");
+  f.state.addUrl=old+"&attempt=2";
+  const retry=act("retry");
+  assert.match(await act("retry"),/等待/);
+  assert.match(await retry,/系统默认浏览器/);
+  assert.deepEqual(f.calls.filter(([op])=>op==="external").map(([,url])=>url),[old,f.state.addUrl]);
+  const cancellations=f.calls.filter(([op])=>op.endsWith("/cancel"));
+  assert.equal(cancellations.length,1);
+  if(mode==="native")assert.equal(cancellations[0][1].loginId,"pending-a");
+  assert.equal(f.current().currentId,model.currentId);
+  assert.ok(!f.calls.some(([op])=>op==="embedded"||op.endsWith("/switch")||op.endsWith("/logout")));
+  assert.equal(f.service.adding(),true);
+});
+test("native timeout releases its own callback and leaves existing accounts intact",async t=>{
+  const f=fixture();
+  t.after(()=>f.service.destroy());
+  const s=await settle(f);
+  await f.service.action("add",null,s.version);
+  f.advance(300001);
+  await f.fakeTimers.get(2500)();
+  assert.equal(f.service.adding(),false);
+  assert.equal(f.calls.find(([op])=>op==="account/login/cancel")[1].loginId,"pending-a");
+  assert.equal(f.current().currentId,s.currentId);
+});
+for(const mode of ["native","execution"])test(mode+" isolated authorization works before and during a pending request",async t=>{
+  const f=fixture();
+  t.after(()=>f.service.destroy());
+  const model=await settle(f);
+  if(mode==="execution"){
+    f.state.execution={execution:true,version:3,currentId:model.currentId,profiles:model.profiles,canSwitch:true,max:4};
+    await f.service.action("refresh",null,model.version);
+  }
+  const act=op=>f.service.action(op,null,f.current().version);
+  assert.match(await act("isolated"),/独立窗口/);
+  assert.equal(f.state.isolated,true);
+  await act("cancel");
+  assert.match(await act("add"),/系统默认浏览器/);
+  assert.equal(f.state.isolated,false);
+  f.state.addUrl+="&attempt=3";
+  assert.match(await act("isolatedRetry"),/独立窗口/);
+  assert.equal(f.state.isolated,true);
+  assert.equal(f.calls.filter(([op])=>op.endsWith("/cancel")).length,2);
+  assert.equal(f.calls.filter(([op])=>op==="external").at(-1)[1],f.state.addUrl);
+  assert.equal(f.current().currentId,model.currentId);
+  assert.ok(!f.calls.some(([op])=>op==="embedded"||op.endsWith("/switch")||op.endsWith("/logout")));
 });

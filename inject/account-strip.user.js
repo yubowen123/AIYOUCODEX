@@ -20,7 +20,7 @@
       ".heading,.row,.info,.actions{display:flex;align-items:center;gap:9px} .heading{margin:0 4px 8px;font-weight:600;font-size:13px} .heading small{font-weight:400;color:var(--muted)} .heading button{margin-left:auto;gap:4px;color:var(--muted);font-weight:400;font-size:11px;height:24px;padding:0 6px}",
       ".row{padding:11px 8px;border:1px solid transparent;border-radius:11px;margin:2px 0} .row[data-current=true]{background:color-mix(in srgb,var(--accent) 6%,transparent)} .row[data-highlight=true]{border-color:var(--edge);background-color:color-mix(in srgb,var(--ink) 6%,transparent)}",
       ".body{flex:1;min-width:0} .info{justify-content:space-between;gap:5px} .name{font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} .pct{white-space:nowrap;font-size:11px;font-weight:600} .stamp,.hint{font-size:11px;color:var(--muted)} .meter{height:4px;overflow:hidden;background:color-mix(in srgb,var(--muted) 20%,transparent);border-radius:3px;margin:6px 0 4px} .meter i{display:block;height:100%;background:var(--accent);border-radius:3px}",
-      ".rowBtns{display:grid;gap:3px}.exit{font-size:11px;color:var(--muted);height:21px}.exit:hover{color:#ec6654!important}.choose{font-size:12px;border-color:var(--edge);height:28px;width:48px;flex:none} .choose[aria-current=true]{background:none;border-color:transparent;color:var(--muted)} .actions{border-top:1px solid var(--edge);margin-top:6px;padding:9px 2px 0;justify-content:space-between} .actions button{height:30px;font-weight:600;padding:0 7px} button:hover:not(:disabled){color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--surface));border-color:var(--edge)} .notice{padding:6px;font-size:12px;color:var(--ink)}"
+      ".rowBtns{display:grid;gap:3px}.exit{font-size:11px;color:var(--muted);height:21px}.exit:hover{color:#ec6654!important}.choose{font-size:12px;border-color:var(--edge);height:28px;width:48px;flex:none} .choose[aria-current=true]{background:none;border-color:transparent;color:var(--muted)} .actions{flex-wrap:wrap;border-top:1px solid var(--edge);margin-top:6px;padding:9px 2px 0;justify-content:space-between} .actions button{height:30px;font-weight:600;padding:0 7px} button:hover:not(:disabled){color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--surface));border-color:var(--edge)} .notice{padding:6px;font-size:12px;color:var(--ink)}"
     ].join("\n");
     shadow.append(style);
     function element(tag, parent, className="", text="") {
@@ -46,6 +46,11 @@
     const limits = element("div",panel,"notice hint","执行服务未连接。更新后请完全退出 ChatGPT，再从 AIYOUcodex 启动一次。");
     const foot = element("div",panel,"actions");
     const add = element("button",foot,"","＋ 添加账号");
+    const retry = element("button",foot,"","重新授权");
+    retry.title="作废本次请求并在系统浏览器中打开新的授权页";
+    retry.hidden=true;
+    const isolated = element("button",foot,"","独立窗口授权");
+    isolated.title="登录会话失效时，结束未完成的请求并在临时浏览器窗口重新授权。已有账号不受影响。";
     const cancel = element("button",foot,"","取消添加");
     cancel.hidden=true;
     const desktop=element("div",panel,"actions");
@@ -104,7 +109,7 @@
       if(anchor && !fromRail && !pending){hide();layout();}
       if (bar.hidden && !anchor) return;
       if(panel.hidden && !pending) {
-        feedback("");
+        feedback(service?.adding()?"请在最新打开的浏览器页面继续。若提示无法启动登录，请点「独立窗口授权」。":"");
         if(model?.routing?.version>=2)service?.inspect();
       }
       highlight=id;
@@ -126,15 +131,16 @@
       if(pending || !model) return;
       show(id,!!anchor);
       pending=true;
-      feedback(({refresh:"正在刷新…",add:"正在请求官方授权…",switch:"正在切换账号…",logout:"正在退出…",cancel:"正在取消…"})[action]);
+      feedback(({refresh:"正在刷新…",add:"正在请求官方授权…",retry:"正在重新请求授权…",isolated:"正在打开独立窗口…",isolatedRetry:"正在重新申请独立授权…",switch:"正在切换账号…",logout:"正在退出…",cancel:"正在取消…"})[action]);
       try {
         const message=await service.action(action,id,model.version);
         feedback(message);
         if(!message && (action==="switch" || action==="logout")) hide();
       } finally {
         pending=false;
-        cancel.hidden=!service.adding();
+        retry.hidden=cancel.hidden=!service.adding();
         add.hidden=service.adding() || !model || model.profiles.length>=model.max;
+        isolated.hidden=cancel.hidden && add.hidden;
       }
     }
     function positionRailPanel(){
@@ -230,8 +236,9 @@
           model.unavailable?"部分账号暂时无法连接，请刷新。":
           "GPT 模型随所选账号更新，原对话和分区保留。";
       }
-      cancel.hidden=!service?.adding();
+      retry.hidden=cancel.hidden=!service?.adding();
       add.hidden=!cancel.hidden || model.profiles.length>=model.max;
+      isolated.hidden=cancel.hidden && add.hidden;
       refresh.disabled=model.profiles.some(p=>p.refreshing);
       refresh.textContent=refresh.disabled ? "正在刷新…" : "↻  刷新额度";
       list.replaceChildren();
@@ -442,6 +449,8 @@
     on(refresh,"click",()=>request("refresh"));
     on(dismiss,"click",()=>{confirm.hidden=true;confirming=null;});
     on(leaveAccount,"click",()=>{if(confirming && confirming.version===model?.version)void request("logout",confirming.id);confirm.hidden=true;confirming=null;});
+    on(isolated,"click",()=>request(cancel.hidden?"isolated":"isolatedRetry"));
+    on(retry,"click",()=>request("retry"));
     on(cancel,"click",()=>request("cancel"));
     document.body.append(mount);
     window.__aiyouAccountStrip__={destroy,renderRail,showRail};

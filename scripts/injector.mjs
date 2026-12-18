@@ -23,6 +23,7 @@ import {
 } from "../lib/injector-state.mjs";
 import { createDesktopAppRuntime } from "../lib/desktop-runtime.mjs";
 import { createAppLifecycleController, APP_LIFECYCLE_BINDING } from "../lib/app-lifecycle.mjs";
+import { openAccountAuthorization } from "../lib/account-authorization.mjs";
 import { createDeepSeekSettingsController } from "../lib/deepseek-settings.mjs";
 import { readActiveTaskThreads } from "../lib/taskboard-status.mjs";
 import { isHostReplyIdle } from "../lib/host-reply-state.mjs";
@@ -173,6 +174,7 @@ async function disposeRendererSession(session, { destroy = false, disable = fals
   session.openChatCutBridge?.dispose();
   session.appLifecycleBridge?.dispose();
   session.enhancementBridge?.dispose();
+  session.accountAuthorizationBridge?.dispose();
   session.deepSeekSettingsBridge?.dispose();
   session.client.close();
   session.deliveredHistoryKey = "";
@@ -204,6 +206,12 @@ async function attachTarget(target) {
   const enhancementBridge = new EfficiencyBridge(enhancementController, {
     binding: "__AIYOUCODEX_ENHANCEMENT_REQUEST__", resolver: "resolveEnhancementRequest",
     publicErrorCodes: ["ENHANCEMENT_ERROR"], fallbackError: "关闭插件未完成，请重试。",
+  });
+  const accountAuthorizationBridge = new EfficiencyBridge({
+    request: ({url, isolated}) => openAccountAuthorization(url, {isolated: isolated === true}),
+  }, {
+    binding: "__AIYOUCODEX_ACCOUNT_AUTHORIZATION__", resolver: "resolveAccountAuthorization",
+    fallbackError: "未能打开系统默认浏览器。",
   });
   const deepSeekSettingsBridge = new EfficiencyBridge(deepSeekSettingsController, {
     binding: "__AIYOUCODEX_DEEPSEEK_SETTINGS_REQUEST__", resolver: "resolveDeepSeekSettingsRequest",
@@ -301,6 +309,8 @@ async function attachTarget(target) {
     rendererPhase = "appLifecycleBridge";
     await appLifecycleBridge.install(client);
     await enhancementBridge.install(client);
+    rendererPhase = "accountAuthorizationBridge";
+    await accountAuthorizationBridge.install(client);
     rendererPhase = "deepSeekSettingsBridge";
     await deepSeekSettingsBridge.install(client);
     rendererPhase = "bridge-ready";
@@ -325,6 +335,7 @@ async function attachTarget(target) {
       openChatCutBridge,
       appLifecycleBridge,
       enhancementBridge,
+      accountAuthorizationBridge,
       deepSeekSettingsBridge,
       registeredScriptIdentifier: registered,
       deliveredHistoryKey: "",
@@ -343,6 +354,7 @@ async function attachTarget(target) {
     efficiencyBridge.dispose();
     appLifecycleBridge.dispose();
     enhancementBridge.dispose();
+    accountAuthorizationBridge.dispose();
     deepSeekSettingsBridge.dispose();
     layaSearchBridge.dispose();
     skillOrganizationBridge.dispose();
@@ -429,6 +441,7 @@ async function reconcileTargets() {
           await session.layaSearchBridge.install(session.client);
           await session.appLifecycleBridge.install(session.client);
           await session.enhancementBridge.install(session.client);
+          await session.accountAuthorizationBridge.install(session.client);
           await session.deepSeekSettingsBridge.install(session.client);
           session.bridgeDocumentEpoch = session.documentEpoch;
         }

@@ -179,3 +179,27 @@ test('late catalog for previous selection is discarded and lost workers cannot f
   await assert.rejects(f.turn(),/执行账号/);
   assert.ok(!f.log.some(([,op])=>op==='turn/start'));
 });
+
+test("expired authorization releases its listener, rejects stale cancellation and preserves saved logins", async t=>{
+  t.mock.timers.enable({apis:["Date"],now:10000});
+  const f=fixture(), s=await f.list();
+  await f.act("add",s);
+  const first=await f.list();
+  const worker=f.workers.get("extra"), old=worker.call, cancelled=[];
+  worker.call=async (op,params)=>{
+    if(op==="account/login/cancel"){cancelled.push(params.loginId);return {};}
+    if(op==="account/login/start")return {loginId:"next",authUrl:"https://auth.openai.com/oauth/authorize?attempt=2"};
+    return old(op,params);
+  };
+  t.mock.timers.tick(300001);
+  const expired=await f.list();
+  assert.equal(expired.adding,false);
+  assert.match(expired.message,/超时/);
+  await f.act("add",expired);
+  await assert.rejects(f.act("cancel",first));
+  const next=await f.list();
+  assert.equal(next.adding,true);
+  assert.equal(next.currentId,s.currentId);
+  assert.deepEqual(cancelled,["only-once"]);
+  assert.ok(!f.log.some(([,op])=>op==="account/logout"));
+});

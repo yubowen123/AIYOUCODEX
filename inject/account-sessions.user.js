@@ -260,49 +260,88 @@
       }
       return "尚未确认切换，已保留原页面。";
     }
-    async function addAccount() {
+    // The host intercepts target=_blank and opens its embedded webview.
+    // Deliver the one-time URL only to the local OS launcher. Never persist it.
+    const host=window.__codexConversationPreviewInjection__;
+    let opening;
+    function resolveAccountAuthorization(reply) {
+      if(!opening || opening.id!==reply?.requestId)return;
+      const {finish,timer,isolated}=opening;
+      opening=null;
+      clearTimeout(timer);
+      finish(reply.ok===true && reply.data?.opened===true && (!isolated || reply.data.isolated===true));
+    }
+    if(host)host.resolveAccountAuthorization=resolveAccountAuthorization;
+    const browserReady=()=>!disposed && host?.resolveAccountAuthorization===resolveAccountAuthorization &&
+      typeof window.__AIYOUCODEX_ACCOUNT_AUTHORIZATION__==="function";
+    const notConnected="外部浏览器服务尚未连接，请稍后重试。";
+    const failedOpen="未能打开系统默认浏览器，请检查浏览器设置后重试。";
+    const stillPending="未确认浏览器已打开。请点「重新授权」重试，或「取消添加」。";
+    async function openAuthorization(raw,isolated) {
+      if(!browserReady() || typeof raw!=="string" || opening)return false;
+      try{
+        const url=new URL(raw);
+        if(url.origin!=="https://auth.openai.com" || url.username || url.password ||
+           url.pathname!=="/oauth/authorize" || !url.search || url.hash)return false;
+        const requestId=crypto.randomUUID();
+        return await new Promise(finish=>{
+          const timer=setTimeout(()=>resolveAccountAuthorization({requestId}),12000);
+          opening={id:requestId,finish,timer,isolated};
+          try{window.__AIYOUCODEX_ACCOUNT_AUTHORIZATION__(JSON.stringify({requestId,url:raw,isolated}));}
+          catch{resolveAccountAuthorization({requestId});}
+        });
+      }catch{return false;}
+    }
+    const privateHint="请只在新开的独立窗口完成授权，结束后关闭该窗口。";
+    const privateFailed="独立窗口未打开。请检查浏览器安装情况，或改用普通授权。";
+    async function addAccount(isolated) {
       if(adding) return "已有登录请求，请先完成或取消。";
       if(accounts.size>=model.max) return "已达到当前版本的账号上限。";
       const before=await list();
       if(activeSession(before)!==accounts.get(activeId)?.sessionId) return "当前账号已变化，请重试。";
       if(uniqueAccounts(before).length>=model.max) return "已达到当前版本的账号上限。";
       const response=await send("accountSession/add",{switchToAddedAccount:false});
-      const url=new URL(response.authUrl);
-      if(!response.loginId || url.origin!=="https://auth.openai.com" || url.username || url.password) return "官方登录入口暂不可用。";
+      if(!response?.loginId)return "官方登录入口暂不可用。";
       adding={id:response.loginId,start:Date.now(),count:uniqueAccounts(before).length,seen:before.sessions.map(s=>s.sessionId+"|"+s.lastUsedAt).sort().join(",")};
-      const link=document.createElement("a");
-      link.href=url.href;
-      link.target="_blank";
-      link.rel="noopener noreferrer";
-      link.click();
-      loginTimer=setInterval(checkLogin,2500);
-      return "请在官方授权页选择其他账号，重复账号不会添加。";
+      const opened=await openAuthorization(response.authUrl,isolated);
+      if(!opened){
+        try{
+          await send("account/login/cancel",{loginId:response.loginId});
+          adding=null;
+          return isolated?privateFailed:failedOpen;
+        }catch{ /* Keep the pending request cancellable. */ }
+      }
+      if(!disposed)loginTimer=setInterval(checkLogin,2500);
+      return opened?(isolated?privateHint:"请在系统默认浏览器中完成官方授权，重复账号不会添加。"):stillPending;
     }
     async function checkLogin(){
-      if(!adding || disposed || changing) return;
+      if(!adding || adding.expiring || disposed || changing) return;
       const pending=adding;
       try {
         const result=await list();
-        if(adding!==pending)return;
+        if(adding!==pending || pending.expiring || disposed || changing)return;
         const after=result.sessions.map(s=>s.sessionId+"|"+s.lastUsedAt).sort().join(",");
         if(after===pending.seen && Date.now()-pending.start<300000)return;
+        if(after===pending.seen){
+          pending.expiring=true;
+          try{await send("account/login/cancel",{loginId:pending.id});}catch{}
+          if(adding!==pending || disposed)return;
+        }
         clearInterval(loginTimer);
+        loginTimer=null;
         adding=null;
         await refresh();
-        feedback(after===pending.seen?"授权未完成，请重试。":uniqueAccounts(result).length<=pending.count?"该账号已登录，未重复添加。":"账号已添加，可直接切换。");
+        feedback(after===pending.seen?"本次授权已超时，请点「添加账号」重新开始。":uniqueAccounts(result).length<=pending.count?"该账号已登录，未重复添加。":"账号已添加，可直接切换。");
       } catch {}
     }
-    async function perform(type,id){
+    async function perform(type,id,isolated=false){
       const result=await exec(type,{id,expected:revision});
       if(type==="add"){
-        const url=new URL(result.authUrl);
-        if(url.origin!=="https://auth.openai.com" || url.username || url.password)return "官方登录入口不可用。";
-        const link=document.createElement("a");
-        link.href=url.href;
-        link.target="_blank";
-        link.rel="noopener noreferrer";
-        link.click();
-        return "首次使用请在官方页面授权。";
+        if(await openAuthorization(result?.authUrl,isolated))return isolated?privateHint:"请在系统默认浏览器中完成官方授权。";
+        // Allocating the worker can change the registry revision. Keep the
+        // pending request visible until the user cancels with the latest revision.
+        adding=true;
+        return isolated?privateFailed+" 请先取消添加。":stillPending;
       }
       if(type==="switch" && result.currentId!==id)return "未能确认执行账号，请刷新。";
       if(type==="logout" && result.removed!==id)return "尚未确认退出，请刷新。";
@@ -316,8 +355,29 @@
         if(!client)await connectHost();
         if(expected!==version) return "账号已变化，请重试。";
         if(type==="refresh"){await refresh(true);return "";}
+        const isolated=type==="isolated" || type==="isolatedRetry";
+        if(isolated)type=type==="isolatedRetry"?"retry":"add";
+        if((type==="add" || type==="retry") && !browserReady())return notConnected;
+        if(type==="add" && adding)return "请在新打开的浏览器页面继续。若登录失败，请点「独立窗口授权」。";
+        if(type==="retry"){
+          if(!adding || adding.expiring)return "本次授权已结束，请刷新账号列表。";
+          const priorId=activeId, previous=model.profiles.map(p=>p.id).join(",");
+          const wasExecution=execution;
+          if(execution){
+            await perform("cancel");
+          }else{
+            await send("account/login/cancel",{loginId:adding.id});
+            clearInterval(loginTimer);loginTimer=null;adding=null;
+          }
+          await refresh();
+          if(disposed || !client || adding || wasExecution!==execution || !model ||
+             activeId!==priorId || previous!==model.profiles.map(p=>p.id).join(","))
+            return "账号状态已变化，请检查账号列表后重试。";
+          if(!browserReady())return notConnected;
+          type="add";
+        }
         if(execution){
-          const result=await perform(type,id);
+          const result=await perform(type,id,isolated);
           await refresh();
           if(type==="switch" && activeId!==id)return "未确认切换，请刷新后核对当前账号。";
           if(type==="switch" && model.pickerFailed)return "已选账号，模型列表刷新失败，请点刷新重试。";
@@ -326,11 +386,11 @@
           return result;
         }
         if(type==="switch")return await switchTo(id);
-        if(type==="add")return await addAccount();
+        if(type==="add")return await addAccount(isolated);
         if(type==="cancel" && adding){
           const {id:loginId}=adding;
-          clearInterval(loginTimer);adding=null;
           await send("account/login/cancel",{loginId});
+          clearInterval(loginTimer);loginTimer=null;adding=null;
           return "已取消本次添加。";
         }
         if(type==="logout")return "当前桌面服务不支持单独退出，请启用执行账号。";
@@ -350,6 +410,8 @@
     void refresh();
     return {action,adding:()=>!!adding,inspect:tick,destroy(){
       disposed=true;clearInterval(timer);clearInterval(loginTimer);
+      if(opening)resolveAccountAuthorization({requestId:opening.id});
+      if(host?.resolveAccountAuthorization===resolveAccountAuthorization)delete host.resolveAccountAuthorization;
       window.removeEventListener("focus",tick);
       document.removeEventListener?.("visibilitychange",tick);
     }};
