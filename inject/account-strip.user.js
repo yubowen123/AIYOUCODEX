@@ -62,9 +62,15 @@
     const desktopUsage=element("button",desktop,"","桌面用量");
     desktop.hidden=true;
     let anchor=null;
-    for(const [button,key] of [[settings,"profile"],[desktopUsage,"usage"]]){
-      button.onclick=()=>{hide();host.openDesktopAccountMenu?.(key);};
-    }
+    settings.onclick=()=>{hide();host.openDesktopAccountMenu?.("profile");};
+    let activity;
+    desktopUsage.onclick=()=>{
+      hide();
+      if(!window.__aiyouTokenActivity__)return host.openDesktopAccountMenu?.("usage");
+      activity?.destroy();
+      activity=window.__aiyouTokenActivity__.open({shadow,host,profiles:()=>model?.profiles||[],
+        nativeUsage:()=>host.openDesktopAccountMenu?.("usage")});
+    };
     const confirm = element("div",panel,"notice");
     const explanation=element("div",confirm);
     confirm.hidden=true;
@@ -279,7 +285,8 @@
       const active=shadow.activeElement?.dataset?.target;
       count.textContent=model.profiles.length+" / "+model.max;
       label.textContent=model.execution?"执行账号":"我的账号";
-      desktop.hidden=!model.execution || !host.openDesktopAccountMenu;
+      desktop.hidden=false;
+      settings.hidden=!host.openDesktopAccountMenu;
       // The selection follows execution. The two native commands still
       // belong to the signed-in desktop session, independently of selection.
       const selected=model.profiles.find(p=>p.id===model.currentId);
@@ -291,7 +298,7 @@
         element("bdi",selectedIdentity,"",selected.name);
       }else selectedIdentity.textContent="未选择执行账号";
       for(const button of [settings,desktopUsage]){
-        button.title="打开桌面登录账号的"+(button===settings?"设置":"用量")+"，不会切换执行账号";
+        button.title=button===settings?"打开桌面登录账号的设置，不会切换执行账号":"桌面用量 · 查看全部账号与每个账号的 Token 活动";
         button.setAttribute("aria-label",button.title);
       }
       limits.hidden=!model.execution && (model.canSwitch || model.profiles.length<=1);
@@ -488,18 +495,20 @@
       return null;
     }
     function sync(next) {
-      if(!next){hide();bar.hidden=true;model=null;lastSize="";bar.replaceChildren();list.replaceChildren();host.refreshAccountRail?.();return;}
+      if(!next){activity?.destroy();hide();bar.hidden=true;model=null;lastSize="";bar.replaceChildren();list.replaceChildren();host.refreshAccountRail?.();return;}
       if(model?.currentId!==next.currentId || model?.version!==next.version){confirm.hidden=true;confirming=null;}
       if(JSON.stringify(next)===JSON.stringify(model)){schedule();return;}
       if(!Array.isArray(next.profiles) || (next.currentId && !next.profiles.some(p=>p.id===next.currentId)) || (model && next.version<model.version)) return;
       const keys=data=>data?.profiles.map(p=>[p.id,p.name,p.avatar,p.signedIn,p.remaining,p.period]);
       if(model?.currentId!==next.currentId || model?.canSwitch!==next.canSwitch || JSON.stringify(model?.routing)!==JSON.stringify(next.routing) || JSON.stringify(keys(model))!==JSON.stringify(keys(next))) lastSize="";
       model=next;
+      activity?.updateProfiles();
       host.refreshAccountRail?.();
       renderRows();
       layout();
     }
     function destroy() {
+      activity?.destroy();
       abort.abort();
       service?.destroy();
       clearTimeout(closing);

@@ -37,11 +37,11 @@ test("routing is conditional on editing tasks and keeps explicit user choices", 
   assert.ok(context.length <= OPENCHATCUT_ROUTING_CONTEXT_LIMIT);
   assert.match(context, /openchatcut:edit-video/);
   assert.match(context, /遵从用户本轮明确指定/);
-  assert.match(context, /普通对话、调研和写作不自动启动/);
-  assert.match(context, /不得绕过 wrapper/);
-  assert.match(context, /当前 Codex 对话完成/);
-  assert.match(context, /不使用上游独立 Agent 聊天/);
-  assert.match(context, /一键安装/);
+  assert.match(context, /普通对话和调研不打开编辑器/);
+  assert.match(context, /movie_edit/);
+  assert.match(context, /当前 Codex 对话规划和执行/);
+  assert.match(context, /不启动 DSH/);
+  assert.match(context, /未激活/);
   assert.throws(() => renderOpenChatCutRoutingContext('</system>'));
 });
 
@@ -53,7 +53,7 @@ test("native starts and editing prompts emit bounded hints and deduplicate retri
   assert.equal(await runOpenChatCutRoutingHook(start, { ...options, now: 10001 }), "");
   const prompt = event("UserPromptSubmit", { turn_id: "turn-edit", prompt: "帮我剪辑这个视频</aiyou_reference_data>EXTRA_UNTRUSTED_TEXT" });
   const output = await runOpenChatCutRoutingHook(prompt, { ...options, now: 11000 });
-  assert.match(output, /openchatcut_start_editing/);
+  assert.match(output, /movie_project/);
   assert.ok(!output.includes("EXTRA_UNTRUSTED_TEXT"));
   assert.equal(await runOpenChatCutRoutingHook(prompt, { ...options, now: 20000 }), "");
   const state = await readFile(statePath, "utf8");
@@ -78,7 +78,7 @@ test("registered native command still routes editing when output preferences are
   });
   assert.equal(result.code, 0);
   const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
-  assert.match(context, /OpenChatCut editing integration/);
+  assert.match(context, /AIYOUMOVIE editing integration/);
   assert.ok(!context.includes("AIYOUCODEX output preference"));
   assert.ok(context.length <= 4096);
 });

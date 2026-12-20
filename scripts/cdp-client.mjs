@@ -157,6 +157,29 @@ export class CdpClient {
     });
   }
 
+  // Data belongs in CDP arguments, never in the source of a new compiled
+  // script per refresh. Resolve only the top document and release its handle.
+  async deliverSidebar(method, payload, metadata = null) {
+    if (!["setConversationHistory", "setSnapshot"].includes(method)) throw new Error("Unsupported sidebar operation");
+    const { result } = await this.send("Runtime.evaluate", {
+      expression: "window.__codexConversationPreviewInjection__", returnByValue: false,
+    });
+    const objectId = result?.objectId;
+    if (!objectId) throw new Error("Sidebar renderer unavailable");
+    try {
+      const reply = await this.send("Runtime.callFunctionOn", {
+        objectId,
+        functionDeclaration: "function(method, data, meta) { return this[method](data, meta); }",
+        arguments: [{value: method}, {value: payload}, {value: metadata}],
+        returnByValue: true,
+      });
+      if (reply.exceptionDetails) throw new Error("Sidebar update rejected");
+      return reply.result?.value;
+    } finally {
+      await this.send("Runtime.releaseObject", { objectId }).catch(() => {});
+    }
+  }
+
   async evaluate(expression, { awaitPromise = true } = {}) {
     const result = await this.send("Runtime.evaluate", {
       expression,
@@ -177,6 +200,20 @@ export class CdpClient {
       listeners.delete(listener);
       if (listeners.size === 0) this.listeners.delete(method);
     };
+  }
+
+  async prepareThemeMedia(root) {
+    const {serveThemeMedia}=await import('../lib/theme-media.mjs');
+    const media=new CdpClient(this.url);
+    try {
+      await media.connect();
+      await serveThemeMedia(media,root);
+      if(this.socket?.readyState!==1)throw Error('Renderer disconnected');
+      this.socket.addEventListener('close',()=>media.close(),{once:true});
+      // If the private media transport drops, let the normal supervisor
+      // reattach this renderer and restore all request handlers together.
+      media.socket.addEventListener('close',()=>this.close(),{once:true});
+    } catch(error){media.close();throw error;}
   }
 
   close() {

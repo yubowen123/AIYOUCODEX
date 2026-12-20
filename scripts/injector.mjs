@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createMovieWorkspace } from "../lib/movie-workspace.mjs";
 import { modelAdapterEnabled } from '../lib/model-adapter-enabled.mjs';
 import { PREPARE_NATIVE_STARTUP } from '../lib/native-startup.mjs';
 import { WINDOW_TEARDOWN_EXPRESSION } from '../lib/enhancement-state.mjs';
@@ -41,8 +42,6 @@ import { createAgentWorkspace, AGENT_BINDING } from "../lib/agent-workspace.mjs"
 import { createLayaSearchController, LocalLayaRuntime, LAYA_SEARCH_BINDING } from "../lib/laya-search.mjs";
 import { createLayaDocumentSearch } from "../lib/laya-document-search.mjs";
 import { createSkillSearchController } from "../lib/skill-search.mjs";
-import { createOpenChatCutController } from "../lib/openchatcut-controller.mjs";
-import { createOpenChatCutInstaller } from "../lib/openchatcut-install.mjs";
 import { registerRendererSource, evaluateRendererSource, removeRendererScripts } from "../lib/renderer-source.mjs";
 import { isEnhancementEnabled, createEnhancementController, guardEnhancementSource, ENHANCEMENT_TEARDOWN_EXPRESSION, ENHANCEMENT_RESUME_EXPRESSION } from "../lib/enhancement-state.mjs";
 
@@ -76,43 +75,6 @@ let stopped = false;
 let enhancementClosing = false;
 const enhancementController = createEnhancementController({ onDisabled: async () => { enhancementClosing = true; } });
 const sessions = new Map();
-const openChatCutController = createOpenChatCutController({ installer: createOpenChatCutInstaller() });
-let openChatCutOwnerTargetId = "";
-const openChatCutReady = openChatCutController.start().catch(error => {
-  process.stderr.write(`[openchatcut] local bridge unavailable: ${error.message}\n`);
-});
-let openChatCutEvents = Promise.resolve();
-openChatCutController.subscribe(value => {
-  openChatCutEvents = openChatCutEvents.then(async () => {
-    if (!sessions.size) return;
-    const editorEvent = Boolean(value.editorUrl || value.session?.editorUrl);
-    if (editorEvent && !sessions.has(openChatCutOwnerTargetId)) {
-      const candidates = [...sessions.values()];
-      const matches = await Promise.all(candidates.map(async session => {
-        const context = await readActiveConversationContext(session).catch(() => null);
-        return context?.threadId === value.threadId;
-      }));
-      openChatCutOwnerTargetId = candidates[matches.indexOf(true)]?.targetId
-        || persistentShortcutOwnerTargetId || candidates[0].targetId;
-    }
-    const targets = [...sessions.values()];
-    const dispatched = await Promise.allSettled(targets.map(async session => {
-      const event = { ...value };
-      if (editorEvent && session.targetId === openChatCutOwnerTargetId) {
-        event.editorUrl = await session.assetConsoleBridge.embedOpenChatCut(value.editorUrl || value.session?.editorUrl, value);
-        if (event.session) event.session = { ...event.session, editorUrl: event.editorUrl };
-      } else if (editorEvent) {
-        delete event.editorUrl;
-        event.session = event.session ? { ...event.session, editorUrl: undefined } : undefined;
-        event.autoOpen = false;
-      }
-      return session.client.evaluate(`window.__aiyouOpenChatCut__?.update?.(${JSON.stringify(event)})`);
-    }));
-    dispatched.forEach((result, index) => {
-      if (result.status === 'rejected') process.stderr.write(`[openchatcut] renderer ${targets[index].targetId} panel sync failed: ${result.reason?.message || 'unavailable'}\n`);
-    });
-  }).catch(error => process.stderr.write(`[openchatcut] panel sync failed: ${error.message}\n`));
-});
 const resetMonitorController = createResetMonitorController();
 const claudeController = createClaudeController({ repository,
   readSkills: (cwd) => readCachedSkillCatalog(cwd),
@@ -152,7 +114,7 @@ const assetConsoleOptions = {
 };
 
 function createAssetConsoleBridge() {
-  return new AssetConsoleBridge({ ...assetConsoleOptions, openChatCutStatus: context => openChatCutController.status(context) });
+  return new AssetConsoleBridge({ ...assetConsoleOptions });
 }
 
 async function disposeRendererSession(session, { destroy = false, disable = false } = {}) {
@@ -174,6 +136,7 @@ async function disposeRendererSession(session, { destroy = false, disable = fals
   session.openChatCutBridge?.dispose();
   session.appLifecycleBridge?.dispose();
   session.enhancementBridge?.dispose();
+  session.tokenActivityBridge?.dispose();
   session.accountAuthorizationBridge?.dispose();
   session.deepSeekSettingsBridge?.dispose();
   session.client.close();
@@ -207,6 +170,12 @@ async function attachTarget(target) {
     binding: "__AIYOUCODEX_ENHANCEMENT_REQUEST__", resolver: "resolveEnhancementRequest",
     publicErrorCodes: ["ENHANCEMENT_ERROR"], fallbackError: "关闭插件未完成，请重试。",
   });
+  const tokenActivityBridge = new EfficiencyBridge({
+    request: async ({refresh}) => (await import('../lib/token-activity.mjs')).readTokenActivity({refresh:refresh===true}),
+  }, {
+    binding: "__AIYOU_TOKEN_ACTIVITY__", resolver: "resolveTokenActivity",
+    fallbackError: "暂时无法读取本机 Token 活动。",
+  });
   const accountAuthorizationBridge = new EfficiencyBridge({
     request: ({url, isolated}) => openAccountAuthorization(url, {isolated: isolated === true}),
   }, {
@@ -237,21 +206,11 @@ async function attachTarget(target) {
     resolver: "resolveResetMonitorRequest", publicErrorCodes: ["RESET_MONITOR_ERROR"], fallbackError: "监控设置未确认生效，请刷新核对。" });
   const claudeBridge = new EfficiencyBridge(claudeController, { binding: CLAUDE_BINDING,
     resolver: "resolveClaudeRequest", publicErrorCodes: ["CLAUDE_ERROR"], actionPayloadLimits: { "persona-save": 750000 }, fallbackError: "Claude 操作未确认完成；请核对本机连接，输入已保留。" });
-  const openChatCutBridge = new EfficiencyBridge({ request: async payload => {
-    await openChatCutReady;
-    const active = await readActiveConversationContext({ client });
-    if (["open", "start-editing"].includes(payload.action)) {
-      if (!active?.threadId || payload.threadId !== active.threadId) throw Object.assign(new Error("当前对话已变化，请重新打开剪辑工具。"), { code: "OPENCHATCUT_ERROR" });
-      openChatCutOwnerTargetId = target.id;
-    }
-    const result = await openChatCutController.handle(payload, active);
-    if (result?.editorUrl || result?.session?.editorUrl) {
-      const editorUrl = await assetConsoleBridge.embedOpenChatCut(result.editorUrl || result.session?.editorUrl, result);
-      return { ...result, editorUrl, ...(result.session ? { session: { ...result.session, editorUrl } } : {}) };
-    }
-    return result;
-  } }, { binding: "__AIYOUCODEX_OPENCHATCUT_REQUEST__", resolver: "resolveOpenChatCutRequest",
-    publicErrorCodes: ["OPENCHATCUT_ERROR", "OPENCHATCUT_INSTALL_REQUIRED", "OPENCHATCUT_INSTALL_UNSUPPORTED", "OPENCHATCUT_THREAD_REQUIRED", "OPENCHATCUT_TARGET_CHANGED", "OPENCHATCUT_EDITOR_NOT_READY", "OPENCHATCUT_BINDING_ERROR", "OPENCHATCUT_PROJECT_ERROR", "OPENCHATCUT_PROJECT_MISMATCH", "OPENCHATCUT_REVIEW_PENDING", "OPENCHATCUT_RECOVERY_REQUIRED", "OPENCHATCUT_STOPPING", "OPENCHATCUT_STOPPED", "OPENCHATCUT_STOP_FAILED", "OPENCHATCUT_BACKGROUND_RUNTIME_FAILED", "OPENCHATCUT_APP_EXITED", "OPENCHATCUT_LAUNCH_FAILED", "OPENCHATCUT_STARTUP_TIMEOUT"], fallbackError: "OpenChatCut 尚未确认连接，请刷新安装与连接状态。" });
+  const movieWorkspace=createMovieWorkspace(client,assetConsoleBridge);
+  const openChatCutBridge=new EfficiencyBridge(movieWorkspace,{binding:"__AIYOUCODEX_OPENCHATCUT_REQUEST__",resolver:"resolveOpenChatCutRequest",
+    fallbackError:"AIYOUMOVIE 工作区暂时无法连接。"});
+  const releaseMovie=openChatCutBridge.dispose.bind(openChatCutBridge);
+  openChatCutBridge.dispose=()=>{releaseMovie();return movieWorkspace.close()};
   try {
     // New-document registration must be enabled on this exact CDP connection.
     rendererPhase = "page-enable";
@@ -274,6 +233,9 @@ async function attachTarget(target) {
     rendererPhase = "renderer-health";
     const snapshot = await client.evaluate(RENDERER_HEALTH_EXPRESSION);
     rendererPhase = "new-document-register";
+    if(rendererSource.includes('https://aiyou-theme.invalid/')) {
+      await client.prepareThemeMedia?.(root).catch(()=>process.stderr.write('[theme] local media unavailable\n'));
+    }
     const registered = await registerRendererSource(client, rendererSource);
     // Reconnect to the same document without destroying its mounted/parked pages.
     rendererPhase = "source-evaluate";
@@ -311,6 +273,7 @@ async function attachTarget(target) {
     await enhancementBridge.install(client);
     rendererPhase = "accountAuthorizationBridge";
     await accountAuthorizationBridge.install(client);
+    await tokenActivityBridge.install(client).catch(() => {});
     rendererPhase = "deepSeekSettingsBridge";
     await deepSeekSettingsBridge.install(client);
     rendererPhase = "bridge-ready";
@@ -335,7 +298,7 @@ async function attachTarget(target) {
       openChatCutBridge,
       appLifecycleBridge,
       enhancementBridge,
-      accountAuthorizationBridge,
+      tokenActivityBridge, accountAuthorizationBridge,
       deepSeekSettingsBridge,
       registeredScriptIdentifier: registered,
       deliveredHistoryKey: "",
@@ -354,6 +317,7 @@ async function attachTarget(target) {
     efficiencyBridge.dispose();
     appLifecycleBridge.dispose();
     enhancementBridge.dispose();
+    tokenActivityBridge.dispose();
     accountAuthorizationBridge.dispose();
     deepSeekSettingsBridge.dispose();
     layaSearchBridge.dispose();
@@ -442,6 +406,7 @@ async function reconcileTargets() {
           await session.appLifecycleBridge.install(session.client);
           await session.enhancementBridge.install(session.client);
           await session.accountAuthorizationBridge.install(session.client);
+          await session.tokenActivityBridge?.install(session.client).catch(() => {});
           await session.deepSeekSettingsBridge.install(session.client);
           session.bridgeDocumentEpoch = session.documentEpoch;
         }
@@ -513,11 +478,13 @@ async function reconcileTargets() {
 async function readActiveConversationContext(session) {
   if (!session?.client) return { threadId: "", title: "" };
   return session.client.evaluate(`(() => {
-    const route = window.__codexConversationPreviewInjection__?.getActiveTaskContext?.();
-    if (route) return { threadId: route.threadId, title: route.threadTitle };
+    const api = window.__codexConversationPreviewInjection__;
+    const route = api?.getActiveTaskContext?.();
+    const needsHistory = api?.needsConversationHistory?.() !== false;
+    if (route) return { threadId: route.threadId, title: route.threadTitle, needsHistory };
     const active = document.querySelector('[data-app-action-sidebar-thread-active="true"], [data-app-action-sidebar-thread-selected="true"], [data-app-action-sidebar-thread-row][aria-current="page"]');
     return {
-      threadId: active?.getAttribute('data-app-action-sidebar-thread-id') || '',
+      needsHistory, threadId: active?.getAttribute('data-app-action-sidebar-thread-id') || '',
       title: active?.getAttribute('data-app-action-sidebar-thread-title') || '',
     };
   })()`);
@@ -528,7 +495,7 @@ async function pushConversationHistory(session, activeContext = null) {
   const context = activeContext || await readActiveConversationContext(session);
   let conversationHistory = null;
   try {
-    if (context?.threadId) {
+    if (context?.threadId && context.needsHistory !== false) {
       conversationHistory = await repository.readConversationHistory(context.threadId, context.title);
     }
   } catch { return; } // Preserve the last delivered history on transient file errors.
@@ -536,12 +503,28 @@ async function pushConversationHistory(session, activeContext = null) {
   const historyKey = conversationHistory
     ? `${session.targetId}:${conversationHistory.threadId}:${conversationHistory.totalCount}:${lastMessage?.id || lastMessage?.timestamp || ""}`
     : `${session.targetId}:none`;
-  if (historyKey === session.deliveredHistoryKey) return;
-  await session.client.evaluate(`window.__codexConversationPreviewInjection__?.setConversationHistory?.(${JSON.stringify(conversationHistory)})`);
+  const previous = session.deliveredHistoryKey && session.historyCursor;
+  if (historyKey === session.deliveredHistoryKey && previous?.last === lastMessage) return;
+  // The repository preserves object identity for an append. Reload, truncate
+  // and thread changes must send a complete snapshot instead.
+  const append = previous && previous.count > 0 && previous.threadId === conversationHistory?.threadId
+    && previous.count < conversationHistory.messages.length
+    && conversationHistory.messages[previous.count - 1] === previous.last;
+  if (!append || await session.client.deliverSidebar("setConversationHistory",
+    { ...conversationHistory, messages: conversationHistory.messages.slice(previous.count) },
+    { offset: previous.count, lastId: previous.last.id }) !== true) {
+    await session.client.deliverSidebar("setConversationHistory", conversationHistory);
+  }
+  session.historyCursor = { threadId: conversationHistory?.threadId,
+    last: lastMessage, count: conversationHistory?.messages?.length || 0 };
   session.deliveredHistoryKey = historyKey;
 }
 
 async function readCachedSkillCatalog(catalogKey, { refresh = false } = {}) {
+  const now = Date.now();
+  for (const [key, value] of skillCatalogCache) {
+    if (!value.pending && now >= value.expiresAt) skillCatalogCache.delete(key);
+  }
   let entry = skillCatalogCache.get(catalogKey);
   if (entry?.pending) return entry.pending;
   if (!refresh && entry && Date.now() < entry.expiresAt) return entry.skills;
@@ -554,7 +537,7 @@ async function readCachedSkillCatalog(catalogKey, { refresh = false } = {}) {
   } catch (error) { skillCatalogCache.delete(catalogKey); throw error; }
   finally {
     delete entry.pending;
-    if (skillCatalogCache.size > 12) skillCatalogCache.delete(skillCatalogCache.keys().next().value);
+    if (skillCatalogCache.size > 4) skillCatalogCache.delete(skillCatalogCache.keys().next().value);
   }
 }
 
@@ -638,13 +621,17 @@ async function pushPreviews(session) {
     pinnedThreads: pinnedThreadIds, activeProjectThreads: taskboardStatus.activeThreadIds,
     ...(threadExecutionStates ? { threadExecutionStates } : {}),
     ...(skillOrganization ? { skillOrganization } : { skillCatalog }) };
-  const serialized = JSON.stringify(snapshot);
-  const snapshotHash = createHash("sha256").update(serialized).digest("hex");
-  if (session.deliveredSnapshotHash !== snapshotHash) await session.client.evaluate(`(() => {
-    const api = window.__codexConversationPreviewInjection__;
-    if (typeof api?.setSnapshot !== 'function') throw new Error('Renderer snapshot contract unavailable');
-    api.setSnapshot(${serialized});
-  })()`);
+  // A ticking quota, single title edit or running badge must not resend
+  // every project, Skill, preview and digest. Commit only after delivery.
+  const hashes = {}, changes = {};
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (value === undefined) continue;
+    hashes[key] = createHash("sha256").update(JSON.stringify(value)).digest("hex");
+    if (!session.deliveredSnapshotHash || session.sectionHashes?.[key] !== hashes[key]) changes[key] = value;
+  }
+  const snapshotHash = createHash("sha256").update(JSON.stringify(hashes)).digest("hex");
+  if (Object.keys(changes).length) await session.client.deliverSidebar("setSnapshot", changes, hashes);
+  session.sectionHashes = hashes;
   session.deliveredSnapshotHash = snapshotHash;
   await pushConversationHistory(session, activeContext);
 }
@@ -662,7 +649,7 @@ function stop() {
   await Promise.allSettled(closing.map((session) => disposeRendererSession(session, { destroy: !options.watch, disable: disabled })));
   layaSearchController.stop();
   await claudeController.stopAll();
-  await openChatCutController.dispose();
+
   })();
   return stopPromise;
 }

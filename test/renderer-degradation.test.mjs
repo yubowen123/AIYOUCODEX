@@ -11,8 +11,8 @@ test('missing optional files, syntax and mount failures stay isolated from the s
   const root=await mkdtemp(path.join(os.tmpdir(),'aiyou-mount-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
   await mkdir(path.join(root,'inject'));
-  const [shell,sessions,strip,claude,agents,cut,settings]=rendererFiles(root);
-  await Promise.all([writeFile(shell,'window.loaded=["shell"];'),writeFile(strip,'window.loaded.push("partial");'),
+  const [shell,sessions,strip,claude,agents,cut,settings,tokens]=rendererFiles(root);
+  await Promise.all([writeFile(tokens,'window.tokens = true;'),writeFile(shell,'window.loaded=["shell"];'),writeFile(strip,'window.loaded.push("partial");'),
     writeFile(claude,'const invalid = ;'),writeFile(agents,'throw Error("private");'),
     writeFile(cut,'window.loaded.push("cut");'),writeFile(settings,'window.loaded.push("settings");')]);
   const window={};

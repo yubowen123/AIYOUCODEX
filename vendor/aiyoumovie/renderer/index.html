@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>AIYOUMOVIE</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="temporal.js" defer></script>
+  <script src="host.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="toolbar" hidden>
+    <button id="showProjects" data-i="projects" hidden></button>
+    <span id="projectName" class="project-name"></span>
+    <span id="saveState" class="save-state"></span>
+    <div class="toolbar-tools">
+      <button id="saveCopy" data-i="saveCopy" hidden></button>
+      <button id="toggleAgent" hidden>Codex 剪辑计划</button>
+      <button id="exportVideo" class="primary" data-i="export" hidden></button>
+    </div>
+  </header>
+
+  <main id="home">
+    <div class="home-shell">
+      <div class="home-header">
+        <div><h1 data-i="projects"></h1><p data-i="projectsDescription"></p></div>
+        <div class="button-row">
+          <button id="openFile" data-i="openProject"></button>
+          <button id="newProject" class="primary" data-i="newProject"></button>
+        </div>
+      </div>
+      <div id="projectList" class="project-list"></div>
+    </div>
+  </main>
+
+  <main id="editor" hidden>
+    <section class="editing">
+      <div class="edit-top">
+        <aside class="library">
+          <header>
+            <div id="libraryViews" class="library-tabs">
+              <button id="mediaTab" aria-controls="assetList" aria-pressed="true" data-i="media"></button>
+              <button id="bgmTab" aria-controls="audioPanel" aria-pressed="false" data-i="audioBgm"></button>
+              <button id="sfxTab" aria-controls="audioPanel" aria-pressed="false" data-i="audioSfx"></button>
+            </div>
+            <button id="importMedia" data-i="import"></button>
+          </header>
+          <div id="assetList" class="asset-list"></div>
+          <div id="mediaSearchFooter" class="library-footer"><input id="searchMedia" type="search" data-placeholder="searchMedia"></div>
+          <section id="audioPanel" class="audio-library" hidden>
+            <form id="audioSearchForm" class="audio-search">
+              <div class="audio-search-field">
+                <input id="audioQuery" type="search" maxlength="160" data-placeholder="audioQuery">
+                <button id="audioSearch" type="submit" data-i="audioSearch"></button>
+              </div>
+              <div class="audio-filters">
+                <select id="audioSource">
+                  <option value="catalog" data-i="audioCatalog"></option>
+                  <option value="commons" data-i="audioCommons"></option>
+                  <option value="downloaded" data-i="audioDownloaded"></option>
+                </select>
+                <select id="audioCategory"></select>
+              </div>
+            </form>
+            <div id="audioResults" class="audio-results">
+              <ul id="audioRows" class="audio-rows"></ul>
+              <button id="audioMore" class="audio-more" data-i="audioMore" hidden></button>
+            </div>
+            <div class="audio-tools">
+              <audio id="audioPlayer" controls preload="none" hidden></audio>
+              <p id="audioStatus" role="status"></p>
+              <div class="audio-batch">
+                <button id="audioDownload" data-i="audioDownload" disabled></button>
+                <button id="audioImport" class="primary" data-i="audioImport" disabled></button>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <section class="monitor">
+          <div class="viewer-top">
+            <button id="switchProgram" class="selected" data-i="program"></button>
+            <button id="switchSource" data-i="source"></button>
+            <div class="inspector-switch">
+              <input id="showInspectorPanel" type="checkbox" aria-controls="inspectorPanel">
+              <label for="showInspectorPanel" data-i="toggleInspector">属性</label>
+            </div>
+            <span id="viewerLabel"></span>
+          </div>
+          <div id="viewerShell">
+            <div id="viewer">
+              <div id="viewerEmpty" class="viewer-empty" hidden></div>
+              <div id="viewerImport" class="viewer-empty" hidden>
+                <div class="viewer-import-card">
+                  <span class="viewer-import-icon" aria-hidden="true">↓</span>
+                  <p data-i="previewImportHint"></p>
+                  <button id="importFromViewer" type="button" data-i="previewImport"></button>
+                </div>
+              </div>
+              <div id="picture"></div>
+            </div>
+          </div>
+          <div class="transport">
+            <time id="timecode"></time>
+            <div class="transport-buttons">
+              <button id="goStart" aria-label="Start" title="Start">|◀</button>
+              <button id="play" data-i="play"></button>
+              <button id="goEnd" aria-label="End" title="End">▶|</button>
+            </div>
+            <time id="totalTime"></time>
+          </div>
+        </section>
+
+        <aside id="inspectorPanel" class="inspector" aria-labelledby="inspectorHeader">
+          <header><h2 id="inspectorHeader"></h2></header>
+          <div id="inspectorFields" class="inspector-fields"></div>
+        </aside>
+      </div>
+
+      <div id="timelineResize" class="timeline-resize" role="separator" tabindex="0" aria-label="Resize timeline"></div>
+      <section id="timelineSection" class="timeline-section">
+        <div class="timeline-tools">
+          <div class="button-row timeline-edit-controls">
+            <button id="undo" data-i="undo"></button>
+            <button id="redo" data-i="redo"></button>
+            <span class="divider"></span>
+            <button id="split" data-i="split"></button>
+            <button id="deleteClip" data-i="delete"></button>
+            <button id="title" data-i="title"></button>
+            <button id="caption" data-i="caption"></button>
+            <button id="autoCaptions" data-i="autoCaptions"></button>
+            <button id="videoTrack" data-i="videoTrack"></button>
+            <button id="audioTrack" data-i="audioTrack"></button>
+          </div>
+          <div class="button-row timeline-display">
+            <button id="fitTimeline" data-i="fit"></button>
+            <span aria-hidden="true">−</span><input id="zoom" type="range" min="4" max="240" value="48" aria-label="Timeline zoom"><span aria-hidden="true">+</span>
+          </div>
+        </div>
+        <div id="timeline" class="timeline" tabindex="0" aria-label="Timeline">
+          <div id="timelineWorld" class="timeline-world">
+            <div id="ruler" class="ruler"></div>
+            <div id="lanes" class="lanes"></div>
+            <div id="playhead"><span></span></div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+  </main>
+
+  <div id="crew" aria-hidden="true"></div>
+  <div id="notice" role="status" hidden></div>
+  <aside id="speechState" class="export-state speech-state" aria-live="polite" hidden>
+    <strong id="speechLabel"></strong><progress id="speechProgress" max="1"></progress>
+    <button id="cancelSpeech" data-i="cancel"></button>
+  </aside>
+  <aside id="exportState" class="export-state" aria-live="polite" hidden>
+    <strong id="exportLabel"></strong><progress id="exportProgress" max="1"></progress>
+    <button id="cancelExport" data-i="cancel"></button><button id="openExports" data-i="exportFolder" hidden></button>
+  </aside>
+
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <form method="dialog">
+      <div class="dialog-head">
+        <h2 id="settingsTitle" data-i="settings"></h2>
+        <button id="closeSettings" aria-label="Close Settings" type="submit" class="icon-button" formnovalidate>×</button>
+      </div>
+      <div class="settings-sections">
+        <section class="settings-panel" aria-labelledby="settingsGeneral">
+          <h3 id="settingsGeneral" data-i="settingsGeneral"></h3>
+          <div class="dialog-fields settings-fields">
+            <label for="language" data-i="language"></label><select id="language"><option value="zh">简体中文</option><option value="en">English</option></select>
+            <label for="cursorStyle" data-i="cursorStyle"></label><select id="cursorStyle"><option value="arrow" data-i="arrow"></option><option value="compact" data-i="compact"></option><option value="crosshair" data-i="crosshair"></option></select>
+            <label for="cursorWorkers" data-i="workers"></label><input id="cursorWorkers" type="number" min="1" max="16">
+            <label for="executionSpeed" data-i="speed"></label><select id="executionSpeed"><option value="1">1x</option><option value="1.5">1.5x</option><option value="2">2x</option><option value="5">5x</option></select>
+            <label for="follow" data-i="follow"></label><input id="follow" type="checkbox">
+          </div>
+        </section>
+      </div>
+      <div class="dialog-actions">
+        <button id="saveSettings" type="button" class="primary" data-i="apply"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="transcriptPanel">
+    <form method="dialog">
+      <div class="dialog-head"><h2 data-i="transcript"></h2><button class="icon-button" aria-label="Close">×</button></div>
+    </form>
+    <div id="transcriptLines"></div>
+  </dialog>
+
+  <dialog id="inputDialog">
+    <form method="dialog" id="inputForm">
+      <div class="dialog-head"><h2 id="inputHeading"></h2><button value="cancel" class="icon-button" aria-label="Close">×</button></div>
+      <div id="inputFields" class="dialog-fields"></div>
+      <div class="dialog-actions"><button value="cancel" data-i="cancel"></button><button type="button" class="primary" id="inputApply"></button></div>
+    </form>
+  </dialog>
+<aside id="codexPlan" hidden aria-label="Codex 剪辑计划">
+  <div class="plan-heading"><strong>Codex 剪辑计划</strong><button id="minPlan" aria-label="收起">×</button></div>
+  <p id="planGoal"></p><ol id="planSteps"></ol>
+  <p id="planState" role="status"></p>
+  <div class="plan-actions"><button id="dropPlan">取消计划</button><button id="runPlan" class="primary">确认并多光标执行</button></div>
+</aside>
+</body>
+</html>

@@ -55,6 +55,23 @@ function normalizeState(value) {
 const INDEX_CHUNK_SIZE = 256 * 1024;
 
 async function readIndex(filePath) {
+  // Reuse repeated project and directory strings. Keep derived URLs as
+  // ropes referencing the immutable asset ID, without changing the JSON shape.
+  const strings=new Map();
+  function compact(asset){
+    if(!asset || typeof asset!=='object' || !asset.id)return asset;
+    for(const key of ['directory','projectId','projectName','extension','kind','category','classificationReason','classificationSource','smartGroup','indexedAt']){
+      const value=asset[key];
+      if(typeof value!=='string')continue;
+      if(strings.has(value))asset[key]=strings.get(value);
+      else if(strings.size<32768)strings.set(value,value);
+    }
+    if(typeof asset.id==='string'){
+      if(asset.mediaUrl==='/media?id='+asset.id)asset.mediaUrl='/media?id='+asset.id;
+      if(asset.downloadUrl==='/download?id='+asset.id)asset.downloadUrl='/download?id='+asset.id;
+    }
+    return asset;
+  }
   let header = "", row = "", depth = 0, quoted = false, escaped = false;
   const arrays = [];
   let list = null;
@@ -80,7 +97,7 @@ async function readIndex(filePath) {
       } else if (list && depth === 4 && (c === "," || c === "]")) {
         row += text.slice(start, i);
         // Only an empty array may omit a value. A trailing comma is corrupt.
-        if (c === "," || list.length || !/^[ \t\r\n]*$/.test(row)) list.push(JSON.parse(row));
+        if (c === "," || list.length || !/^[ \t\r\n]*$/.test(row)) list.push(compact(JSON.parse(row)));
         row = "";
         start = i + 1;
         if (c === "]") {
@@ -144,7 +161,14 @@ export class PersistentAssetIndex {
     this.flushScheduled = false;
   }
 
+  releaseIdle() {
+    if(this.flushScheduled || this.pendingMutations.length || this.loadPromise)return false;
+    this.state=null;
+    return true;
+  }
+
   async load() {
+    this.lastAccess=Date.now();
     if (this.state) return this.state;
     if (!this.loadPromise) {
       this.loadPromise = readIndex(this.filePath)
@@ -152,7 +176,7 @@ export class PersistentAssetIndex {
         .then((state) => {
           this.state = state;
           return state;
-        }).catch((error) => { this.loadPromise = null; throw error; });
+        }).finally(() => { this.loadPromise = null; });
     }
     return this.loadPromise;
   }

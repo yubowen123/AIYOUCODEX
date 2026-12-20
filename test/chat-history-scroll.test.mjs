@@ -102,3 +102,17 @@ for (const direction of ['column', 'column-reverse']) {
     assert.ok(direction === 'column-reverse' ? Math.abs(end.top) < 1 : Math.abs(end.height - end.top - 300) < 1, 'At the bottom, live output continues to follow normally');
   });
 }
+test('CDP delivers only new messages and rejects stale offsets without replacing the original conversation',
+  { timeout:30000, skip:!executable && process.env.AIYOUCODEX_REQUIRE_BROWSER !== '1' }, async t => {
+    const {client,deliver}=await fixture(t,'column',false);
+    assert.equal(await client.evaluate(`${api}.needsConversationHistory()`),true);
+    await deliver(messages);
+    const delta={threadId:id,totalCount:messages.length+1,messages:[{role:'user',id:'delta',text:'新增的消息'}]};
+    const append=lastId=>client.deliverSidebar('setConversationHistory',delta,{offset:messages.length,lastId});
+    assert.equal(await append('stale'),false);
+    assert.equal(await append(messages.at(-1).id),true);
+    assert.equal(await append(messages.at(-1).id),false);
+    await client.evaluate(`${api}.refresh()`);
+    await waitForBrowserState(client,`document.querySelectorAll('[data-message-id="delta"]').length===1`,'single appended row');
+    assert.equal(await client.evaluate("!!document.querySelector('[data-message-id=message-15]')"),true);
+  });

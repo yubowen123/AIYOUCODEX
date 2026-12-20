@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "openchatcut": {
+    "aiyoumovie_bridge": {
       "command": "node",
-      "args": ["./server/index.mjs"],
+      "args": ["./server/movie.mjs"],
       "cwd": "."
     }
   }

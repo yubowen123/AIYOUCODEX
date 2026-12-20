@@ -1,10 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
-    "openchatcut": {
+    "aiyoumovie_bridge": {
       "type": "stdio",
       "command": "node",
-      "args": ["${PLUGIN_ROOT}/server/index.mjs"],
+      "args": ["${PLUGIN_ROOT}/server/movie.mjs"],
       "cwd": "${PLUGIN_ROOT}"
     }
   }

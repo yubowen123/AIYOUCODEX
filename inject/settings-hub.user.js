@@ -514,7 +514,7 @@
     const modules = [
       ['Agent 工作区', () => !!window.__aiyouAgentWorkspace__?.open, '管理本机 Agent 与可迁移的资源。'],
       ['Claude Code', () => !!window.__aiyouClaudeInjection__?.open, '需要本机 Claude Code 及有效登录。'],
-      ['OpenChatCut', () => !!window.__aiyouOpenChatCut__?.open, '可在上方管理剪辑工具的安装与连接。'],
+      ['AIYOUMOVIE', () => !!window.__aiyouOpenChatCut__?.open, '可在上方管理剪辑工具的安装与连接。'],
       ['截屏与快捷键', () => typeof window.__AIYOUCODEX_APP_REQUEST__ === 'function', '在外观与布局中配置截屏快捷键。'],
     ];
     panels.get('modules').append(node('p','界面加载状态 · 展开查看说明','aiyou-settings-status'));

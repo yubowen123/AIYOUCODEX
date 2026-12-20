@@ -1,7 +1,30 @@
 import { constants, createReadStream, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import readline from "node:readline";
+// Ignore large conversation and tool payloads before decoding JSON.
+// Native generation records carry the path and prompt, sometimes also media.
+async function* promptEvents(stream) {
+  let pieces=[],skip=false;
+  for await(const chunk of stream){
+    let start=0;
+    while(start<chunk.length){
+      const end=chunk.indexOf(10,start);
+      if(!skip){
+        pieces.push(chunk.subarray(start,end<0?chunk.length:end));
+        if(pieces.length===2 && pieces[0].length>=512){
+          const head=pieces[0].subarray(0,512).toString();
+          skip=/"type"\s*:\s*"(response_item|turn_context)"/.test(head) && !head.includes('_generation_end');
+        }
+        if(end>=0 && !skip){
+          const line=pieces.length===1?pieces[0]:Buffer.concat(pieces);
+          if(line.includes('session_meta')||line.includes('_generation_end'))yield line.toString();
+        }
+      }
+      if(end<0)break;
+      start=end+1;skip=false;pieces=[];
+    }
+  }
+}
 import { hasSameCharacterInstruction } from "./character-associations.js";
 
 const MEDIA_EXTENSIONS = {
@@ -399,8 +422,8 @@ export class CodexPromptAssociationStore {
           sessionPath: filePath,
           generatedImagesRoot: this.generatedImagesRoot,
         };
-        const stream = createReadStream(filePath, { start: offset, end: stats.size - 1, encoding: "utf8" });
-        const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
+        const stream = createReadStream(filePath, { start: offset, end: stats.size - 1 });
+        const lines = promptEvents(stream);
         for await (const line of lines) {
           if (!line) continue;
           let event;

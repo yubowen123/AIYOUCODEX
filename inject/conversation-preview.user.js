@@ -4464,7 +4464,7 @@
     restoreConversationScroll(scrollSnapshot, mount);
   }
 
-  function setConversationHistory(value) {
+  function setConversationHistory(value, append = null) {
     const source = value && typeof value === "object" ? value : null;
     const threadId = normalizedThreadId(source?.threadId);
     const messages = (Array.isArray(source?.messages) ? source.messages : []).flatMap((message) => {
@@ -4479,6 +4479,23 @@
         text,
       }];
     });
+    if (append) {
+      const prior = conversationHistory;
+      if (!prior || prior.threadId !== threadId || prior.messages.length !== append.offset
+        || prior.messages.at(-1)?.id !== append.lastId || append.offset + messages.length !== source.totalCount) return false;
+      for (const message of messages) {
+        prior.messages.push(message);
+        if (message.role === "user") prior.userCount++;
+        else prior.assistantCount++;
+      }
+      prior.totalCount = prior.messages.length;
+      prior.updatedAt = source.updatedAt;
+      prior.sourceSize = Number(source.sourceSize || 0);
+      prior.title = String(source.title || "");
+      historySignature = `${threadId}:${prior.sourceSize}:${prior.totalCount}`;
+      scheduleSync();
+      return true;
+    }
     if (!threadId || !messages.length) {
       conversationHistory = null;
       historySignature = "";
@@ -6699,7 +6716,7 @@
             <div><button type="submit" data-deepseek-save>保存 Key</button> <button type="button" data-deepseek-refresh>刷新状态</button></div>
             <p data-deepseek-message role="status" aria-live="polite"></p>
           </form>
-          <section data-aiyou-openchatcut-settings data-aiyou-settings-group="modules" data-aiyou-settings-owner="openchatcut" aria-label="OpenChatCut 安装与连接"></section>
+          <section data-aiyou-openchatcut-settings data-aiyou-settings-group="modules" data-aiyou-settings-owner="openchatcut" aria-label="AIYOUMOVIE 安装与连接"></section>
           <form data-reset-monitor-form data-aiyou-settings-group="system" data-aiyou-settings-owner="reset-monitor">
             <h3>重置公告监控</h3>
             <label class="codex-shortcut-settings-row"><input type="checkbox" name="enabled">启用定时监控</label>
@@ -7362,7 +7379,7 @@
       { id: "skills-grouping", name: "Skills 分组", kind: "enhancement", icon: "skills", activate: openSkillsGrouping },
       { id: "asset-console", name: "资产控制台", kind: "enhancement", icon: "assets", activate: openAssetConsolePanel },
       { id: "model-arena", name: "模型竞技场", kind: "enhancement", icon: "arena", activate: () => openAssetConsolePanel({ kind: "arena" }) },
-      { id: "openchatcut", name: "OpenChatCut", kind: "enhancement", icon: "scissors", activate: () => window.__aiyouOpenChatCut__?.open?.() },
+      { id: "openchatcut", name: "AIYOUMOVIE", kind: "enhancement", icon: "scissors", activate: () => window.__aiyouOpenChatCut__?.open?.() },
       { id: "project-management", name: "项目管理", kind: "enhancement", icon: "project",
         activate: () => {
           if (typeof window.__codexTaskboardInjection__?.open === "function") window.__codexTaskboardInjection__.open();
@@ -10480,7 +10497,9 @@
   function setPreviews(items) {
     for (const preview of Array.isArray(items) ? items : []) {
       if (preview?.key) {
+        previews.delete(preview.key);
         previews.set(preview.key, preview);
+        if (previews.size > 512) previews.delete(previews.keys().next().value);
         previewActivityByThread = null;
       }
     }
@@ -10686,7 +10705,7 @@
     scheduleSync();
   }
 
-  function setSnapshot(snapshot = {}) {
+  function setSnapshot(snapshot = {}, hashes = null) {
     const setters = { previews: setPreviews, usage: setUsage, searchCatalog: setSearchCatalog,
       localProjects: items => { localProjectCatalog = new Map((Array.isArray(items) ? items : []).map(p => [p.id,p])); scheduleSync(); },
       remoteProjects: setRemoteProjectCatalog,
@@ -10697,7 +10716,7 @@
     setters.layaSearch = setLayaSearchData;
     for (const [key, setter] of Object.entries(setters)) {
       if (!Object.hasOwn(snapshot, key)) continue;
-      const signature = JSON.stringify(snapshot[key]);
+      const signature = hashes?.[key] ?? JSON.stringify(snapshot[key]);
       if (snapshotSignatures.get(key) === signature) continue;
       setter(snapshot[key]);
       snapshotSignatures.set(key, signature);
@@ -11132,6 +11151,10 @@
     openTaskContextPanel,
     closeEfficiencyPanel,
     getEfficiencyState,
+    needsConversationHistory: () => {
+      const mount = nativeConversationFlowMount();
+      return Boolean(mount && !nativeConversationIsVirtualized(mount));
+    },
     getActiveTaskContext: currentCodexTaskContext,
     refreshAccountRail: scheduleSync,
     openDesktopAccountMenu: key => {

@@ -13,7 +13,7 @@ import { connectFixtureBrowser, waitForBrowserState } from './helpers/browser-st
 
 const [mainSource, editingSource] = await Promise.all([
   readFile(new URL('../inject/conversation-preview.user.js', import.meta.url), 'utf8'),
-  readFile(new URL('../inject/openchatcut.user.js', import.meta.url), 'utf8'),
+  readFile(new URL('./fixtures/legacy-openchatcut.user.js', import.meta.url), 'utf8'),
 ]);
 const candidates = [process.env.AIYOUCODEX_TEST_BROWSER, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium', ...[process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA]
@@ -28,7 +28,7 @@ const panel = '#aiyoucodex-openchatcut';
 const iframe = `${panel} iframe`;
 
 // These servers are deterministic transport fixtures, not OpenChatCut or real editing.
-test('OpenChatCut panel fixture uses the production CSP proxy, keeps editors alive and shares installation UX', {
+test('Legacy OpenChatCut panel fixture uses the production CSP proxy, keeps editors alive and shares installation UX', {
   timeout: 45_000, skip: !executable && process.env.AIYOUCODEX_REQUIRE_BROWSER !== '1' && 'Requires isolated Chrome/Chromium',
 }, async t => {
   assert.ok(executable, 'Required isolated browser is installed');
@@ -499,7 +499,7 @@ test('OpenChatCut panel fixture uses the production CSP proxy, keeps editors ali
   await waitForBrowserState(client, `document.querySelector('${iframe}')?.src.endsWith('#/editor/project-c')&&${editingApi}.snapshot().state.state!=='stopped'`, 'Explicit reopen restores the same project');
 });
 
-test('OpenChatCut iframe dedicated Worker requests use the production upstream proxy', {
+test('Legacy OpenChatCut iframe dedicated Worker requests use the production upstream proxy', {
   timeout: 30_000, skip: !executable && process.env.AIYOUCODEX_REQUIRE_BROWSER !== '1' && 'Requires isolated Chrome/Chromium',
 }, async t => {
   assert.ok(executable, 'Required isolated browser is installed');

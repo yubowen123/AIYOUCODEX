@@ -26,3 +26,7 @@ and Windows managed runtime without replacing the project-management feature.
 Codex Workspace Enhancer is distributed under the MIT License. The bundled
 license copy is available at
 [`vendor/codex-workspace-enhancer/LICENSE`](./vendor/codex-workspace-enhancer/LICENSE).
+
+## AIYOUMOVIE
+
+The embedded editing engine and renderer in vendor/aiyoumovie include adapted code from AIYOUMOVIE. Copyright (c) 2026 Wonder Assembly LLC. See the [MIT license](vendor/aiyoumovie/LICENSE).

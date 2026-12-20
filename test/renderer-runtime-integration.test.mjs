@@ -14,6 +14,7 @@ import { readRendererSource, rendererSourceHash } from "../scripts/renderer-mani
 import { connectCodexTarget } from "../scripts/cdp-client.mjs";
 import { RENDERER_HEALTH_EXPRESSION, acceptDocumentHealth, canReuseRenderer } from "../lib/renderer-health.mjs";
 import { connectFixtureBrowser, waitForBrowserState } from "./helpers/browser-state.mjs";
+import { createMovieWorkspace } from "../lib/movie-workspace.mjs";
 import { EfficiencyBridge } from "../lib/efficiency-bridge.mjs";
 import { createSkillSearchController } from "../lib/skill-search.mjs";
 import { createLayaDocumentSearch } from "../lib/laya-document-search.mjs";
@@ -173,6 +174,7 @@ test("production attach and delivery survive CDP reconnect; real document reload
     // this VM must still verify that production attach wires the same store.
     conversationFolders,
     syncConversationFolders: async (...args) => { folderSyncCalls.push(args); },
+    createMovieWorkspace,
     createEfficiencyController: (options) => {
       assert.equal(options.conversationFolders, conversationFolders);
       return { snapshot: async () => ({ version: 0 }), request: async () => ({ version: 0 }) };

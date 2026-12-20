@@ -13,7 +13,7 @@ import { connectFixtureBrowser, waitForBrowserState } from './helpers/browser-st
 
 const [mainSource, editingSource] = await Promise.all([
   readFile(new URL('../inject/conversation-preview.user.js', import.meta.url), 'utf8'),
-  readFile(new URL('../inject/openchatcut.user.js', import.meta.url), 'utf8'),
+  readFile(new URL('./fixtures/legacy-openchatcut.user.js', import.meta.url), 'utf8'),
 ]);
 let executable;
 for (const candidate of [process.env.AIYOUCODEX_TEST_BROWSER, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium',
@@ -23,7 +23,7 @@ for (const candidate of [process.env.AIYOUCODEX_TEST_BROWSER, '/Applications/Goo
 const runtime = 'window.__aiyouOpenChatCut__', panel = '#aiyoucodex-openchatcut', status = `${panel} [data-occ-loading]`;
 const threadId = '11111111-1111-4111-8111-111111111111';
 
-test('OpenChatCut loading follows actual requests and controlled editor readiness, with retry and stale frame isolation', {
+test('Legacy OpenChatCut loading follows actual requests and controlled editor readiness, with retry and stale frame isolation', {
   timeout: 45_000, skip: !executable && process.env.AIYOUCODEX_REQUIRE_BROWSER !== '1' && 'Requires isolated Chrome/Chromium',
 }, async t => {
   assert.ok(executable);

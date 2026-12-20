@@ -2,7 +2,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const rootOption = process.argv.indexOf('--runtime-root');
@@ -15,6 +15,7 @@ const {
 const { themeCatalogActivationSource, registerRendererSource, evaluateRendererSource, removeRendererScripts } =
   await import(path.join(root, 'lib/renderer-source.mjs'));
 
+const { readCompactTheme } = await import(pathToFileURL(path.join(root,'lib/theme-media.mjs')));
 const themeFile = path.join(root, 'themes/active-theme.js');
 const frameFile = path.join(root, 'themes/frame-theme.js');
 const taskboardOrigins = ['http://127.0.0.1:47823', 'http://localhost:47823'];
@@ -42,7 +43,7 @@ async function readBundle() {
   const stamp = `${theme.mtimeMs}:${theme.size}:${frame?.mtimeMs}:${frame?.size}`;
   if (bundle?.stamp === stamp) return bundle;
   const [themeSource, frameSource] = await Promise.all([
-    readFile(themeFile, 'utf8'), frame ? readFile(frameFile, 'utf8') : '',
+    readCompactTheme(root), frame ? readFile(frameFile, 'utf8') : '',
   ]);
   new Function(themeSource);
   new Function(frameSource);

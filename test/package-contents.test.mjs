@@ -23,7 +23,8 @@ test("public package contains every managed runtime and excludes local-only outp
   assert.ok(taskboardEntry, "built Taskboard entry script must be referenced by index.html");
   const required = [
     "inject/conversation-preview.user.js",
-    "inject/account-sessions.user.js", "inject/account-strip.user.js",
+    "inject/account-sessions.user.js", "inject/account-strip.user.js", "inject/token-activity.user.js",
+    "lib/token-activity.mjs", "lib/token-activity-index.mjs",
     "inject/openchatcut.user.js",
     "inject/settings-hub.user.js",
     "scripts/renderer-manifest.mjs",
@@ -65,6 +66,11 @@ test("public package contains every managed runtime and excludes local-only outp
     "plugins/openchatcut/.codex-plugin/plugin.json",
     "plugins/openchatcut/.mcp.json",
     "plugins/openchatcut/server/index.mjs",
+    "plugins/openchatcut/server/movie.mjs",
+    "lib/theme-media.mjs",
+    "lib/movie-workspace.mjs",
+    "vendor/aiyoumovie/engine.cjs",
+    "vendor/aiyoumovie/renderer/app.js",
     "plugins/openchatcut/server/controller-client.mjs",
     "plugins/openchatcut/skills/edit-video/SKILL.md",
     "plugins/openchatcut/skills/edit-video/references/workflows.md",

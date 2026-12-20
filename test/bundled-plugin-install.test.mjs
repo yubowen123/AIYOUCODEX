@@ -33,21 +33,21 @@ test('a real Codex profile discovers both lightweight MCP plugins, repeats insta
   assert.equal(moke.length,1);
   assert.equal(moke[0].transport.url,'https://www.mokeaigc.ai/mcp');
   assert.equal(typeof moke[0].auth_status, 'string', 'Codex CLI versions report OAuth capability with different status labels');
-  const openchatcut = servers.filter(server => server.name === 'openchatcut');
+  const openchatcut = servers.filter(server => server.name === 'aiyoumovie_bridge');
   assert.equal(openchatcut.length, 1);
   assert.equal(openchatcut[0].transport.type, 'stdio');
-  assert.ok(openchatcut[0].transport.args.some(argument => argument.endsWith('/server/index.mjs')));
+  assert.ok(openchatcut[0].transport.args.some(argument => argument.endsWith('/server/movie.mjs')));
   assert.ok(!JSON.stringify(openchatcut[0]).includes('5199'), 'Native MCP only connects to our wrapper');
   const transport = openchatcut[0].transport;
   await access(transport.cwd);
   const portableNode = await realpath(process.execPath);
   if (transport.command === 'node') assert.ok(transport.env.PATH.startsWith(path.dirname(portableNode) + path.delimiter), 'Agent Plugins PATH begins with the portable runtime');
   else assert.equal(transport.command, portableNode, 'Legacy plugin resolves the installer Node rather than desktop PATH');
-  assert.equal(JSON.parse(await readFile(path.join(root, 'plugins/openchatcut/.mcp.json'), 'utf8')).mcpServers.openchatcut.command, 'node', 'Published template stays portable');
+  assert.equal(JSON.parse(await readFile(path.join(root, 'plugins/openchatcut/.mcp.json'), 'utf8')).mcpServers.aiyoumovie_bridge.command, 'node', 'Published template stays portable');
   const discovery = await new Promise((resolve, reject) => {
     const child = spawn(transport.command, transport.args, { cwd: transport.cwd, env: { ...process.env, PATH: '', ...transport.env, CODEX_HOME: path.dirname(config) }, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '', stderr = '';
-    const timer = setTimeout(() => { child.kill(); reject(new Error('Native OpenChatCut stdio discovery timed out')); }, 5000);
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Native AIYOUMOVIE stdio discovery timed out')); }, 5000);
     child.stdout.on('data', chunk => { stdout += chunk; }); child.stderr.on('data', chunk => { stderr += chunk; });
     child.on('error', error => { clearTimeout(timer); reject(error); });
     child.on('close', code => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
@@ -59,7 +59,7 @@ test('a real Codex profile discovers both lightweight MCP plugins, repeats insta
   });
   assert.equal(discovery.code, 0, discovery.stderr);
   const toolNames = discovery.stdout.trim().split('\n').map(line => JSON.parse(line)).find(message => message.id === 2).result.tools.map(tool => tool.name);
-  assert.ok(toolNames.includes('openchatcut_start_editing'), 'The registered native transport actually starts the wrapper');
+  assert.ok(toolNames.includes('movie_project'), 'The registered native transport actually starts the wrapper');
   const second = await installBundledPlugins({home,installDir:installRoot,codexPath:cli});
   assert.equal(second.status,'installed');
   assert.equal(await readFile(config,'utf8'),after,'No redundant config rewrite');

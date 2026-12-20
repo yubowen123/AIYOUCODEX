@@ -109,6 +109,19 @@ const promptAssociations = new CodexPromptAssociationStore({
   generatedImagesRoot: process.env.CODEX_GENERATED_IMAGES_ROOT || path.join(os.homedir(), ".codex", "generated_images"),
 });
 const assetLibraryIndex = new PersistentAssetIndex({ filePath: assetLibraryIndexPath });
+// Keep file watchers and scheduled jobs alive. A cold library only needs a
+// dirty flag: reconcile against disk on first use, including offline changes.
+let libraryCold = true;
+let calibrationPending = false;
+function requestLibrary() {
+  if (!libraryCold) return;
+  libraryCold = false;
+  if (calibrationPending) return;
+  calibrationPending = true;
+  setImmediate(() => calibrateInitializedAssetIndexes()
+    .catch(error => console.warn("Asset on-demand calibration:", error.message))
+    .finally(() => { calibrationPending = false; }));
+}
 const codexProductionProjects = new CodexProductionProjectSync({
   globalStatePath: process.env.CODEX_GLOBAL_STATE || path.join(os.homedir(), ".codex", ".codex-global-state.json"),
   sessionIndexPath: process.env.CODEX_SESSION_INDEX || path.join(os.homedir(), ".codex", "session_index.jsonl"),
@@ -1713,6 +1726,7 @@ async function reconcileIndexedProject(project, config, entry) {
 }
 
 async function loadRawLibraryIndexView(projectId, { force = false } = {}) {
+  requestLibrary();
   const config = await loadConfig();
   const project = projectId ? config.projects.find((item) => item.id === projectId) : config.projects[0];
   if (!project) return { project: null, entry: null, settings: config.assetManager, mode: "empty" };
@@ -1728,6 +1742,15 @@ async function loadRawLibraryIndexView(projectId, { force = false } = {}) {
 }
 
 const characterViewCache = new Map();
+setInterval(()=>{
+  if(Date.now()-assetLibraryIndex.lastAccess<120000 || !assetLibraryIndex.state)return;
+  if(!calibrationPending && assetLibraryIndex.releaseIdle()){
+    libraryCold = true;
+    characterViewCache.clear();
+    libraryResponseCache.clear();
+  }
+},30000).unref();
+
 async function loadLibraryIndexView(projectId, options = {}) {
   const view = await loadRawLibraryIndexView(projectId, options);
   if (!view.project || !view.entry) return view;
@@ -2382,7 +2405,7 @@ async function syncCodexPromptAssociations() {
       ...synced.importedAssociations.map((association) => association.assetPath),
       ...Object.keys(assignments),
     ].filter(Boolean))];
-    if (indexedChanges.length) await enqueueAssetIndexUpdate(indexedChanges);
+    if (indexedChanges.length && !libraryCold) await enqueueAssetIndexUpdate(indexedChanges);
     if (synced.imported || Object.keys(assignments).length || projectSync.changed) notifyClients("asset-change");
   } catch (error) {
     console.warn("Codex prompt association:", error.message);
@@ -2432,11 +2455,12 @@ async function syncAssetIndexPaths(changedPaths = []) {
 
   const projectPatches = [];
   for (const project of config.projects) {
-    const entry = await assetLibraryIndex.getProject(project.id);
-    if (!entry) continue;
-    const existingPaths = entry.assets.map(indexedAssetPath).filter(Boolean);
     const relevantChanges = expanded.filter((change) => changeAffectsProject(project, change, config.assetAssignments));
     if (!relevantChanges.length) continue;
+    const entry = await assetLibraryIndex.getProjectSnapshot(project.id);
+    if (!entry) continue;
+    const existingPaths = entry.assets.map(indexedAssetPath).filter(Boolean);
+
 
     const allCandidates = [...new Set(relevantChanges.flatMap((change) => change.candidates))]
       .filter((filePath) => projectContainsAsset(project, filePath, config));
@@ -2479,6 +2503,7 @@ function enqueueAssetIndexUpdate(paths) {
 }
 
 function scheduleAssetIndexUpdate(changedPath) {
+  if (libraryCold) return;
   pendingWatchPaths.add(path.resolve(changedPath));
   if (watchFlushTimer) clearTimeout(watchFlushTimer);
   watchFlushTimer = setTimeout(() => {
@@ -2527,7 +2552,7 @@ async function calibrateInitializedAssetIndexes() {
   const config = await loadConfig();
   const roots = new Set();
   for (const project of config.projects) {
-    const existing = await assetLibraryIndex.getProject(project.id);
+    const existing = await assetLibraryIndex.getProjectSnapshot(project.id);
     if (!existing) continue;
     for (const root of project.folders) roots.add(root);
     const assignedPaths = Object.entries(config.assetAssignments || {}).filter(([, projectId]) => projectId === project.id).map(([filePath]) => filePath);
@@ -2775,6 +2800,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (url.pathname === "/api/library/revision" && req.method === "GET") {
+      requestLibrary();
       const config = await loadConfig();
       const projectId = url.searchParams.get("project") || "";
       const project = config.projects.find((item) => item.id === projectId);
@@ -3216,10 +3242,13 @@ for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
 // slip through. Initial registration and calibration share one directory pass.
 ensureWatchers({ startupCalibration: true })
   .catch((error) => console.warn("Asset watcher setup:", error.message))
-  .then(() => calibrateInitializedAssetIndexes())
+  .then(async () => {
+    const size = (await fs.stat(assetLibraryIndexPath).catch(() => null))?.size ?? 0;
+    if (size < 32 * 1024 * 1024) requestLibrary();
+  })
   .catch((error) => console.warn("Asset startup calibration:", error.message));
 setInterval(() => ensureWatchers().catch((error) => console.warn("Asset watcher recovery:", error.message)), 30000).unref();
-setInterval(() => calibrateInitializedAssetIndexes().catch((error) => console.warn("Asset periodic calibration:", error.message)), 10 * 60 * 1000).unref();
+setInterval(() => !libraryCold && !calibrationPending && calibrateInitializedAssetIndexes().catch((error) => console.warn("Asset periodic calibration:", error.message)), 10 * 60 * 1000).unref();
 
 setTimeout(runDuplicateSweep, 8000).unref();
 setInterval(runDuplicateSweep, 6 * 60 * 60 * 1000).unref();
