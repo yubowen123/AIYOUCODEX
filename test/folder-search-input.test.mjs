@@ -55,6 +55,14 @@ test('project search keeps typing, waits two seconds, submits Enter and respects
   const clear = () => client.evaluate(`document.querySelector('[data-codex-sidebar-folder-clear]').click()`);
   const enter = () => client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   const type = value => client.send('Input.insertText', { text: value });
+  // The CDP binding can arrive after the local filter is painted. Wait for
+  // delivery within the immediate-search budget, well before the 2 s debounce.
+  async function waitForSearch(before, started) {
+    while (calls.length === before && Date.now() - started < 700) await delay(10);
+    assert.equal(calls.length, before + 1, 'Exactly one local search is delivered');
+    assert.ok(calls[before].at - started < 700, 'The search arrives within the immediate delivery budget');
+  }
+
 
   await t.test('typing does not filter until two seconds after the last input', async () => {
     await focus(); await type('项');
@@ -82,10 +90,9 @@ test('project search keeps typing, waits two seconds, submits Enter and respects
     await clear(); await focus();
     await client.evaluate(`${api}.setLayaSearchData({ready:true,enabled:true,message:'本地就绪'})`);
     const before = calls.length;
-    await type('项目甲'); await enter();
+    await type('项目甲'); const started = Date.now(); await enter();
     await waitForBrowserState(client, "document.querySelectorAll('[data-codex-sidebar-folder-tag]').length===2", 'Enter filters immediately', 700);
-    await delay(100);
-    assert.equal(calls.length, before + 1, 'Enter sends local search immediately');
+    await waitForSearch(before, started);
     assert.equal(calls.at(-1).query, '项目甲');
     await delay(2200);
     assert.equal(calls.length, before + 1, 'Pending auto-search is canceled after Enter');
@@ -115,7 +122,7 @@ test('project search keeps typing, waits two seconds, submits Enter and respects
     await type('乙'); await delay(1100);
     assert.equal(calls.length, before);
     await waitForBrowserState(client, "document.querySelectorAll('[data-codex-sidebar-folder-tag]').length===2", 'Latest query is applied');
-    await delay(100);
+    await waitForSearch(before, Date.now());
     assert.equal(calls.length, before + 1); assert.equal(calls.at(-1).query, '项目乙');
     await clear(); await focus(); await type('取消');
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
