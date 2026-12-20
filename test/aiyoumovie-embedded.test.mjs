@@ -83,11 +83,11 @@ test('AIYOUMOVIE in the workspace uses the real timeline, scoped MCP and native 
   }
   assert.equal((await rpc('get_project')).clips.length,0)
   assert.ok(!(await send('tools/list')).tools.some(t=>t.name==='review'))
-  const stage=async()=>{
+  const stage=async(existing=0)=>{
     const {plan_id}=await rpc('begin_edit_plan',{goal:'并行放置两个片段'})
-    for(const start of [0,3])await rpc('add_solid',{plan_id,start,duration:2,color:'#5696dd'})
+    for(const start of [existing*3,existing*3+3])await rpc('add_solid',{plan_id,start,duration:2,color:'#5696dd'})
     assert.equal((await rpc('submit_edit_plan',{plan_id})).state,'awaiting_confirmation')
-    assert.equal((await rpc('get_project')).clips.length,0)
+    assert.equal((await rpc('get_project')).clips.length,existing)
     await wait("!document.querySelector('#codexPlan').hidden&&!document.querySelector('#runPlan').hidden",'review visible')
     return plan_id
   }
@@ -101,11 +101,20 @@ test('AIYOUMOVIE in the workspace uses the real timeline, scoped MCP and native 
   await wait("document.querySelector('#planState').textContent.includes('已取消')",'cancelled')
   assert.equal((await rpc('get_edit_plan_status',{plan_id:first})).state,'cancelled')
   await frame("window.peak=0;new MutationObserver(()=>peak=Math.max(peak,document.querySelectorAll('#crew .cursor').length)).observe(document.getElementById('crew'),{childList:true});true")
-  const second=await stage()
-  await click('runPlan')
-  await wait("document.querySelector('#planState').textContent.includes('已完成')",'finished')
-  assert.equal((await rpc('get_edit_plan_status',{plan_id:second})).state,'finished')
-  assert.equal((await rpc('get_project')).clips.length,2)
-  assert.equal(await frame('window.peak'),2)
+  // Hosts (including CI desktops) can opt out of animation. Exercise both
+  // preferences on the actual cross-origin editor without changing the OS.
+  for(const [preference,expectedCursors,clips] of [['no-preference',2,2],['reduce',0,4]]){
+    const features=[{name:'prefers-reduced-motion',value:preference}]
+    await client.send('Emulation.setEmulatedMedia',{features})
+    await client.send('Emulation.setEmulatedMedia',{features},[...proxy.assetSessions][0])
+    assert.equal(await frame("matchMedia('(prefers-reduced-motion: reduce)').matches"),preference==='reduce')
+    await frame('window.peak=0')
+    const id=await stage(clips-2)
+    await click('runPlan')
+    await wait("document.querySelector('#planState').textContent.includes('已完成')",'finished')
+    assert.equal((await rpc('get_edit_plan_status',{plan_id:id})).state,'finished')
+    assert.equal((await rpc('get_project')).clips.length,clips)
+    assert.equal(await frame('window.peak'),expectedCursors,preference)
+  }
   assert.equal(await client.evaluate('location.origin'),url)
 })
