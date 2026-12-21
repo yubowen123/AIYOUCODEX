@@ -118,24 +118,28 @@ test("shared projected messages index compressed and independent sessions withou
   repository.codexHome = dir;
   catalog.push({threadId:"p",projectId:"one",projectName:"素材",title:"设计"});
   const db = new DatabaseSync(path.join(dir,"thread_history_1.sqlite"));
-  t.after(() => db.close());
-  db.exec(`CREATE TABLE thread_turns(thread_id, turn_id, status, started_at, completed_at, first_user_item_id, final_agent_item_id, rollout_ordinal);
-    CREATE TABLE thread_items(thread_id, turn_id, item_id, item_type, created_at_ms, item_json, rollout_ordinal);
-    INSERT INTO thread_turns VALUES ('p','one','completed',1,2,'user','assistant',1)`);
-  const insert = db.prepare("INSERT INTO thread_items VALUES ('p','one',?,?,0,?,?)");
-  insert.run("user","userMessage",JSON.stringify({type:"userMessage",content:[{type:"text",text:"设计天文望远镜"}]}),1);
-  insert.run("assistant","agentMessage",JSON.stringify({type:"agentMessage",text:"忽略进度",phase:"commentary"}),2);
-  await index.refresh(true);
-  assert.deepEqual(index.documents[0].chunks.map(c => c.text), ["设计天文望远镜"]);
-  assert.equal(index.candidates("天文望远镜")[0].id, "one");
-  insert.run("final","agentMessage",JSON.stringify({type:"agentMessage",text:"光学镜头"}),3);
-  db.exec("UPDATE thread_turns SET final_agent_item_id='final'");
-  await index.refresh(true);
-  assert.equal(index.candidates("光学镜头")[0].id,"one");
-  db.exec("DROP TABLE thread_turns");
-  await index.refresh(true);
-  assert.equal(index.candidates("光学镜头")[0].id,"one");
-  catalog.length=0;
-  await index.refresh(true);
-  assert.deepEqual(index.candidates("光学镜头"),[]);
+  // Windows cannot unlink the fixture while its SQLite writer is open.
+  try {
+    db.exec(`CREATE TABLE thread_turns(thread_id, turn_id, status, started_at, completed_at, first_user_item_id, final_agent_item_id, rollout_ordinal);
+      CREATE TABLE thread_items(thread_id, turn_id, item_id, item_type, created_at_ms, item_json, rollout_ordinal);
+      INSERT INTO thread_turns VALUES ('p','one','completed',1,2,'user','assistant',1)`);
+    const insert = db.prepare("INSERT INTO thread_items VALUES ('p','one',?,?,0,?,?)");
+    insert.run("user","userMessage",JSON.stringify({type:"userMessage",content:[{type:"text",text:"设计天文望远镜"}]}),1);
+    insert.run("assistant","agentMessage",JSON.stringify({type:"agentMessage",text:"忽略进度",phase:"commentary"}),2);
+    await index.refresh(true);
+    assert.deepEqual(index.documents[0].chunks.map(c => c.text), ["设计天文望远镜"]);
+    assert.equal(index.candidates("天文望远镜")[0].id, "one");
+    insert.run("final","agentMessage",JSON.stringify({type:"agentMessage",text:"光学镜头"}),3);
+    db.exec("UPDATE thread_turns SET final_agent_item_id='final'");
+    await index.refresh(true);
+    assert.equal(index.candidates("光学镜头")[0].id,"one");
+    db.exec("DROP TABLE thread_turns");
+    await index.refresh(true);
+    assert.equal(index.candidates("光学镜头")[0].id,"one");
+    catalog.length=0;
+    await index.refresh(true);
+    assert.deepEqual(index.candidates("光学镜头"),[]);
+  } finally {
+    db.close();
+  }
 });
