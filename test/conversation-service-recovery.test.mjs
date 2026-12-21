@@ -114,10 +114,26 @@ for (const bundler of ['vite', 'rspack']) test(`${bundler}: cold archive discove
   await client.evaluate(`delete window.__aiyouNativeConversationActionAtoms__;
     [...document.scripts].forEach(n=>n.remove());performance.clearResourceTimings();
     let preload=document.querySelector('link[rel=modulepreload]');if(!preload){preload=document.createElement('link');preload.rel='modulepreload';document.head.append(preload);}preload.href='${origin}/assets/app-shared-facefeed.js';
-    const managers=[{getHostId:()=> 'local',async archiveConversation(){},async setThreadTitle(...args){calls.push(['legacy-rename',...args]);return true;}}];
+    const managers=[{getHostId:()=> 'local',async archiveConversation(){throw Error('rollout path /private/account/session must be in sessions directory')},async setThreadTitle(...args){calls.push(['legacy-rename',...args]);return true;}}];
     document.getElementById('root').__reactContainerFixture={memoizedProps:{value:new Map([['legacy',{registryAtom:'registry',store:{get:()=>managers}}]])}};`);
   await open('#local');
   await client.evaluate(`document.querySelector('[data-conversation-action=rename]').click();document.querySelector('#aiyou-conversation-menu input').value='旧版仍能改名';document.querySelector('#aiyou-conversation-menu form').requestSubmit()`);
   await waitForBrowserState(client, '!document.getElementById("aiyou-conversation-menu")', 'Legacy cold service remains compatible');
   assert.deepEqual((await client.evaluate('calls')).at(-1), ['legacy-rename', id, '旧版仍能改名', {requireAcknowledgement: true}]);
+  await client.evaluate(`window.archiveAttempts=0;
+    window.__AIYOUCODEX_PROFILE_ARCHIVE__ = raw => {
+      const {requestId,threadId} = JSON.parse(raw), api=window.__codexConversationPreviewInjection__;
+      window.archiveAttempts++;
+      window.claims=[api.consumeArchiveClick(requestId,"other"),api.consumeArchiveClick(requestId,threadId),api.consumeArchiveClick(requestId,threadId)];
+      api.resolveArchiveRequest({requestId,ok:true,data:{archived:true}});
+    }`);
+  await open('#local');
+  await archive();
+  await waitForBrowserState(client, 'document.querySelector("#aiyou-conversation-menu [role=status]").textContent.includes("保存目录")', 'Untrusted clicks do not start recovery');
+  assert.equal(await client.evaluate('archiveAttempts'),0);
+  const point=await client.evaluate(`(()=>{const r=document.querySelector('[data-conversation-action=archive]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+  for (const type of ['mousePressed','mouseReleased']) await client.send('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+  await waitForBrowserState(client,'!document.getElementById("local-card")','Trusted directory recovery acknowledged');
+  assert.deepEqual(await client.evaluate('claims'),[false,true,false]);
+  assert.equal(await client.evaluate('archiveAttempts'),1);
 });
