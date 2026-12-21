@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-12-18.1-execution-footer";
+  const RUNTIME_VERSION = "2026-12-21.1-profile-archive";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -305,12 +305,13 @@
   let folderSearchTermsCache = { query: null, terms: [] };
   let layaSearchStatus = { ready: false, enabled: false, message: "正在检查本地部署" };
   let layaSearchResults = null;
-  let layaSearchSequence = 0;
+  let layaSearchSequence = 0, layaProgressTimer;
   let layaSearchTimer = null;
   let layaSearchPending = false;
   let layaSearchControlPending = false;
   let layaSearchNotice = "";
   const layaSearchRequests = new Map();
+  const archiveRequests = new Map();
   let folderSortMode = "recent";
   let folderPreSearchId = null;
   let folderTagsExpanded = false;
@@ -3800,7 +3801,37 @@
     return { id, threadId: match?.[2] || id, hostId: match?.[1] || "local" };
   }
 
-  async function applyConversationAction(target, action, value) {
+  function recoverArchive(threadId) {
+    const requestId = "archive." + crypto.randomUUID();
+    return new Promise((resolve,reject) => {
+      const timer = setTimeout(() => {
+        archiveRequests.delete(requestId);
+        reject(new Error("归档状态未确认，请刷新核对"));
+      }, 30000);
+      archiveRequests.set(requestId,{threadId,resolve,reject,timer});
+      try { window.__AIYOUCODEX_PROFILE_ARCHIVE__(JSON.stringify({requestId, threadId})); }
+      catch { resolveArchiveRequest({requestId,ok:false}); }
+    });
+  }
+
+  function consumeArchiveClick(requestId, threadId) {
+    const request = archiveRequests.get(requestId);
+    if (!request || request.consumed || request.threadId !== threadId || destroyed ||
+        threadExecutionStates.get(threadId)?.runtimeStatus === "active") return false;
+    request.consumed = true;
+    return true;
+  }
+
+  function resolveArchiveRequest({requestId,ok,data}) {
+    const request = archiveRequests.get(requestId);
+    if (!request) return;
+    clearTimeout(request.timer);
+    archiveRequests.delete(requestId);
+    if (request.consumed && ok && data?.archived === true) request.resolve(true);
+    else request.reject(new Error("未确认归档，请检查对话是否仍在运行并刷新"));
+  }
+
+  async function applyConversationAction(target, action, value, {trusted = false} = {}) {
     const identity = conversationIdentity(target);
     const manager = ["rename", "archive"].includes(action) ? await nativeConversationService(identity.hostId) : null;
     if (action === "pin") {
@@ -3831,7 +3862,18 @@
       if (typeof manager?.archiveConversation !== "function") throw new Error("原生归档服务尚未加载");
       // Use the native lifecycle (including running-thread coordination). A card
       // archive must never delete a user's managed checkout as a side effect.
-      const archived = await manager.archiveConversation(identity.threadId,{useAppServerPins:true,cleanupWorktree:false,source:"aiyou_sidebar_context_menu"});
+      let archived;
+      try {
+        archived = await manager.archiveConversation(identity.threadId,{useAppServerPins:true,cleanupWorktree:false,source:"aiyou_sidebar_context_menu"});
+      } catch (error) {
+        if (!/rollout path[\s\S]*must be in sessions directory/i.test(error?.message || String(error))) throw error;
+        if (!trusted || identity.hostId !== "local" || target.remote || destroyed ||
+            typeof window.__AIYOUCODEX_PROFILE_ARCHIVE__ !== "function") throw new Error("对话保存目录与当前账号不一致，未归档");
+        const native = manager.getThreadSummaries?.()?.find(row => normalizedThreadId(row.conversationId) === identity.id);
+        if (native?.threadRuntimeStatus?.type === "active" || threadExecutionStates.get(identity.id)?.runtimeStatus === "active")
+          throw new Error("对话正在执行，请结束后再归档");
+        archived = await recoverArchive(identity.threadId);
+      }
       if (archived === false) throw new Error("归档状态尚未确认，请刷新核对");
       archivedConversationIds.add(identity.id);
       nativeRecentCatalog.delete(identity.id);
@@ -3874,7 +3916,7 @@
       if (action === "archive") { const separator = document.createElement("div"); separator.setAttribute("role","separator"); menu.append(separator); }
       const button = document.createElement("button"); button.type = "button"; button.setAttribute("role","menuitem"); button.dataset.conversationAction = action;
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[action]}</svg><span></span>`; button.querySelector("span").textContent = title;
-      button.onclick = async () => {
+      button.onclick = async click => {
         if (action === "settings" || action === "move") { dismissConversationMenu(); showConversationSettings(target); if (action === "move") document.querySelector('[data-conversation-project]')?.focus(); return; }
         if (action === "rename") {
           if (menu.querySelector("form")) return;
@@ -3887,7 +3929,7 @@
           }; return;
         }
         menu.querySelectorAll("button").forEach(button => button.disabled = true); status.hidden = false; status.textContent = "正在保存…";
-        try { await applyConversationAction(target,action,action === "pin" ? !pinnedThreadIds.has(id) : undefined); dismissConversationMenu(true); }
+        try { await applyConversationAction(target,action,action === "pin" ? !pinnedThreadIds.has(id) : undefined, {trusted:click.isTrusted}); dismissConversationMenu(true); }
         catch (error) { status.textContent = error.message; menu.querySelectorAll("button").forEach(button => button.disabled = false); positionConversationMenu(menu,event.clientX,event.clientY); }
       };
       menu.append(button);
@@ -9409,7 +9451,7 @@
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         layaSearchRequests.delete(requestId); reject(new Error("Laya 请求超时，普通搜索仍可使用"));
-      }, ["search", "search-skills"].includes(action) ? 15_000 : 90_000);
+      }, ["search", "search-skills"].includes(action) ? 15_000 : 6_000);
       layaSearchRequests.set(requestId, { resolve, reject, timer });
       try { Promise.resolve(binding(JSON.stringify({ requestId, action, ...data }))).catch(() => resolveLayaSearchRequest({ requestId, ok: false, error: "本地检索连接失败" })); }
       catch { resolveLayaSearchRequest({ requestId, ok: false, error: "本地检索连接失败" }); }
@@ -9423,8 +9465,23 @@
   }
 
   function setLayaSearchData(value) {
+    if (destroyed) return;
+    clearTimeout(layaProgressTimer);
     const wasEnabled = layaSearchStatus.enabled;
     layaSearchStatus = { ...layaSearchStatus, ...value, enabled: value?.enabled === true && value?.ready === true };
+    // Project data refreshes can be slow. Only poll while an actual job is pending.
+    if (layaSearchStatus.checking) {
+      const current = layaSearchStatus;
+      layaProgressTimer = setTimeout(async () => {
+        try {
+          const {status} = await requestLayaSearch("status");
+          if (layaSearchStatus === current && status) setLayaSearchData(status);
+        } catch {
+          if (layaSearchStatus === current) setLayaSearchData({checking:false, enabling:false, ready:false,
+            message:"检查连接超时，可重新检查或使用普通搜索"});
+        }
+      }, 1200);
+    }
     if (!layaSearchStatus.enabled) cancelLayaSearch();
     else if (!wasEnabled) scheduleLayaSearch();
     updateFolderSwitcherState(Array.from(folderSources.values()));
@@ -9458,7 +9515,7 @@
     layaSearchControlPending = true; cancelLayaSearch();
     updateFolderSwitcherState(Array.from(folderSources.values()));
     try {
-      const response = await requestLayaSearch(action, action === "toggle" ? { enabled: !layaSearchStatus.enabled } : {});
+      const response = await requestLayaSearch(action, action === "toggle" ? { background: true, enabled: !(layaSearchStatus.enabled || layaSearchStatus.enabling) } : { background: true });
       if (!destroyed) { setLayaSearchData(response.status); if (layaSearchStatus.enabled) scheduleLayaSearch(); }
     } catch (error) { layaSearchNotice = error.message; }
     finally { layaSearchControlPending = false; if (!destroyed) updateFolderSwitcherState(Array.from(folderSources.values())); }
@@ -9466,15 +9523,18 @@
 
   function updateLayaSearchUI(root, items) {
     const toggle = root.querySelector("[data-laya-search-toggle]"); if (!toggle) return;
-    toggle.disabled = layaSearchControlPending || (!layaSearchStatus.ready && !layaSearchStatus.canEnable);
+    toggle.disabled = layaSearchControlPending || (!layaSearchStatus.ready && !layaSearchStatus.canEnable && !layaSearchStatus.enabling);
     toggle.setAttribute("aria-checked", String(layaSearchStatus.enabled));
-    toggle.textContent = `Laya 检索${layaSearchStatus.enabled ? "：开" : "：关"}`;
+    toggle.textContent = layaSearchStatus.enabling ? "取消开启" : `Laya 检索${layaSearchStatus.enabled ? "：开" : "：关"}`;
     toggle.title = layaSearchStatus.ready ? "使用本地 Laya 匹配历史内容" : layaSearchStatus.canEnable ? "点击加载本地 Laya 并检查历史索引" : "只有本地 Laya 成功推理后才能开启";
     const status = root.querySelector("[data-laya-search-status]");
-    status.textContent = layaSearchControlPending ? "正在检查…" : layaSearchPending ? "正在匹配历史内容…"
-      : layaSearchNotice || (layaSearchStatus.checking && !layaSearchStatus.indexReady
-        ? `梳理历史 ${layaSearchStatus.progress?.scanned || 0}/${layaSearchStatus.progress?.total || 0}` : layaSearchStatus.message);
-    root.querySelector("[data-laya-search-refresh]").disabled = layaSearchControlPending;
+    status.textContent = layaSearchControlPending ? "正在连接…" : layaSearchPending ? "正在匹配历史内容…"
+      : layaSearchNotice || (layaSearchStatus.checking
+        ? (layaSearchStatus.progress?.phase || (layaSearchStatus.progress?.total
+          ? `后台索引 ${layaSearchStatus.progress.scanned}/${layaSearchStatus.progress.total}` : "加载本地模型 · 可普通搜索")) : layaSearchStatus.message);
+    const refresh = root.querySelector("[data-laya-search-refresh]");
+    refresh.disabled = layaSearchControlPending || !!layaSearchStatus.checking;
+    refresh.textContent = layaSearchStatus.checking ? "更新中" : "检查";
     const evidence = root.querySelector("[data-laya-search-evidence]");
     const rows = currentLayaFolderResults() || [];
     const seen = new Set(), best = [];
@@ -11077,6 +11137,8 @@
     cancelLayaSearch();
     for (const request of layaSearchRequests.values()) { clearTimeout(request.timer); request.reject(new Error("检索界面已关闭")); }
     layaSearchRequests.clear();
+    clearTimeout(layaProgressTimer);
+    for (const requestId of archiveRequests.keys()) resolveArchiveRequest({requestId,ok:false});
     for (const request of skillOrganizationRequests.values()) { clearTimeout(request.timer); request.resolve(null); }
     skillOrganizationRequests.clear(); closeSkillContextMenu();
     closeSkillDetails(false); skillDetailsDialog?.remove(); skillDetailsDialog = null;
@@ -11162,6 +11224,7 @@
     },
     setEfficiencyData,
     resolveEfficiencyRequest,
+    consumeArchiveClick, resolveArchiveRequest,
     resolveLayaSearchRequest,
     setLayaSearchData,
     resolveResetMonitorRequest,

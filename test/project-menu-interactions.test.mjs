@@ -81,8 +81,27 @@ test("six lanes follow live message order and colors; popup shortcuts toggle and
   await client.evaluate(`${api}.setSkillCatalog([{name:'fixture-skill',title:'Fixture Skill',description:'Keep two lines',path:'/fixture/SKILL.md'}])`);
   const shortcut = (name) => `[data-codex-sidebar-shortcut-card][data-codex-sidebar-shortcut-name="${name}"]`;
   async function click(selector) {
-    await waitForBrowserState(client, `!!document.querySelector(${JSON.stringify(selector)})`, `Click target exists: ${selector}`);
-    const point = await client.evaluate(`(()=>{const c=document.querySelector(${JSON.stringify(selector)}),b=c.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;return {x,y,hit:c.contains(document.elementFromPoint(x,y))}})()`);
+    // The shortcut rail can remount between injection and its first paint.
+    // Require the same reachable node and click position across frames.
+    const stablePoint = `(async () => {
+      const target = document.querySelector(${JSON.stringify(selector)});
+      if (!target) return false;
+      const center = () => {
+        const rect = target.getBoundingClientRect();
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      };
+      const before = center();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const { x, y } = center();
+      if (!target.isConnected || before.x !== x || before.y !== y) return false;
+      return target.contains(document.elementFromPoint(x,y));
+    })()`;
+    await waitForBrowserState(client, stablePoint, `Stable click target: ${selector}`);
+    const point = await client.evaluate(`(() => {
+      const c = document.querySelector(${JSON.stringify(selector)});
+      const b = c.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      return { x, y, hit: c.contains(document.elementFromPoint(x,y)) };
+    })()`);
     assert.equal(point.hit, true, `Target must be reachable: ${selector}`);
     await client.send("Input.dispatchMouseEvent", { type: "mousePressed", x: point.x, y: point.y, button: "left", clickCount: 1 });
     await client.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: point.x, y: point.y, button: "left", clickCount: 1 });

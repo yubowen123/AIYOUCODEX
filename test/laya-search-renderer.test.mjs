@@ -28,7 +28,8 @@ test("existing folder input, gated switch, actual bridge clicks, evidence, stale
     matchedTerms: ["电影", "对白", "用量"], matchReasons: ["正文同时命中“电影、对白、用量”"] };
   const controller = { request: async p => {
     if (p.action === "toggle") { enabled = p.enabled; return { status: status() }; }
-    if (p.action === "refresh") return { status: status() };
+    if (p.action === "refresh") return { status: {...status(), checking:true, progress:{scanned:20,total:100}} };
+    if (p.action === "status") return { status: {...status(), checking:false} };
     calls++;
     if (p.query === "旧查询") await new Promise(r => { release = r; });
     return { query: p.query, results: [{ projectId: "p1", hits: [hit] }], status: status() };
@@ -51,6 +52,10 @@ test("existing folder input, gated switch, actual bridge clicks, evidence, stale
   await waitForBrowserState(client, `!document.querySelector('${toggle}').disabled`, "Off can be enabled without background indexing");
   await click(toggle);
   await waitForBrowserState(client, `document.querySelector('${toggle}').getAttribute('aria-checked')==='true'`, "Enable confirmed by local bridge");
+  await click("[data-laya-search-refresh]");
+  await waitForBrowserState(client, "document.querySelector('[data-laya-search-status]').textContent.includes('20/100')", "Live indexing progress");
+  assert.equal(await client.evaluate("document.querySelector('[data-codex-sidebar-folder-search]').disabled"),false);
+  await waitForBrowserState(client, "!document.querySelector('[data-laya-search-refresh]').disabled", "Check finishes independently of the next catalog snapshot");
   await query("那个电影对白改成用量吐槽的工作");
   await waitForBrowserState(client, "document.querySelector('[data-laya-search-evidence]').textContent.includes('电影对白')", "Content outside title matched and evidenced");
   assert.deepEqual(await client.evaluate("Array.from(document.querySelectorAll('[data-codex-sidebar-folder-tag]'), e=>e.textContent)"), ["全部", "项目甲"]);

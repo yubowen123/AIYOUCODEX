@@ -40,7 +40,7 @@ test("public package contains every managed runtime and excludes local-only outp
     "scripts/check-first-launch.mjs",
     "lib/codex-model-proxy.mjs",
     "lib/codex-model-router.mjs",
-    'lib/account-profiles.mjs', 'lib/execution-accounts.mjs', 'lib/execution-router.mjs', 'lib/execution-worker.mjs',
+    'lib/account-profiles.mjs', 'lib/execution-accounts.mjs', 'lib/execution-router.mjs', 'lib/execution-worker.mjs', 'lib/session-archive.mjs',
     "lib/deepseek-settings.mjs",
     "lib/deepseek-config.mjs",
     "models/deepseek-flash.json",

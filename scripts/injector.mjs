@@ -136,6 +136,7 @@ async function disposeRendererSession(session, { destroy = false, disable = fals
   session.openChatCutBridge?.dispose();
   session.appLifecycleBridge?.dispose();
   session.enhancementBridge?.dispose();
+  session.archiveBridge?.dispose();
   session.tokenActivityBridge?.dispose();
   session.accountAuthorizationBridge?.dispose();
   session.deepSeekSettingsBridge?.dispose();
@@ -170,6 +171,14 @@ async function attachTarget(target) {
     binding: "__AIYOUCODEX_ENHANCEMENT_REQUEST__", resolver: "resolveEnhancementRequest",
     publicErrorCodes: ["ENHANCEMENT_ERROR"], fallbackError: "关闭插件未完成，请重试。",
   });
+  const archiveBridge = new EfficiencyBridge({
+    async request({requestId,threadId}) {
+      if (typeof threadId !== "string" || !/^[0-9a-f-]{36}$/i.test(threadId) ||
+          await client.evaluate(`window.__codexConversationPreviewInjection__?.consumeArchiveClick?.(${JSON.stringify(requestId)},${JSON.stringify(threadId)})`) !== true)
+        throw Error("未收到本次归档确认");
+      return (await import("../lib/session-archive.mjs")).recoverProfileArchive(threadId);
+    },
+  }, { binding:"__AIYOUCODEX_PROFILE_ARCHIVE__", resolver:"resolveArchiveRequest", fallbackError:"归档状态未确认" });
   const tokenActivityBridge = new EfficiencyBridge({
     request: async ({refresh}) => (await import('../lib/token-activity.mjs')).readTokenActivity({refresh:refresh===true}),
   }, {
@@ -273,6 +282,7 @@ async function attachTarget(target) {
     await enhancementBridge.install(client);
     rendererPhase = "accountAuthorizationBridge";
     await accountAuthorizationBridge.install(client);
+    await archiveBridge.install(client).catch(() => {});
     await tokenActivityBridge.install(client).catch(() => {});
     rendererPhase = "deepSeekSettingsBridge";
     await deepSeekSettingsBridge.install(client);
@@ -298,7 +308,7 @@ async function attachTarget(target) {
       openChatCutBridge,
       appLifecycleBridge,
       enhancementBridge,
-      tokenActivityBridge, accountAuthorizationBridge,
+      tokenActivityBridge, archiveBridge, accountAuthorizationBridge,
       deepSeekSettingsBridge,
       registeredScriptIdentifier: registered,
       deliveredHistoryKey: "",
@@ -317,6 +327,7 @@ async function attachTarget(target) {
     efficiencyBridge.dispose();
     appLifecycleBridge.dispose();
     enhancementBridge.dispose();
+    archiveBridge.dispose();
     tokenActivityBridge.dispose();
     accountAuthorizationBridge.dispose();
     deepSeekSettingsBridge.dispose();
@@ -406,6 +417,7 @@ async function reconcileTargets() {
           await session.appLifecycleBridge.install(session.client);
           await session.enhancementBridge.install(session.client);
           await session.accountAuthorizationBridge.install(session.client);
+          await session.archiveBridge?.install(session.client).catch(() => {});
           await session.tokenActivityBridge?.install(session.client).catch(() => {});
           await session.deepSeekSettingsBridge.install(session.client);
           session.bridgeDocumentEpoch = session.documentEpoch;
