@@ -12,6 +12,14 @@ export async function connectFixtureBrowser({ browser, profile, url, timeout = 1
   let browserError;
   let browserOutput = "";
   browser.on("error", (error) => { browserError = error; });
+  // A Windows Chrome child can inherit the stderr pipe and keep the test
+  // worker alive after the fixture browser has exited. Only retain output
+  // while that browser is alive. Do not touch any other Chrome processes.
+  if (process.platform === "win32") {
+    const releasePipe = () => browser.stderr?.destroy();
+    if (browser.exitCode !== null || browser.signalCode !== null) releasePipe();
+    else browser.once("exit", releasePipe);
+  }
   browser.stderr?.on("data", (chunk) => { browserOutput = (browserOutput + chunk).slice(-4000); });
   let browserClient;
   let client;
