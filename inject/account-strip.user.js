@@ -311,6 +311,7 @@
           model.pickerFailed?"模型列表未刷新，请点击上方刷新重试。":
           r?.external?"本轮使用独立配置的 DeepSeek。所选账号用于 GPT。":
           model.unavailable?"部分账号暂时无法连接，请刷新。":
+          model.autoSwitch && model.profiles.length>1?"额度用尽时，下一轮自动切换到有余量且支持当前模型的账号。":
           "GPT 模型随所选账号更新，原对话和分区保留。";
       }
       retry.hidden=cancel.hidden=!service?.adding();

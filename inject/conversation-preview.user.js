@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-12-18.1-execution-footer";
+  const RUNTIME_VERSION = "2026-12-24.1-plugin-layout";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -3479,11 +3479,38 @@
   function ensureWorkspaceDockStyle() {
     if (document.getElementById("aiyou-workspace-dock-style")) return;
     const style = document.createElement("style"); style.id = "aiyou-workspace-dock-style";
+    // Follow the panel's actual visibility, including close, replacement and
+    // teardown. Keep the host sidebar preference, titlebar and scroll DOM intact.
+    const openPanel = '[data-aiyou-workspace-dock] > [data-codex-workspace-side-panel]:not([hidden],[aria-hidden="true"],[data-app-shell-active-page="false"] *,[hidden] *)';
+    const pluginRow = `[data-app-shell-workspace-row]:has(${openPanel})`;
+    const left = `${pluginRow} > .app-shell-left-panel`;
+    const rail = ':is([data-aiyoucodex-icon-rail],[data-app-navigation-rail])';
+    const separate = `body:has(${openPanel}):has(> [data-app-navigation-rail]) > aside#app-shell-sidebar`;
     style.textContent = `
+      /* The flat shell nests the icon rail beside the conversation list.
+         Older shells place the rail outside the resizable sidebar. */
+      ${left}:has(${rail}) { --aiyou-rail-only:47px; }
+      ${left}:has([data-app-navigation-rail]) { --aiyou-rail-only:var(--width-navigation-rail,64px); }
+      ${left}, ${separate} {
+        box-sizing:border-box!important; flex:0 0 var(--aiyou-rail-only,0px)!important;
+        width:var(--aiyou-rail-only,0px)!important; min-width:0!important; max-width:var(--aiyou-rail-only,0px)!important;
+        overflow:clip!important; transition:none!important;
+      }
+      ${left}:not(:has(${rail})), ${separate},
+      ${left} [class*="panel-resizer"],
+      ${left} ${rail} ~ [data-sidebar-navigation-root] {
+        interactivity:inert; pointer-events:none!important; opacity:0!important;
+      }
+      /* The theme pauses its backdrop while the asset browser or hall is
+         active. Keep the translucent controls on the theme's own base. */
+      html[data-aiyou-theme] ${pluginRow}:not(:has(#aiyou-theme-backdrop)) {
+        background-color:var(--aiyou-bg,var(--color-background-surface,Canvas))!important;
+      }
       [data-aiyou-workspace-dock]:has(> [data-codex-workspace-side-panel]:not([hidden])) { display:flex!important; flex-direction:row!important; min-width:0!important; max-width:100%!important; max-height:100%!important; }
       [data-aiyou-workspace-dock]:has(> [data-codex-workspace-side-panel]:not([hidden])) > [data-aiyou-workspace-chat] { flex:1 1 0!important; width:0!important; min-width:0!important; overflow:hidden; }
-      [data-aiyou-workspace-dock] > [data-codex-workspace-side-panel]:not([hidden]) { position:relative!important; inset:auto!important; flex:0 0 min(var(--codex-workspace-panel-width,560px),var(--aiyou-workspace-panel-limit,calc(100% - min(240px,35%))))!important; width:min(var(--codex-workspace-panel-width,560px),var(--aiyou-workspace-panel-limit,calc(100% - min(240px,35%))))!important; min-width:0!important; max-width:var(--aiyou-workspace-panel-limit,calc(100% - min(240px,35%)))!important; height:100%!important; max-height:100%!important; margin:0!important; border-radius:0!important; overflow:auto; box-sizing:border-box; border:0; border-left:1px solid var(--color-border-default,#8995a633); background:var(--color-background-surface,Canvas); color:var(--color-text-primary,CanvasText); box-shadow:none!important; }
-      [data-aiyou-workspace-dock] > #codex-taskboard-page:not([hidden]) { margin-top:var(--codex-taskboard-header-inset,0px)!important;height:calc(100% - var(--codex-taskboard-header-inset,0px))!important;max-height:calc(100% - var(--codex-taskboard-header-inset,0px))!important; }
+      [data-aiyou-workspace-dock] > [data-codex-workspace-side-panel]:not([hidden]) { position:relative!important; inset:auto!important; flex:0 0 min(var(--codex-workspace-panel-width,560px),var(--aiyou-workspace-panel-limit,calc(100% - min(440px,40%))))!important; width:min(var(--codex-workspace-panel-width,560px),var(--aiyou-workspace-panel-limit,calc(100% - min(440px,40%))))!important; min-width:0!important; max-width:var(--aiyou-workspace-panel-limit,calc(100% - min(440px,40%)))!important; --aiyou-panel-top-inset:var(--aiyou-workspace-titlebar-inset,var(--codex-taskboard-header-inset,0px)); align-self:flex-start; height:max(0px,calc(100% - var(--aiyou-panel-top-inset)))!important; max-height:max(0px,calc(100% - var(--aiyou-panel-top-inset)))!important; margin:var(--aiyou-panel-top-inset) 0 0!important; border-radius:0!important; overflow:auto; box-sizing:border-box; border:0; border-left:1px solid var(--color-border-default,#8995a633); background:var(--color-background-surface,Canvas); color:var(--color-text-primary,CanvasText); box-shadow:none!important; }
+      [data-aiyou-workspace-dock][data-aiyou-titlebar-clearance][data-codex-workspace-panel-host-layer] { z-index:auto!important; }
+      #aiyou-theme-backdrop[data-aiyou-titlebar-clearance] .aiyou-brand { top:max(24px,var(--aiyou-workspace-titlebar-inset))!important; }
       [data-codex-workspace-side-panel][hidden] { display:none!important; }
       [data-aiyou-workspace-dock]:has(> [data-codex-workspace-side-panel][data-aiyou-panel-expanded="true"]:not([hidden])) > [data-aiyou-workspace-chat] { flex:0 0 0!important;width:0!important;visibility:hidden!important;padding:0!important;margin:0!important;border:0!important;overflow:hidden!important; }
       [data-aiyou-workspace-dock] > [data-codex-workspace-side-panel][data-aiyou-panel-expanded="true"]:not([hidden]) { flex:0 0 100%!important;width:100%!important;max-width:100%!important;border-left:0!important; }
@@ -3909,10 +3936,64 @@
     } else if (!conversationMenu.contains(event.target)) dismissConversationMenu();
   }
 
+  let workspaceChromeObserver = null;
+  let workspaceChromeNodes = [];
+  let workspaceChromeFrame = null;
+
+  function setWorkspaceTitlebarInset(surface, inset) {
+    const property = "--aiyou-workspace-titlebar-inset";
+    const value = inset > 0 ? `${inset}px` : "";
+    if (surface.style.getPropertyValue(property) !== value) {
+      if (value) surface.style.setProperty(property, value);
+      else surface.style.removeProperty(property);
+    }
+    if (surface.hasAttribute("data-aiyou-titlebar-clearance") !== Boolean(value)) {
+      surface.toggleAttribute("data-aiyou-titlebar-clearance", Boolean(value));
+    }
+  }
+
+  function syncWorkspaceChrome() {
+    if (destroyed) return;
+    const titlebars = [...document.querySelectorAll('header[data-app-shell-titlebar="true"]')];
+    const docks = [...document.querySelectorAll("[data-aiyou-workspace-dock]")];
+    const backdrop = document.getElementById("aiyou-theme-backdrop");
+    const surfaces = backdrop ? [...docks, backdrop] : docks;
+    const observed = [...titlebars, ...surfaces];
+    if (typeof ResizeObserver === "function" && (observed.length !== workspaceChromeNodes.length
+      || observed.some((node, index) => node !== workspaceChromeNodes[index]))) {
+      workspaceChromeObserver ||= new ResizeObserver(scheduleWorkspaceChrome);
+      workspaceChromeObserver.disconnect();
+      observed.forEach(node => workspaceChromeObserver.observe(node));
+      workspaceChromeNodes = observed;
+    }
+    const bounds = titlebars.filter(node => !node.closest('[hidden], [aria-hidden="true"], [data-app-shell-active-page="false"]')
+      && getComputedStyle(node).visibility === "visible").map(node => node.getBoundingClientRect());
+    for (const surface of surfaces) {
+      const box = surface.getBoundingClientRect();
+      const bottom = bounds.reduce((max, header) => {
+        if (header.width <= 0 || header.height <= 0 || header.left >= box.right || header.right <= box.left
+          || header.bottom <= box.top || header.top >= box.bottom) return max;
+        return Math.max(max, header.bottom);
+      }, box.top);
+      const scale = surface.offsetHeight > 0 && box.height > 0 ? box.height / surface.offsetHeight : 1;
+      const inset = bottom > box.top ? Math.ceil((bottom - box.top) / scale) : 0;
+      setWorkspaceTitlebarInset(surface, inset && surface === backdrop ? inset + 10 : inset);
+    }
+    if (workspaceFolderMenu && !workspaceFolderMenu.hidden) positionWorkspaceFolderMenu();
+  }
+
+  function scheduleWorkspaceChrome() {
+    if (destroyed || workspaceChromeFrame !== null) return;
+    workspaceChromeFrame = requestAnimationFrame(() => {
+      workspaceChromeFrame = null;
+      syncWorkspaceChrome();
+    });
+  }
+
   function workspacePanelBounds(page) {
     const host = page.parentElement?.getBoundingClientRect();
     const available = Math.max(0, Math.min(host?.width || innerWidth, innerWidth - Math.max(0,host?.left || 0)));
-    const max = Math.max(0,available - Math.min(240,available * .35));
+    const max = Math.max(0,available - Math.min(440,available * .4));
     return {min:Math.min(320,max),max};
   }
 
@@ -3948,6 +4029,7 @@
   function initializeWorkspacePanel(page, panelName) {
     page.setAttribute(WORKSPACE_PANEL_ATTRIBUTE, panelName);
     ensureWorkspaceDockStyle(); ensureWorkspacePanelControls(page);
+    scheduleWorkspaceChrome();
     if (page.dataset.aiyouPanelInitialized === "true") return page;
     page.dataset.aiyouPanelInitialized = "true";
     page.style.setProperty("--codex-workspace-panel-width", `${savedWorkspacePanelWidth()}px`);
@@ -4056,7 +4138,15 @@
     const surface = workspace?.className?.includes("_WorkspaceContent_") ? workspace : workspace?.parentElement || main;
     surface.setAttribute("data-aiyou-workspace-dock", "true");
     const candidates = [...surface.children].filter(n => !n.hasAttribute(WORKSPACE_PANEL_ATTRIBUTE));
-    const frameHost = candidates.find(n => !["fixed","absolute"].includes(getComputedStyle(n).position)) || candidates[0];
+    // New shells prepend a zero-height notification slot. Giving it flex:1
+    // splits the remaining space with the composer, even when the slot is empty.
+    const flow = candidates.filter(n => !["fixed","absolute"].includes(getComputedStyle(n).position));
+    const frameHost = flow.find(n => n === workspace || n.querySelector('[data-composer-body],[data-codex-composer],[data-composer-input]'))
+      || flow.find(n => visible(n) && Number(getComputedStyle(n).flexGrow) > 0)
+      || flow.find(visible) || flow[0] || candidates[0];
+    for (const node of candidates) {
+      if (node !== frameHost && node.hasAttribute("data-aiyou-workspace-chat")) node.removeAttribute("data-aiyou-workspace-chat");
+    }
     frameHost?.setAttribute("data-aiyou-workspace-chat", "true");
     return { surface, frameHost };
   }
@@ -10462,6 +10552,7 @@
     syncFeature("shortcuts", ensureShortcutGrid);
     syncFeature("skills", ensureSkillOrganizer);
     syncFeature("header", () => { ensureViewToggle(); ensureTaskContextButton(); });
+    scheduleWorkspaceChrome();
     if (nativeActivityViewOpen()) {
       if (sectionEnhancementMounted()) clearSectionEnhancement();
       syncFeature("history", ensureRecoveredConversationHistory);
@@ -10919,6 +11010,7 @@
   }
 
   function start() {
+    window.addEventListener("resize", scheduleWorkspaceChrome);
     window.addEventListener("message", onModuleFrameReady);
     // Legacy persisted requests must not open Skills while chatting or restoring history.
     try { localStorage.removeItem(SKILL_OPEN_REQUEST_STORAGE_KEY); } catch {}
@@ -11025,6 +11117,10 @@
     document.removeEventListener("keydown", closeConversationMenu, true);
     conversationMenu?.remove(); document.getElementById("aiyou-conversation-settings")?.remove();
     document.getElementById("aiyou-workspace-dock-style")?.remove();
+    window.removeEventListener("resize", scheduleWorkspaceChrome);
+    workspaceChromeObserver?.disconnect();
+    if (workspaceChromeFrame !== null) cancelAnimationFrame(workspaceChromeFrame);
+    document.querySelectorAll("[data-aiyou-titlebar-clearance]").forEach(node => setWorkspaceTitlebarInset(node, 0));
     document.querySelectorAll('[data-aiyou-panel-expand],[data-aiyou-panel-resize]').forEach(node => node.remove());
     document.querySelectorAll('[data-aiyou-panel-initialized]').forEach(node => node.removeAttribute('data-aiyou-panel-initialized'));
     document.querySelectorAll("[data-aiyou-workspace-dock],[data-aiyou-workspace-chat]").forEach(n => { n.removeAttribute("data-aiyou-workspace-dock"); n.removeAttribute("data-aiyou-workspace-chat"); });
