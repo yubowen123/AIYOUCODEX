@@ -111,13 +111,25 @@ function Suspend-LegacyTaskboard([string]$StartupDirectory, [string]$MarkerPath)
 
 $repository = Get-Setting "CODEX_SIDEBAR_REPOSITORY" "yubowen123/AIYOUCODEX"
 $repositoryRef = Get-Setting "CODEX_SIDEBAR_REF" "main"
-$localAppData = [Environment]::GetFolderPath("LocalApplicationData")
+# Resolve explicit paths before consulting shell folders. An isolated or new
+# profile may not have a Start Menu or AppData directory on disk yet.
+function Get-ProfileDirectory([string]$Setting, [string]$Folder, [string]$Child = "") {
+  $configured = Get-Setting $Setting ""
+  if ($configured) { return $configured }
+  $baseDirectory = [Environment]::GetFolderPath($Folder, [Environment+SpecialFolderOption]::DoNotVerify)
+  if ([string]::IsNullOrWhiteSpace($baseDirectory)) { throw "Cannot resolve $Folder. Set $Setting explicitly." }
+  if ($Child) { return Join-Path $baseDirectory $Child }
+  return $baseDirectory
+}
+
+$localAppData = [Environment]::GetFolderPath("LocalApplicationData", [Environment+SpecialFolderOption]::DoNotVerify)
+if ([string]::IsNullOrWhiteSpace($localAppData)) { $localAppData = $env:LOCALAPPDATA }
+if ([string]::IsNullOrWhiteSpace($localAppData)) { throw "Cannot resolve LocalApplicationData safely." }
 $installDir = Get-Setting "CODEX_SIDEBAR_INSTALL_DIR" (Join-Path $localAppData "Codex Sidebar Enhancer")
 $logsDir = Get-Setting "CODEX_SIDEBAR_LOGS_DIR" (Join-Path $localAppData "CodexSidebarEnhancer\Logs")
-$startupDir = Get-Setting "CODEX_SIDEBAR_STARTUP_DIR" ([Environment]::GetFolderPath("Startup"))
-$programsDir = [Environment]::GetFolderPath("Programs")
-$startMenuDir = Get-Setting "CODEX_SIDEBAR_START_MENU_DIR" (Join-Path $programsDir "AIYOUcodex")
-$legacyStartMenuDir = Get-Setting "CODEX_SIDEBAR_LEGACY_START_MENU_DIR" (Join-Path $programsDir "Codex Sidebar Enhancer")
+$startupDir = Get-ProfileDirectory "CODEX_SIDEBAR_STARTUP_DIR" "Startup"
+$startMenuDir = Get-ProfileDirectory "CODEX_SIDEBAR_START_MENU_DIR" "Programs" "AIYOUcodex"
+$legacyStartMenuDir = Get-ProfileDirectory "CODEX_SIDEBAR_LEGACY_START_MENU_DIR" "Programs" "Codex Sidebar Enhancer"
 $sourceDir = Get-Setting "CODEX_SIDEBAR_SOURCE_DIR" ""
 $port = [int](Get-Setting "CODEX_SIDEBAR_PORT" "9231")
 if ($port -lt 1 -or $port -gt 65535) { throw "Invalid debugging port: $port" }
@@ -228,7 +240,7 @@ try {
   }
 
   if (Test-Path -LiteralPath $backupDir) { Write-Output "Previous runtime retained for recovery: $backupDir" }
-  $conversationCodexHome = Get-Setting "CODEX_HOME" (Join-Path ([Environment]::GetFolderPath("UserProfile")) ".codex")
+  $conversationCodexHome = Get-ProfileDirectory "CODEX_HOME" "UserProfile" ".codex"
   & $nodePath (Join-Path $fullInstallDir "scripts\setup-efficiency-hooks.mjs") --apply --config (Join-Path $conversationCodexHome "hooks.json")
   if ($LASTEXITCODE -ne 0) { Write-Warning "Conversation output hooks could not be configured; see docs/CONVERSATION-FOLDERS.md." }
   Write-Output "Review and trust new AIYOUCODEX handlers in native Codex /hooks. Native trust was not changed."

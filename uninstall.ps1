@@ -10,13 +10,25 @@ function Get-Setting([string]$Name, [string]$DefaultValue) {
   return $value
 }
 
-$localAppData = [Environment]::GetFolderPath("LocalApplicationData")
+# Resolve explicit paths before consulting shell folders. An isolated or new
+# profile may not have a Start Menu or AppData directory on disk yet.
+function Get-ProfileDirectory([string]$Setting, [string]$Folder, [string]$Child = "") {
+  $configured = Get-Setting $Setting ""
+  if ($configured) { return $configured }
+  $baseDirectory = [Environment]::GetFolderPath($Folder, [Environment+SpecialFolderOption]::DoNotVerify)
+  if ([string]::IsNullOrWhiteSpace($baseDirectory)) { throw "Cannot resolve $Folder. Set $Setting explicitly." }
+  if ($Child) { return Join-Path $baseDirectory $Child }
+  return $baseDirectory
+}
+
+$localAppData = [Environment]::GetFolderPath("LocalApplicationData", [Environment+SpecialFolderOption]::DoNotVerify)
+if ([string]::IsNullOrWhiteSpace($localAppData)) { $localAppData = $env:LOCALAPPDATA }
+if ([string]::IsNullOrWhiteSpace($localAppData)) { throw "Cannot resolve LocalApplicationData safely." }
 $installDir = Get-Setting "CODEX_SIDEBAR_INSTALL_DIR" (Join-Path $localAppData "Codex Sidebar Enhancer")
 $logsDir = Get-Setting "CODEX_SIDEBAR_LOGS_DIR" (Join-Path $localAppData "CodexSidebarEnhancer\Logs")
-$startupDir = Get-Setting "CODEX_SIDEBAR_STARTUP_DIR" ([Environment]::GetFolderPath("Startup"))
-$programsDir = [Environment]::GetFolderPath("Programs")
-$startMenuDir = Get-Setting "CODEX_SIDEBAR_START_MENU_DIR" (Join-Path $programsDir "AIYOUcodex")
-$legacyStartMenuDir = Get-Setting "CODEX_SIDEBAR_LEGACY_START_MENU_DIR" (Join-Path $programsDir "Codex Sidebar Enhancer")
+$startupDir = Get-ProfileDirectory "CODEX_SIDEBAR_STARTUP_DIR" "Startup"
+$startMenuDir = Get-ProfileDirectory "CODEX_SIDEBAR_START_MENU_DIR" "Programs" "AIYOUcodex"
+$legacyStartMenuDir = Get-ProfileDirectory "CODEX_SIDEBAR_LEGACY_START_MENU_DIR" "Programs" "Codex Sidebar Enhancer"
 $fullInstallDir = [IO.Path]::GetFullPath($installDir)
 $root = [IO.Path]::GetPathRoot($fullInstallDir)
 if ($fullInstallDir -eq $root -or $fullInstallDir -eq [IO.Path]::GetFullPath($localAppData)) {
@@ -46,7 +58,7 @@ $hookSetup = Join-Path $fullInstallDir "scripts\setup-efficiency-hooks.mjs"
 if (Test-Path -LiteralPath $hookSetup -PathType Leaf) {
   try {
     $runtimeConfig = Get-Content -LiteralPath (Join-Path $fullInstallDir "windows\config.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-    $conversationCodexHome = Get-Setting "CODEX_HOME" (Join-Path ([Environment]::GetFolderPath("UserProfile")) ".codex")
+    $conversationCodexHome = Get-ProfileDirectory "CODEX_HOME" "UserProfile" ".codex"
     & $runtimeConfig.nodePath $hookSetup --remove --apply --config (Join-Path $conversationCodexHome "hooks.json")
     if ($LASTEXITCODE -ne 0) { Write-Warning "Review AIYOUCODEX handlers in native /hooks." }
     $pluginSetup = Join-Path $fullInstallDir "scripts\install-bundled-plugins.mjs"

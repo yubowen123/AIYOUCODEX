@@ -23,7 +23,22 @@ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 const fail=(code,message,status=409)=>new CanvasError(code,message,status);
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9_.-]{1,200}$/.test(value);
 const inside=(base,file)=>{const rel=path.relative(base,file);return rel===''||!rel.startsWith('..')&&!path.isAbsolute(rel);};
-function canonicalRoot(value){const target=path.resolve(value);let ancestor=target;while(true){try{return path.join(realpathSync(ancestor),path.relative(ancestor,target));}catch(error){if(error.code!=='ENOENT')throw error;const parent=path.dirname(ancestor);if(parent===ancestor)throw error;ancestor=parent;}}}
+function canonicalRoot(value) {
+  const target = path.resolve(value);
+  // Match fs.promises.realpath in the backend, including Windows short names
+  // and on-disk casing. Only resolve the trusted state root, never a project link.
+  let ancestor = target;
+  while (true) {
+    try {
+      return path.join(realpathSync.native(ancestor), path.relative(ancestor, target));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      const parent = path.dirname(ancestor);
+      if (parent === ancestor) throw error;
+      ancestor = parent;
+    }
+  }
+}
 function sameSecret(a,b){const left=Buffer.from(a||''),right=Buffer.from(b||'');return left.length===right.length&&timingSafeEqual(left,right);}
 function json(res,status,value){res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(JSON.stringify(value));}
 async function body(req,limit=16*1024*1024){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit)throw fail('REQUEST_TOO_LARGE','画布请求过大',413);chunks.push(chunk);}try{return JSON.parse(Buffer.concat(chunks).toString()||'{}');}catch{throw fail('INVALID_JSON','JSON 格式无效',400);}}

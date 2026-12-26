@@ -20,7 +20,11 @@ test("Windows public installer creates a user-local runtime and login shortcuts"
   const sentinel = path.join(testRoot, "keep.txt");
   const env = {
     ...process.env,
+    // Keep the shell folders absent to exercise explicit path overrides on a fresh profile.
     USERPROFILE: testRoot,
+    HOME: testRoot,
+    LOCALAPPDATA: path.join(testRoot, "AppData", "Local"),
+    APPDATA: path.join(testRoot, "AppData", "Roaming"),
     CODEX_HOME: path.join(testRoot, "codex-home"),
     CODEX_SIDEBAR_SOURCE_DIR: projectRoot,
     CODEX_SIDEBAR_INSTALL_DIR: installDir,

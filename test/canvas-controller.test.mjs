@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,rm,stat} from 'node:fs/promises';
+import {lstat,mkdir,mkdtemp,readFile,realpath,rm,symlink} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createCanvasController} from '../lib/canvas-controller.mjs';
@@ -67,7 +67,10 @@ test('private controller authenticates RPC and has no inherited media Key or API
   assert.equal(config.body.value.defaultMediaChannel.provider,'custom-media');
   assert.equal(config.body.value.hostModel.available,false);
   assert.equal(config.body.value.profiles.apiai,undefined);
-  assert.equal((await stat(path.join(f.directory,'controller.json'))).mode&0o777,0o600);
+  const descriptor = await lstat(path.join(f.directory, 'controller.json'));
+  assert.ok(descriptor.isFile(), 'Controller descriptor must be a regular file, not a link');
+  // Windows reports writability through mode bits, not the file ACL.
+  if (process.platform !== 'win32') assert.equal(descriptor.mode & 0o777, 0o600);
 });
 
 test('original static canvas, models and command contract are served without allowing path escapes',async t=>{
@@ -102,7 +105,10 @@ test('the recovered writer must persist its actual document before a command rec
   await f.controller.request({action:'open',threadId:'writer',projectId:created.projectId});
   const identity={sessionId:'writer',projectId:created.projectId,panelId:'panel_writer_12345'};
   const joined=await f.api('/join',identity);identity.writerToken=joined.body.value.writerToken;
-  const bootstrap=await f.api('/rpc',{...identity,command:'canvas_bootstrap'}),cache=bootstrap.body.value.cacheDirectory;
+  const bootstrap = await f.api('/rpc', { ...identity, command: 'canvas_bootstrap' });
+  assert.equal(bootstrap.response.status, 200, bootstrap.body.error);
+  const cache = bootstrap.body.value.cacheDirectory;
+  assert.equal(cache, path.join(await realpath(f.directory), 'projects', created.projectId, 'MediaCache'));
   const snapshot={projectId:'document-test',nodes:[],edges:[]};
   assert.equal((await f.api('/panel',{...identity,revision:0,snapshot,documentRef:'project:document-test'})).response.status,200);
   const command={action:'apply',canvasAction:'write_text',threadId:'writer',requestId:'durable-request',expectedRevision:0,payload:{nodeName:'内容',content:'已保存内容'}};
@@ -135,4 +141,20 @@ test('joining one shared project gives exactly one writer while another conversa
   assert.match(initial.editorUrl,/workspace\/\?sessionId=unselected$/);
   assert.equal((await f.controller.request({action:'projects',threadId:'unselected'})).selectedProjectId,null);
   assert.equal((await f.api('/projects?sessionId=a&operation=create&title=unwanted')).body.value.projects.length,1,'GET query cannot mutate projects');
+});
+
+test('canvas refuses a redirected project root before creating its cache', async t => {
+  const f = await fixture(t);
+  const threadId = 'isolated-project';
+  const { projectId } = await f.controller.request({ action: 'projects', operation: 'create', threadId, title: 'Linked project' });
+  await f.controller.request({ action: 'open', threadId, projectId });
+  const outside = path.join(f.directory, 'outside');
+  const projects = path.join(f.directory, 'projects');
+  await mkdir(outside);
+  await mkdir(projects, { recursive: true });
+  await symlink(outside, path.join(projects, projectId), process.platform === 'win32' ? 'junction' : 'dir');
+  const result = await f.api('/rpc', { sessionId: threadId, projectId, command: 'canvas_bootstrap' });
+  assert.equal(result.response.status, 500);
+  assert.match(result.body.error, /symbolic link/);
+  await assert.rejects(lstat(path.join(outside, 'MediaCache')), { code: 'ENOENT' });
 });
