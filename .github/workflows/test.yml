@@ -14,25 +14,51 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
+        shard: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Run local task-activity regression
+        if: matrix.shard == 1
         timeout-minutes: 2
         run: node --test vendor/codex-taskboard/test/task-activity.test.mjs
-      # Browser fixtures launch multiple Chrome processes each. Serialize files
-      # on both runners: macOS also loses renderer connections under parallel load.
-      - name: Run all tests with bounded process concurrency
-        run: |
-          node -e "const os=require('node:os'); console.log(JSON.stringify({platform:process.platform,node:process.version,parallelism:os.availableParallelism(),totalMemoryMiB:Math.round(os.totalmem()/1024**2),freeMemoryMiB:Math.round(os.freemem()/1024**2),testConcurrency:1}))"
-          node --test --test-concurrency=1 test/*.test.mjs
+      # Serialize browser tests on each machine. Parallelize across machines only.
+      - name: Run Mac test files
+        if: runner.os == 'macOS'
         env:
           AIYOUCODEX_REQUIRE_BROWSER: '1'
-      - run: node scripts/verify-public-boundary.mjs
-      - if: runner.os == 'macOS'
+          SHARD: ${{ matrix.shard }}
+        run: node --test --test-concurrency=1 --test-shard="$SHARD/4" test/*.test.mjs
+      # Windows Chrome can retain pipe handles after the last assertion.
+      # Run each file in a separate process and wait for all its tests and hooks.
+      - name: Run Windows test files
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          AIYOUCODEX_REQUIRE_BROWSER: '1'
+          SHARD: ${{ matrix.shard }}
+        run: |
+          $env:AIYOUCODEX_TEST_BROWSER = (Get-Command chrome.exe -ErrorAction SilentlyContinue).Source
+          if (!$env:AIYOUCODEX_TEST_BROWSER) {
+            $env:AIYOUCODEX_TEST_BROWSER = Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'
+          }
+          if (!(Test-Path $env:AIYOUCODEX_TEST_BROWSER)) { throw "Chrome is required" }
+          $files = @(Get-ChildItem -Path test -Filter '*.test.mjs' -File | Sort-Object Name)
+          $failed = @()
+          for ($i = [int]$env:SHARD - 1; $i -lt $files.Count; $i += 4) {
+            Write-Output "File $($files[$i].Name)"
+            node --test --experimental-test-isolation=none --test-force-exit --test-timeout=180000 $files[$i].FullName
+            if ($LASTEXITCODE -ne 0) { $failed += $files[$i].Name }
+          }
+          if ($failed.Count) { throw "Failed files $failed" }
+      - if: matrix.shard == 1
+        run: node scripts/verify-public-boundary.mjs
+      - if: runner.os == 'macOS' && matrix.shard == 1
         run: bash -n install.sh uninstall.sh

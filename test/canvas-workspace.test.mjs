@@ -15,13 +15,15 @@ for(const candidate of [process.env.AIYOUCODEX_TEST_BROWSER,'/Applications/Googl
 
 const fixture = `<!doctype html><style>body{margin:0;display:flex;height:100vh}aside{width:360px;flex:none}main{flex:1;min-width:0;height:100vh}</style><title>Fixture</title><aside id="app-shell-sidebar"><nav><div><div><button class="sidebar-item"><span class="text-fade-truncate">新对话</span></button><button>+</button></div></div><div data-app-action-sidebar-scroll><div><section data-app-action-sidebar-section-heading="项目"><header><button data-app-action-sidebar-section-toggle aria-expanded="true">项目</button></header><div data-app-action-sidebar-thread-row data-app-action-sidebar-thread-active="true" data-app-action-sidebar-thread-id="11111111-1111-4111-8111-111111111111" data-app-action-sidebar-thread-title="Fixture thread">Fixture thread</div></section></div></div></nav></aside><main><div><div contenteditable="true" id="draft">保留草稿</div></div></main>`;
 test('sidebar opens the canvas and 3D editor through native bridges without replacing the chat', {
-  timeout: 60000, skip: !executable && 'Requires isolated Chromium',
+  timeout: 120_000, skip: !executable && 'Requires isolated Chromium',
 }, async t => {
   const root = await mkdtemp(path.join(process.env.AIYOUCODEX_TEST_OUTPUT_DIRECTORY || os.tmpdir(), 'canvas-sidebar-'));
   const profile = path.join(root, 'profile');
   const env = { HOME: root, USERPROFILE: root, CODEX_HOME: path.join(root, '.codex'), APPDATA: root, LOCALAPPDATA: root };
   // The controller and director watcher derive local storage at initialization.
   const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  // Chromium uses a fresh --user-data-dir but still needs the runner's system paths.
+  const browserEnv = { ...process.env };
   Object.assign(process.env, env);
   let client, browser, bridge, canvas, stage, canvasBinding, stageBinding;
   const host = createServer((_req, res) => {
@@ -54,9 +56,21 @@ test('sidebar opens the canvas and 3D editor through native bridges without repl
   canvas = createCanvasRuntime({ repository, assetConsoleOptions: { port: 0, tokenPath: path.join(root, 'unused') } });
   stage = createCodexPrevizRuntime({ repository, createModel: () => async () => assert.fail('No model needed') });
   await new Promise(resolve => host.listen(0, '127.0.0.1', resolve));
-  browser = spawn(executable, ['--headless=new', '--enable-unsafe-swiftshader', '--no-sandbox', '--no-first-run', '--disable-extensions',
-    '--window-size=1700,1100', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-  ({ client } = await connectFixtureBrowser({ browser, profile, url: 'http://127.0.0.1:' + host.address().port }));
+  // Keep the software WebGL fallback available on runners without a display.
+  browser = spawn(executable, ['--headless=new', '--enable-unsafe-swiftshader',
+    '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+    '--window-size=1700,1100', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { env: browserEnv, stdio: ['ignore', 'ignore', 'pipe'] });
+  ({ client } = await connectFixtureBrowser({ browser, profile, timeout: 30_000, url: 'about:blank' }));
+  const url = 'http://127.0.0.1:' + host.address().port + '/';
+  const requestTimeout = client.requestTimeoutMs;
+  try {
+    client.requestTimeoutMs = 20_000;
+    const navigation = await client.send('Page.navigate', { url });
+    assert.ok(!navigation.errorText, navigation.errorText);
+    await waitForBrowserState(client, 'location.href === ' + JSON.stringify(url) + ' && document.readyState === "complete"', 'Native shell loaded', 15_000);
+  } finally {
+    client.requestTimeoutMs = requestTimeout;
+  }
   bridge = new AssetConsoleBridge({ canvasStatus: () => canvas.descriptor() });
   await bridge.install(client);
   const options = { client, assetConsoleBridge: bridge, readContext: () => client.evaluate('window.__codexConversationPreviewInjection__.getActiveTaskContext()') };
@@ -85,7 +99,7 @@ test('sidebar opens the canvas and 3D editor through native bridges without repl
       if (response.result?.value) return true;
     }
     return false;
-  } }, 'true', 'Stage canvas rendered', 12000);
+  } }, 'true', 'Stage canvas rendered', 25_000);
   assert.equal(await client.evaluate('document.querySelector("#aiyoucodex-canvas-workspace").hidden'), true);
   assert.equal(await client.evaluate('document.querySelector("#draft").textContent'), '保留草稿');
 });

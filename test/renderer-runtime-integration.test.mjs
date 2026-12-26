@@ -166,7 +166,25 @@ test("production attach and delivery survive CDP reconnect; real document reload
   const exitRequests = [];
   let releaseExitResponse;
   const fixtureLayaRuntime = { request: async (_action, items) => ({ items: items.map(item => ({ id: item.id, choice: "related" })) }) };
+  // Real workspaces have separate browser coverage. Track the CDP bindings
+  // here without opening a project or a model service in this process.
+  const workspaceEvents = [];
+  const workspace = name => ({
+    bridge({ assetConsoleBridge, readContext }) {
+      assert.equal(typeof assetConsoleBridge.install, "function");
+      assert.equal(typeof readContext, "function");
+      return {
+        install(client) {
+          assert.ok(clients.has(client));
+          workspaceEvents.push(name + ":install");
+        },
+        dispose() { workspaceEvents.push(name + ":dispose"); },
+      };
+    },
+  });
   const context = vm.createContext({
+    canvasRuntime: workspace("canvas"),
+    previzRuntime: workspace("previz"),
     connectCodexTarget: async (entry) => { const client = await connectCodexTarget(entry); clients.add(client); return client; },
     // Only external asset-service I/O is excluded from this renderer lifecycle test.
     createAssetConsoleBridge: () => ({ install: async () => {}, dispose: async () => {} }),
@@ -287,6 +305,10 @@ test("production attach and delivery survive CDP reconnect; real document reload
   assert.deepEqual(await inspect.evaluate("window.__fixtureDeliveries"), { snapshot: 1, history: 1, destroy: 0 }, "Same document hashes suppress duplicate delivery");
   await context.disposeRendererSession(session);
   session = await context.attachTarget(target);
+  assert.deepEqual(workspaceEvents, [
+    "canvas:install", "previz:install", "canvas:dispose", "previz:dispose",
+    "canvas:install", "previz:install",
+  ]);
   const afterReconnect = await inspect.evaluate(`(()=>{const f=document.querySelector('iframe[data-codex-custom-shortcut-frame]');return {epoch:window.__codexConversationPreviewInjection__.getHealth().documentEpoch,sameFrame:f===window.__fixtureOriginalFrame,origin:f.contentWindow.performance.timeOrigin,counts:window.__fixtureDeliveries}})()`);
   assert.equal(afterReconnect.epoch, first.epoch);
   assert.equal(afterReconnect.sameFrame, true);
