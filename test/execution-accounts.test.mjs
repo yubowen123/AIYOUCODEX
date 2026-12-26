@@ -273,6 +273,23 @@ test('count-only balance asks the server to choose once; ambiguous response is n
   assert.deepEqual(await f.reset(await f.list()),{outcome:'unknown'});
   assert.deepEqual(f.consumes().map(x=>x.params),[{idempotencyKey:attemptId}]);
 });
+test('malformed reset windows and another window switching during verification cannot spend a credit',async()=>{
+  const f=await resetFixture();
+  f.report.rateLimitsByLimitId.codex.primary.resetsAt='invalid';
+  f.report.rateLimitsByLimitId.codex.secondary.usedPercent=0;
+  assert.equal((await f.list(true)).profiles[1].canReset,false);
+  assert.deepEqual(await f.reset(),{outcome:'unavailable'});
+  assert.equal(f.consumes().length,0);
+  const g=await resetFixture();
+  const call=g.w.call;
+  g.w.call=async(method,params)=>{
+    if(method==='account/rateLimits/read')
+      g.state.executionSelection={baseId:g.view.desktopId,currentId:g.view.desktopId};
+    return call(method,params);
+  };
+  await assert.rejects(g.reset(),/其他窗口/);
+  assert.equal(g.consumes().length,0);
+});
 test('changed credit, no valid detail, zero count, identity mismatch and stale quotas cannot consume',async()=>{
   const f=await resetFixture(), credits=f.report.rateLimitResetCredits;
   credits.credits[3].id='changed';

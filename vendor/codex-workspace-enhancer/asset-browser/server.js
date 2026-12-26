@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { createCanvasAssetStore, canvasAssetRoute } from "./canvas-asset-store.js";
 import { createModelServices } from "../../../lib/model-services/registry.mjs";
 import { createModelServicesHandler } from "../../../lib/model-services/http.mjs";
 import { createArenaHandler } from "../../../lib/model-arena/http.mjs";
@@ -126,13 +127,32 @@ const codexProductionProjects = new CodexProductionProjectSync({
   globalStatePath: process.env.CODEX_GLOBAL_STATE || path.join(os.homedir(), ".codex", ".codex-global-state.json"),
   sessionIndexPath: process.env.CODEX_SESSION_INDEX || path.join(os.homedir(), ".codex", "session_index.jsonl"),
 });
-const duplicateCleaner = new ExactDuplicateCleaner({ ledgerPath: duplicateLedgerPath });
+const duplicateCleaner = new ExactDuplicateCleaner({ ledgerPath: duplicateLedgerPath,
+  guardMutation: (filePath, operation) => canvasAssetStore.mutateLegacyFiles({ paths: [filePath], mode: "quarantine" }, operation),
+});
 const promptLibrary = new PromptLibrary({ root: promptLibraryRoot });
 const threeDWorkbench = new ThreeDWorkbench({ registryPath: threeDRegistryPath, skillRoot: img2threejsSkillRoot });
 let automationBusy = false;
 let promptAssociationSyncBusy = false;
 let codexProjectSyncStatus = { state: "idle", lastRunAt: "", candidates: 0, created: 0, updated: 0, error: "" };
 let configUpdateQueue = Promise.resolve();
+const canvasAssetStore=createCanvasAssetStore({
+  root:path.dirname(configPath),loadConfig,updateConfig,
+  listLegacy:async({projectId,kind,query}={})=>{
+    const config=await loadConfig(),rows=[];
+    for(const project of config.projects.filter(p=>!projectId||p.id===projectId)){
+      const view=await loadLibraryIndexView(project.id);
+      rows.push(...(view.entry?.assets||[]).filter(a=>(!kind||a.kind===kind)&&(!query||(a.name+' '+(a.tags||[]).join(' ')).toLocaleLowerCase().includes(String(query).toLocaleLowerCase()))));
+    }
+    return rows;
+  },
+  resolveLegacy:async id=>resolveManagedAssetLegacy(await loadConfig(),id),
+  renameLegacy:renameLibraryAssetLegacy,deleteLegacy:deleteLibraryAssetLegacy,recoverLegacyRename:relocateLibraryAssetMetadata,
+  syncPaths:async paths=>{reconciledProjectContexts.clear();await ensureWatchers();if(paths.length)await enqueueAssetIndexUpdate(paths);},
+  notify:notifyClients,
+});
+const handleCanvasAssets=canvasAssetRoute(canvasAssetStore);
+
 
 function sendJson(res, data, status = 200) {
   const body = JSON.stringify(data, null, 2);
@@ -689,7 +709,12 @@ function rewriteAutomationDirectory(holder, previousPath, nextPath) {
   return changed;
 }
 
-async function renameProjectDirectory({ projectId, path: folderPath, name }) {
+async function renameProjectDirectory(body) {
+  const project=await getProjectStrict(body.projectId),source=safeResolveProject(project,body.path);
+  return canvasAssetStore.mutateLegacyFiles({paths:[source],recursive:true,mode:'relocate',relocate:(result,file)=>path.join(project.path,result.path,path.relative(source,file))},async()=>renameProjectDirectoryLegacy(body));
+}
+
+async function renameProjectDirectoryLegacy({ projectId, path: folderPath, name }) {
   const project = await getProjectStrict(projectId);
   closeProjectWatchers(project.path);
   try {
@@ -981,6 +1006,11 @@ async function updateMovedSidecars(destinationPath, sourceProject, sourcePath, t
 }
 
 async function moveAsset(body) {
+  const project=await getProjectStrict(body.sourceProjectId),source=safeResolveProject(project,body.sourcePath);
+  return canvasAssetStore.mutateLegacyFiles({paths:assetMutationPaths(source),mode:'relocate',projectId:body.targetProjectId,sourceProjectId:body.sourceProjectId,relocate:(result,file)=>relocatedAssetCompanion(file,source,result.destinationPath)},()=>moveAssetLegacy(body));
+}
+
+async function moveAssetLegacy(body) {
   const config = await loadConfig();
   const sourceProject = await getProjectStrict(body.sourceProjectId);
   const targetProject = await getProjectStrict(body.targetProjectId);
@@ -1159,6 +1189,12 @@ function scheduleTrashPurge(tokenDirectory, delayMs = 15 * 60 * 1000) {
 }
 
 async function trashAssets(body) {
+  if(!Array.isArray(body.items)||!body.items.length)throw new Error('没有可删除的素材');
+  const paths=(await Promise.all(body.items.slice(0,200).map(async item=>safeResolveProject(await getProjectStrict(item.projectId),item.sourcePath)))).flatMap(assetMutationPaths);
+  return canvasAssetStore.mutateLegacyFiles({paths,mode:'trash'},()=>trashAssetsLegacy(body));
+}
+
+async function trashAssetsLegacy(body) {
   if (!Array.isArray(body.items) || !body.items.length) throw new Error("没有可删除的素材");
   const token = randomUUID();
   const tokenDirectory = safeResolve(actionTrashRoot, token);
@@ -1225,6 +1261,13 @@ async function trashAssets(body) {
 }
 
 async function restoreTrashedAssets(body) {
+  const token=String(body.token||'').trim();if(!token)throw new Error('缺少撤销记录');
+  const manifest=JSON.parse(await fs.readFile(path.join(safeResolve(actionTrashRoot,token),'manifest.json'),'utf8'));
+  const paths=(manifest.items||[]).flatMap(item=>(item.mappings||[]).map(mapping=>mapping.source));
+  return canvasAssetStore.mutateLegacyFiles({paths,mode:'restore'},()=>restoreTrashedAssetsLegacy(body));
+}
+
+async function restoreTrashedAssetsLegacy(body) {
   const token = String(body.token || "").trim();
   if (!token) throw new Error("缺少撤销记录");
   const tokenDirectory = safeResolve(actionTrashRoot, token);
@@ -1375,7 +1418,16 @@ function allManagedFolders(config) {
   return [...new Set(config.projects.flatMap((project) => project.folders || normalizeProjectFolders(project)))];
 }
 
+function assetMutationPaths(file) { const stem=file.slice(0,-path.extname(file).length);return [file,stem+'.prompt.md',stem+'.meta.json']; }
+function relocatedAssetCompanion(file,from,to) { return file===from?to:to.slice(0,-path.extname(to).length)+file.slice(from.length-path.extname(from).length); }
+
 async function resolveManagedAsset(config, assetRef) {
+  const registered = await canvasAssetStore.resolveRegistered(assetRef);
+  if (registered) return { filePath: registered.path, stats: await fs.stat(registered.path) };
+  return resolveManagedAssetLegacy(config, assetRef);
+}
+
+async function resolveManagedAssetLegacy(config, assetRef) {
   const filePath = decodeAssetRef(assetRef);
   const managed = allManagedFolders(config).some((folder) => isPathInside(folder, filePath))
     || Object.hasOwn(config.assetAssignments || {}, filePath);
@@ -1542,6 +1594,7 @@ async function buildLibraryAsset(filePath, project, config, assignment, classifi
     : { available: false };
   const metadata = config.assetMetadata?.[filePath] || {};
   const assetRef = encodeAssetRef(filePath);
+  const canonical = canvasAssetStore.recordForPath(filePath), displayName = canonical?.name || path.basename(filePath);
   const classification = classifyLocalAsset({
     filePath,
     kind,
@@ -1552,11 +1605,12 @@ async function buildLibraryAsset(filePath, project, config, assignment, classifi
   }, classificationContext);
   return {
     id: assetRef,
+    canonicalAssetId: canonical?.id,
     sourcePath: filePath,
     projectId: project.id,
     projectName: project.name,
-    name: path.basename(filePath),
-    title: path.basename(filePath, path.extname(filePath)),
+    name: displayName,
+    title: path.basename(displayName, path.extname(displayName)),
     extension: path.extname(filePath).slice(1).toUpperCase(),
     kind,
     category: classification.category,
@@ -1596,6 +1650,9 @@ function indexedAssetPath(asset) {
 function projectContainsAsset(project, filePath, config) {
   const resolved = path.resolve(filePath);
   const assignment = config.assetAssignments?.[resolved] || "";
+  const memberships = canvasAssetStore.projectIdsForPath(resolved);
+  if (canvasAssetStore.isOwnedPath(resolved)) return memberships.includes(project.id);
+  if (memberships?.includes(project.id)) return true;
   if (assignment) return assignment === project.id;
   return project.folders.some((folder) => isPathInside(folder, resolved));
 }
@@ -1610,6 +1667,7 @@ async function buildLibraryAssets(project, config, candidates, contextPaths = ca
     ),
     pathApi: path,
   };
+  const managedRoots = await Promise.all(allManagedFolders(config).map(async root => ({ root, real: await fs.realpath(root).catch(() => "") })));
   const assets = [];
   for (const filePath of unique) {
     if (!supportedAssetExts.has(path.extname(filePath).toLowerCase())) continue;
@@ -1618,6 +1676,11 @@ async function buildLibraryAssets(project, config, candidates, contextPaths = ca
       const stats = await fs.lstat(filePath);
       if (!stats.isFile() || stats.isSymbolicLink()) { missingPaths.push(filePath); continue; }
       if (await isPlatformPromptCompanion(filePath, platformProjectsRoot)) { missingPaths.push(filePath); continue; }
+      const actual = await fs.realpath(filePath);
+      const canonicalRoot = managedRoots.some(({ root, real }) => real && isPathInside(root, filePath) && actual === path.resolve(real, path.relative(root, filePath)));
+      const explicitOriginal = canvasAssetStore.isOwnedPath(filePath) || Object.hasOwn(config.assetAssignments || {}, filePath);
+      const canonicalParent = explicitOriginal && path.join(await fs.realpath(path.dirname(filePath)), path.basename(filePath));
+      if (!canonicalRoot && !(explicitOriginal && actual === canonicalParent)) { failedPaths.push(filePath); continue; }
       const assignment = config.assetAssignments?.[filePath] || "";
       assets.push(await buildLibraryAsset(filePath, project, config, assignment, classificationContext));
     } catch (error) {
@@ -1672,7 +1735,7 @@ function createLibraryResult(project, entry, settings, mode) {
 }
 
 async function rebuildLibraryIndex(project, config, mode = "initial-scan") {
-  const candidates = [];
+  const candidates = canvasAssetStore.pathsForProject(project.id);
   const failedPaths = [];
   const deferredRoots = new Set();
   for (const folder of project.folders) {
@@ -1708,7 +1771,7 @@ async function reconcileIndexedProject(project, config, entry) {
     })
     .map((asset) => String(asset.id));
   const addedFolders = project.folders.filter((folder) => !entry.folders.includes(path.resolve(folder)));
-  const candidates = [];
+  const candidates = canvasAssetStore.pathsForProject(project.id).filter(file => !existingIds.has(encodeAssetRef(file)));
   for (const folder of addedFolders) await walkLibrary(folder, candidates);
   for (const [filePath, assignedProjectId] of Object.entries(config.assetAssignments || {})) {
     const id = encodeAssetRef(filePath);
@@ -1803,7 +1866,7 @@ async function assignAssetToProject(body = {}) {
   const { filePath } = await resolveManagedAsset(config, body.assetId);
   const target = config.projects.find((project) => project.id === body.targetProjectId);
   if (!target) throw new Error("目标项目不存在");
-  await updateConfig((draft) => { draft.assetAssignments[filePath] = target.id; });
+  await canvasAssetStore.assignProject(filePath, target.id, () => updateConfig((draft) => { draft.assetAssignments[filePath] = target.id; }));
   await enqueueAssetIndexUpdate([filePath]);
   notifyClients("asset-change");
   return { assetId: encodeAssetRef(filePath), targetProjectId: target.id, movedFile: false };
@@ -1814,13 +1877,33 @@ async function clearAssetProjectAssignment(body = {}) {
   const { filePath } = await resolveManagedAsset(config, body.assetId);
   const previousProjectId = config.assetAssignments[filePath] || "";
   if (!previousProjectId) return { assetId: encodeAssetRef(filePath), removed: false };
-  await updateConfig((draft) => { delete draft.assetAssignments[filePath]; });
+  await canvasAssetStore.assignProject(filePath, "", () => updateConfig((draft) => { delete draft.assetAssignments[filePath]; }));
   await enqueueAssetIndexUpdate([filePath]);
   notifyClients("asset-change");
   return { assetId: encodeAssetRef(filePath), removed: true, previousProjectId };
 }
 
-async function renameLibraryAsset(body = {}) {
+async function relocateLibraryAssetMetadata({previousPath,nextPath,retainedCharacter=null,assetId=encodeAssetRef(previousPath)}) {
+  await promptAssociations.relocate(previousPath, nextPath);
+  await updateConfig((draft) => {
+    if (draft.assetAssignments[previousPath]) {
+      draft.assetAssignments[nextPath] = draft.assetAssignments[previousPath];
+      delete draft.assetAssignments[previousPath];
+    }
+    if (draft.assetMetadata[previousPath]) {
+      draft.assetMetadata[nextPath] = draft.assetMetadata[previousPath];
+      delete draft.assetMetadata[previousPath];
+    }
+    if (retainedCharacter && !draft.assetMetadata[nextPath]?.character) {
+      draft.assetMetadata[nextPath] = { ...draft.assetMetadata[nextPath], character: retainedCharacter };
+    }
+    for (const metadata of Object.values(draft.assetMetadata)) {
+      if (metadata.character?.parentAssetId === assetId) metadata.character.parentAssetId = encodeAssetRef(nextPath);
+    }
+  });
+}
+
+async function renameLibraryAssetLegacy(body = {}) {
   const config = await loadConfig();
   const { filePath } = await resolveManagedAsset(config, body.assetId);
   let retainedCharacter = null;
@@ -1851,38 +1934,27 @@ async function renameLibraryAsset(body = {}) {
     renameMappings.push({ source, destination });
   }
   const renamed = [];
+  let metadataStarted = false;
   try {
     for (const mapping of renameMappings) {
       await fs.rename(mapping.source, mapping.destination);
       renamed.push(mapping);
     }
+    metadataStarted = true;
+    await relocateLibraryAssetMetadata({previousPath:filePath,nextPath,retainedCharacter,assetId:body.assetId});
+    await enqueueAssetIndexUpdate([filePath, nextPath]);
+    notifyClients("asset-change");
+    return { assetId: encodeAssetRef(nextPath), name: path.basename(nextPath), previousName: path.basename(filePath) };
   } catch (error) {
-    for (const mapping of renamed.reverse()) await fs.rename(mapping.destination, mapping.source).catch(() => {});
+    const rollbackErrors = [];
+    for (const mapping of renamed.reverse()) try { await fs.rename(mapping.destination, mapping.source); } catch (rollback) { rollbackErrors.push(rollback); }
+    if (metadataStarted && !rollbackErrors.length) try { await relocateLibraryAssetMetadata({previousPath:nextPath,nextPath:filePath,assetId:encodeAssetRef(nextPath)}); } catch (rollback) { rollbackErrors.push(rollback); }
+    if (rollbackErrors.length) error.recoveryCode = 'ASSET_RENAME_RECOVERY_REQUIRED';
     throw error;
   }
-  await promptAssociations.relocate(filePath, nextPath);
-  await updateConfig((draft) => {
-    if (draft.assetAssignments[filePath]) {
-      draft.assetAssignments[nextPath] = draft.assetAssignments[filePath];
-      delete draft.assetAssignments[filePath];
-    }
-    if (draft.assetMetadata[filePath]) {
-      draft.assetMetadata[nextPath] = draft.assetMetadata[filePath];
-      delete draft.assetMetadata[filePath];
-    }
-    if (retainedCharacter && !draft.assetMetadata[nextPath]?.character) {
-      draft.assetMetadata[nextPath] = { ...draft.assetMetadata[nextPath], character: retainedCharacter };
-    }
-    for (const metadata of Object.values(draft.assetMetadata)) {
-      if (metadata.character?.parentAssetId === body.assetId) metadata.character.parentAssetId = encodeAssetRef(nextPath);
-    }
-  });
-  await enqueueAssetIndexUpdate([filePath, nextPath]);
-  notifyClients("asset-change");
-  return { assetId: encodeAssetRef(nextPath), name: path.basename(nextPath), previousName: path.basename(filePath) };
 }
 
-async function deleteLibraryAsset(body = {}) {
+async function deleteLibraryAssetLegacy(body = {}) {
   const config = await loadConfig();
   const { filePath } = await resolveManagedAsset(config, body.assetId);
   if (String(body.confirmName || "") !== path.basename(filePath)) throw new Error("永久删除需要输入完整文件名确认");
@@ -1903,6 +1975,25 @@ async function deleteLibraryAsset(body = {}) {
   return { deleted: true, name: path.basename(filePath), recoverable: false };
 }
 
+async function renameLibraryAsset(body={}){
+  const before=await canvasAssetStore.resolveRegistered(body.assetId);
+  if(!before){
+    const {filePath}=await resolveManagedAssetLegacy(await loadConfig(),body.assetId);
+    return canvasAssetStore.mutateLegacyFiles({paths:assetMutationPaths(filePath),mode:'relocate',relocate:(result,file)=>relocatedAssetCompanion(file,filePath,decodeAssetRef(result.assetId))},()=>renameLibraryAssetLegacy(body));
+  }
+  const asset=await canvasAssetStore.rename(before.id,body.name);
+  return {assetId:encodeAssetRef(asset.path),canonicalAssetId:asset.id,name:asset.name,previousName:before.name};
+}
+async function deleteLibraryAsset(body={}){
+  const asset=await canvasAssetStore.resolveRegistered(body.assetId);
+  if(!asset){
+    const {filePath}=await resolveManagedAssetLegacy(await loadConfig(),body.assetId);
+    return canvasAssetStore.mutateLegacyFiles({paths:assetMutationPaths(filePath),mode:'trash'},()=>deleteLibraryAssetLegacy(body));
+  }
+  if(body.confirmName!==asset.name)throw new Error('永久删除需要输入完整文件名确认');
+  await canvasAssetStore.remove(asset.id);return {deleted:true,name:asset.name,recoverable:false};
+}
+
 async function readTextAsset(assetId) {
   const config = await loadConfig();
   const { filePath, stats } = await resolveManagedAsset(config, assetId);
@@ -1919,6 +2010,7 @@ async function saveTextAsset(body = {}) {
   const config = await loadConfig();
   const { filePath } = await resolveManagedAsset(config, body.assetId);
   const result = await savePlainTextAsset(filePath, body);
+  await canvasAssetStore.refreshPath(filePath);
   await enqueueAssetIndexUpdate([filePath]);
   notifyClients("asset-change");
   return { saved: true, assetId: encodeAssetRef(filePath), ...result };
@@ -2455,12 +2547,11 @@ async function syncAssetIndexPaths(changedPaths = []) {
 
   const projectPatches = [];
   for (const project of config.projects) {
-    const relevantChanges = expanded.filter((change) => changeAffectsProject(project, change, config.assetAssignments));
+    const relevantChanges = expanded.filter((change) => changeAffectsProject(project, change, config.assetAssignments) || canvasAssetStore.pathsForProject(project.id).some(file => file === change.changedPath || isPathInside(change.changedPath, file)));
     if (!relevantChanges.length) continue;
     const entry = await assetLibraryIndex.getProjectSnapshot(project.id);
     if (!entry) continue;
     const existingPaths = entry.assets.map(indexedAssetPath).filter(Boolean);
-
 
     const allCandidates = [...new Set(relevantChanges.flatMap((change) => change.candidates))]
       .filter((filePath) => projectContainsAsset(project, filePath, config));
@@ -2616,6 +2707,8 @@ const server = createServer(async (req, res) => {
     }
 
     if (await modelServicesHandler(req, res, url)) return;
+    await canvasAssetStore.ready();
+    if (await handleCanvasAssets(req, res, url)) return;
     if (await arenaHandler(req, res, url)) return;
 
     if (url.pathname === "/api/prompt-library/health" && req.method === "GET") {

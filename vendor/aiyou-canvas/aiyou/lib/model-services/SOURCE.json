@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "origin": "AIYOUcodex public source",
+  "license": "MIT",
+  "files": [
+    {
+      "source": "lib/model-services/registry.mjs",
+      "target": "lib/model-services/registry.mjs",
+      "sha256": "5fa9bb01181cb384c446b48a0b4ecdfeadb27966b7b64b6dc82f83d985c5cc2e"
+    },
+    {
+      "source": "lib/model-services/catalog.mjs",
+      "target": "lib/model-services/catalog.mjs",
+      "sha256": "8aef89389aa328f71895c3968a25bda45d7ba60b24680d6715402b5c222afacd"
+    },
+    {
+      "source": "lib/model-services/http.mjs",
+      "target": "lib/model-services/http.mjs",
+      "sha256": "ec949d24e0817c478a36f8d18515b0c737d74ef1059c82cf93735ca974fadd2a"
+    }
+  ]
+}

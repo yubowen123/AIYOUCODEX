@@ -36,6 +36,9 @@ test("public installer copies a portable runtime and activates it under the curr
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /AIYOUcodex installed/);
+    const previewSkill = path.join(testHome, ".agents", "skills", "aiyou-previz");
+    await access(path.join(previewSkill, "SKILL.md"));
+    await access(path.join(previewSkill, "scripts", "direct.mjs"));
     await access(path.join(testHome, "Applications", "AIYOUcodex.app"));
     if (spawnSync("/usr/bin/xcode-select", ["-p"]).status === 0) {
       const helper = path.join(testHome, "Applications", "AIYOUcodex.app", "Contents", "Helpers", "AIYOUcodex 截图.app");
@@ -107,6 +110,9 @@ test("public installer copies a portable runtime and activates it under the curr
     await writeFile(path.join(installDir, mechaCss), "/* CSS from the earlier installed release */\n");
     const personalMedia = path.join("themes", "personal-media.marker");
     await writeFile(path.join(installDir, personalMedia), "personal");
+    // Simulate upgrading from a release that did not register the preview skill.
+    await rm(previewSkill, { recursive: true });
+    await rm(path.join(testHome, ".agents", "skills", ".aiyoucodex-previz.json"));
     const upgraded = spawnSync("/bin/bash", ["install.sh"], {
       cwd: projectRoot, encoding: "utf8", env: { ...process.env, HOME: testHome, CODEX_HOME: path.join(testHome, ".codex"),
         npm_config_cache: dependencyCache, npm_config_prefer_offline: "true",
@@ -114,6 +120,7 @@ test("public installer copies a portable runtime and activates it under the curr
         CODEX_SIDEBAR_NODE: process.execPath, CODEX_SIDEBAR_SKIP_LAUNCHCTL: "1", CODEX_SIDEBAR_SKIP_OPEN: "1" },
     });
     assert.equal(upgraded.status, 0, upgraded.stderr);
+    await access(path.join(previewSkill, "SKILL.md"));
     assert.deepEqual(await readFile(path.join(installDir, mechaCss)), bundledCss);
     assert.equal(await readFile(path.join(installDir, personalMedia), "utf8"), "personal");
     const backups = (await readdir(path.dirname(installDir))).filter((name) => name.startsWith(".codex-sidebar-enhancer-previous-"));
@@ -154,6 +161,7 @@ test("public uninstaller removes only the installed runtime, LaunchAgent, launch
     });
     assert.equal(removed.status, 0, removed.stderr);
     assert.match(removed.stdout, /AIYOUcodex uninstalled/);
+    await assert.rejects(access(path.join(testHome, ".agents", "skills", "aiyou-previz")), { code: "ENOENT" });
     const remainingHooks = JSON.parse(await readFile(path.join(testHome, ".codex", "hooks.json"), "utf8"));
     assert.deepEqual(remainingHooks.hooks, {}, "Uninstall must not leave dangling native command handlers");
     await assert.rejects(access(installDir));

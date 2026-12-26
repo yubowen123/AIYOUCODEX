@@ -1,0 +1,183 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-page: #101114;
+  --color-stage: #08090b;
+  --color-panel: #111111;
+  --color-pill: #262626;
+  --color-tool: #222222;
+  --color-field: #2a2d32;
+  --color-float: #1c1e21;
+  --color-sheet: #1f1f1f;
+  --color-bar: #1a1a1a;
+  --color-accent: #3fdafd;
+  --color-playhead: #35d5f5;
+  --color-dim: #828282;
+  --color-danger: #e5484d;
+  --font-sans: -apple-system, 'system-ui', 'PingFang SC', Inter, 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-page);
+  color: #fff;
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Scroll areas inside the dark panels. */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 11px;
+  height: 8px;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  background-clip: content-box;
+}
+
+/* The request box: what the keyboard is on shows with the stage's own accent. */
+.request-box button:focus-visible {
+  outline: 2px solid var(--color-playhead);
+  outline-offset: 2px;
+}
+
+/* Words that stand for something still going on: a light runs through them. */
+.shimmer-text {
+  color: transparent;
+  background: linear-gradient(110deg, rgb(255 255 255 / 0.55) 20%, #fff 45%, rgb(255 255 255 / 0.55) 70%) 0 0 / 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmer-run 2s linear infinite;
+}
+
+@keyframes shimmer-run {
+  to {
+    background-position: -220% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-text {
+    animation: none;
+  }
+}
+
+/* Timeline zoom slider. */
+.zoom-range {
+  appearance: none;
+  width: 88px;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.zoom-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0.55) var(--fill, 0%), rgb(255 255 255 / 0.08) var(--fill, 0%));
+}
+
+.zoom-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+.zoom-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.zoom-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.codex-detail,.director-review label,.director-review footer,.director-run aside {display:flex;align-items:center;gap:10px}
+.codex-detail {font-size:12px;color:#b4c6d9}
+.director-review,.director-run {margin:auto;color:#eaf3ff;font-family:system-ui,sans-serif}
+.director-review {width:min(460px,94vw);padding:22px;background:#13202e;border:1px solid #40566b;border-radius:18px;box-shadow:0 20px 64px #0007}
+.director-review::backdrop {background:#03101e88;backdrop-filter:blur(3px)}
+.director-review header {font-size:11px;letter-spacing:2px;color:#85ccff}
+.director-review h2 {font-size:20px;line-height:1.4;margin:9px 0 18px;overflow-wrap:anywhere}
+.director-review label,.director-review footer,.director-run aside {justify-content:space-between;font-size:13px}
+.director-review section {font-size:13px;margin:14px 0;color:#9ce6cf}
+.director-review ol {max-height:37vh;overflow:auto;margin:0 0 16px}
+.director-review li {font-size:14px;padding:10px 0;border-top:1px solid #ffffff16}
+.director-review small {display:block;color:#9eb6cc;overflow-wrap:anywhere;font:11px/1.6 monospace}
+.director-review button,.director-review select,.codex-detail select,.director-run button{padding:6px 10px;background:#223548;border:1px solid #506780;color:white;border-radius:8px;cursor:pointer}
+.director-review button.apply {background:#8bceff;color:#102238;font-weight:650}
+.director-review button:disabled {opacity:.5}
+.director-run {width:100vw;height:100vh;max-width:none;max-height:none;background:transparent;border:0}
+.director-run::backdrop {background:transparent}
+.director-run aside {width:min(310px,96vw);margin:12px auto;padding:8px 14px;border:1px solid #58779373;border-radius:14px;background:#0e1c2df2}
+.director-run aside {margin-top:72px;box-shadow:0 4px 12px #07152636}
+.director-run b {position:fixed;top:50%;left:50%;transition:top .32s ease-out,left .32s ease-out;pointer-events:none;color:#0a1e2f;font-size:12px}
+.director-run b span{position:absolute;left:var(--lx);top:var(--ly);padding:5px 9px;border-radius:7px;white-space:nowrap;max-width:145px;overflow:hidden;text-overflow:ellipsis;background:var(--ink);box-shadow:0 3px 7px #0005}
+.director-run b:before {content:'';position:absolute;left:0;top:0;width:17px;height:22px;background:var(--ink);clip-path:polygon(0 0,100% 61%,55% 64%,31% 100%)}
+.director-review li:before{content:'';display:inline-block;vertical-align:middle;width:7px;height:7px;border-radius:50%;background:var(--dot);margin-right:9px}
+.director-review li small{font:12px/1.6 system-ui,sans-serif;margin:3px 0 0 16px}
+.director-review li small:empty{display:none}
+.director-run b{width:16px;height:20px}
+.director-run b[hidden]{display:none}
+@media(max-width:940px){
+  .stage-mode{left:calc(50% - 112px)!important;top:54px!important;height:40px!important}
+  .director-run aside{margin-top:102px}
+}
+@media(max-width:700px){
+  .stage-tools{top:58px!important;left:12px!important}
+  .stage-mode{left:auto!important;right:12px}
+}

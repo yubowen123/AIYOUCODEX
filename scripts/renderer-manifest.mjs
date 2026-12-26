@@ -7,7 +7,7 @@ import { readOptionalThemeSource } from "../lib/theme-package.mjs";
 // The loader, source watcher and strict health check must agree on both order
 // and separators. The optional theme runs last, after the settings owner exists.
 export function rendererFiles(root) {
-  return ["conversation-preview", "account-sessions", "account-strip", "claude-code", "agent-workspace", "openchatcut", "settings-hub", "token-activity"]
+  return ["conversation-preview", "account-sessions", "account-strip", "claude-code", "agent-workspace", "openchatcut", "canvas-workspace", "previz-workspace", "settings-hub", "token-activity"]
     .map(name => path.join(root, "inject", name + ".user.js"));
 }
 

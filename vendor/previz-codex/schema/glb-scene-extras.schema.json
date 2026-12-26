@@ -1,0 +1,284 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "previz-stage/scene/glb-scene-extras/v1",
+  "title": "Previz stage: GLB scene extras",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "generator": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "aspect": {
+          "enum": [
+            "16:9",
+            "9:16",
+            "3:4",
+            "4:3",
+            "1:1",
+            "21:9"
+          ]
+        },
+        "background": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "\"#rrggbb\""
+        },
+        "ambient": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "view": {
+          "type": "object",
+          "properties": {
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "target": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "position",
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "activeCamera": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the camera shown in the corner preview."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        },
+        "fps": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "shots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "camera": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of another node."
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "camera",
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "duration"
+      ],
+      "additionalProperties": false
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "discriminator": {
+          "propertyName": "kind"
+        },
+        "required": [
+          "kind"
+        ],
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "keyframes"
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of another node."
+              },
+              "property": {
+                "enum": [
+                  "position",
+                  "rotation",
+                  "scale",
+                  "quaternion"
+                ]
+              },
+              "times": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minItems": 1,
+                "maxItems": 4096
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 4
+                },
+                "minItems": 1,
+                "maxItems": 4096
+              },
+              "ease": {
+                "enum": [
+                  "linear",
+                  "smooth",
+                  "step"
+                ]
+              },
+              "repeat": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "target",
+              "property",
+              "times",
+              "values"
+            ],
+            "additionalProperties": false,
+            "description": "Keyed values for one property of one node. Values are absolute and replace the node's own value."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "follow"
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of another node."
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of another node."
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0
+              },
+              "ease": {
+                "enum": [
+                  "linear",
+                  "in",
+                  "out",
+                  "inout",
+                  "smooth"
+                ]
+              },
+              "orient": {
+                "enum": [
+                  "none",
+                  "tangent"
+                ]
+              },
+              "bounce": {
+                "type": "boolean",
+                "description": "Go to the end and come back within the same time."
+              },
+              "repeat": {
+                "type": "boolean",
+                "description": "After `end`, start over, for the rest of the timeline."
+              },
+              "roll": {
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360,
+                "description": "Degrees of roll about the direction faced."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "false switches the track off without deleting it."
+              }
+            },
+            "required": [
+              "kind",
+              "target",
+              "path"
+            ],
+            "additionalProperties": false,
+            "description": "Moves a node along a path node between `start` and `end` seconds at constant speed."
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,1 @@
+{"mcpServers":{"aiyou_canvas":{"command":"node","args":["./server/index.mjs"],"cwd":"."}}}

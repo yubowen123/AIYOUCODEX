@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,42 @@ test("public package contains every managed runtime and excludes local-only outp
   const taskboardIndex = readFileSync(path.join(root, "vendor/codex-taskboard/dist/web/index.html"), "utf8");
   const taskboardEntry = taskboardIndex.match(/src="(?:\.\/|\/)assets\/([^"]+\.js)"/)?.[1];
   assert.ok(taskboardEntry, "built Taskboard entry script must be referenced by index.html");
+  const previz = "vendor/previz-codex/dist";
+  const previzIndex = readFileSync(path.join(root, previz, "index.html"), "utf8");
+  const previzAssets = [...previzIndex.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)].map(match => match[1]);
+  assert.ok(previzAssets.some(name => name.endsWith(".js")), "Previsualization entry script is missing");
+  // Include lazy-loaded chunks, scenes, decoder data and canvas resources.
+  function runtimeFiles(directory) {
+    return readdirSync(path.join(root, directory), { withFileTypes: true })
+      .filter(entry => !["node_modules", ".DS_Store"].includes(entry.name))
+      .flatMap(entry => {
+        const name = directory + "/" + entry.name;
+        return entry.isDirectory() ? runtimeFiles(name) : [name];
+      });
+  }
   const required = [
+    "skills/aiyou-previz/SKILL.md",
+    "skills/aiyou-previz/scripts/direct.mjs",
+    "lib/previz-runtime.mjs",
+    "lib/previz-embed.mjs",
+    "inject/previz-workspace.user.js",
+    ...["codex", "dispatch", "plan", "model"].map(name => `lib/previz-stage/${name}.mjs`),
+    ...previzAssets.map(name => `${previz}/${name}`),
+    `${previz}/draco/draco_decoder.wasm`,
+    ...runtimeFiles(previz),
+    ...["controller", "runtime", "embed", "credentials", "llm"].map(name => `lib/canvas-${name}.mjs`),
+    "inject/canvas-workspace.user.js",
+    "plugins/aiyou-canvas/plugin.json",
+    "plugins/aiyou-canvas/.codex-plugin/plugin.json",
+    "plugins/aiyou-canvas/.mcp.json",
+    "plugins/aiyou-canvas/mcp.json",
+    "plugins/aiyou-canvas/server/index.mjs",
+    "plugins/aiyou-canvas/server/controller-client.mjs",
+    "plugins/aiyou-canvas/skills/canvas-workspace/SKILL.md",
+    "vendor/aiyou-canvas/host/controller.mjs",
+    "vendor/aiyou-canvas/workspace/index.html",
+    "vendor/aiyou-canvas/aiyou/vendor/aiyouplus-canvas/public/assets/canvas.js",
+    ...runtimeFiles("vendor/aiyou-canvas"),
     "inject/conversation-preview.user.js",
     "inject/account-sessions.user.js", "inject/account-strip.user.js", "inject/token-activity.user.js",
     "lib/token-activity.mjs", "lib/token-activity-index.mjs",

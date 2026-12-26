@@ -20,6 +20,7 @@ test("Windows public installer creates a user-local runtime and login shortcuts"
   const sentinel = path.join(testRoot, "keep.txt");
   const env = {
     ...process.env,
+    USERPROFILE: testRoot,
     CODEX_HOME: path.join(testRoot, "codex-home"),
     CODEX_SIDEBAR_SOURCE_DIR: projectRoot,
     CODEX_SIDEBAR_INSTALL_DIR: installDir,
@@ -40,6 +41,7 @@ test("Windows public installer creates a user-local runtime and login shortcuts"
 
     assert.equal(installed.status, 0, installed.stderr);
     assert.match(installed.stdout, /AIYOUcodex installed for Windows/);
+    await access(path.join(testRoot, ".agents", "skills", "aiyou-previz", "SKILL.md"));
     await access(path.join(installDir, "scripts", "injector.mjs"));
     await access(path.join(installDir, "inject", "conversation-preview.user.js"));
     await access(path.join(installDir, "inject", "claude-code.user.js"));
@@ -87,6 +89,7 @@ test("Windows public installer creates a user-local runtime and login shortcuts"
       "-File", "uninstall.ps1",
     ], { cwd: projectRoot, encoding: "utf8", env });
     assert.equal(removed.status, 0, removed.stderr);
+    await assert.rejects(access(path.join(testRoot, ".agents", "skills", "aiyou-previz")), { code: "ENOENT" });
     assert.match(removed.stdout, /AIYOUcodex uninstalled from Windows/);
     await assert.rejects(access(installDir));
     await assert.rejects(access(logsDir));

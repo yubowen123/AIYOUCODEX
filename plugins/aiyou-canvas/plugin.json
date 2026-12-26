@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "aiyou-canvas",
+  "version": "1.0.1",
+  "description": "Use the shared local creative canvas from Codex conversations. Project selection, revisions and save receipts are shared with the right workspace.",
+  "author": { "name": "AIYOUcodex" },
+  "extensions": { "com.openai": { "interface": {
+    "displayName": "创作画布",
+    "shortDescription": "对话与画布协作的本地创作工作区",
+    "longDescription": "节点、素材、连线、剪辑时间线和3D导演台；多个对话共享同一项目，使用版本检查与真实保存回执。",
+    "developerName": "AIYOUcodex", "category": "Productivity",
+    "defaultPrompt": ["打开创作画布的项目列表", "读取当前画布并按要求修改节点"]
+  } } }
+}

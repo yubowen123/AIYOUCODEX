@@ -62,6 +62,12 @@ const binaryExtensions = new Set([
   ".so", ".node", ".wasm", ".dmg", ".sqlite", ".db",
 ]);
 
+// Reviewed frozen renderer from the source-attributed DSH/PLUS canvas. This
+// exact artifact still goes through the full private-content scan below.
+const REVIEWED_LARGE_TEXT = new Map([
+  ['vendor/aiyou-canvas/aiyou/vendor/aiyouplus-canvas/public/assets/canvas.js', '2d62f208e766d770c0c246baa099502eb31d97cca15c2bd3996bf896844dff4f'],
+]);
+
 export function containsPrivateContent(content, fingerprints = PRIVATE_CONTENT_FINGERPRINTS) {
   const denied = new Set(fingerprints);
   const examined = new Set();
@@ -96,8 +102,9 @@ export function assertNoPrivateContent(root, paths, label, { fingerprints = PRIV
     if (!existsSync(filename)) continue;
     const info = statSync(filename);
     if (!info.isFile()) continue;
-    if (info.size > 16 * 1024 * 1024) throw new Error(`${label} contains oversized text requiring review: ${relative}`);
+    if (info.size > 16 * 1024 * 1024 && (!REVIEWED_LARGE_TEXT.has(relative) || info.size > 48 * 1024 * 1024)) throw new Error(`${label} contains oversized text requiring review: ${relative}`);
     const bytes = readFileSync(filename);
+    if (info.size > 16 * 1024 * 1024 && createHash('sha256').update(bytes).digest('hex') !== REVIEWED_LARGE_TEXT.get(relative)) throw new Error(`${label} contains changed oversized text requiring review: ${relative}`);
     // UTF-16 source can be produced by Windows tooling. Do not let its NULs
     // bypass a source check; ordinary binary assets are excluded above.
     let content;

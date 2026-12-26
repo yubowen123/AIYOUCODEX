@@ -30,3 +30,7 @@ license copy is available at
 ## AIYOUMOVIE
 
 The embedded editing engine and renderer in vendor/aiyoumovie include adapted code from AIYOUMOVIE. Copyright (c) 2026 Wonder Assembly LLC. See the [MIT license](vendor/aiyoumovie/LICENSE).
+
+## 3D 预演台与创作画布
+
+预演编辑器基于提供的 previz-stage 工程适配。Three.js、React、Scheduler、Mediabunny 和解码器的许可及源码入口见 [预演台第三方声明](vendor/previz-codex/THIRD_PARTY_NOTICES.md)。创作画布包含 AIYOUPLUS 共用组件和适配资源，参见[画布来源](vendor/aiyou-canvas/host/migration.json)与[组件许可](vendor/aiyou-canvas/aiyou/vendor/aiyouplus-canvas/notices/THIRD_PARTY_NOTICES.md)。第三方代码和资源沿用各自许可。

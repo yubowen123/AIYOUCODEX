@@ -1,0 +1,3111 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "previz-stage/scene/operations/v1",
+  "title": "Previz stage: scene operations",
+  "type": "array",
+  "maxItems": 2000,
+  "definitions": {
+    "node": {
+      "type": "object",
+      "discriminator": {
+        "propertyName": "type"
+      },
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Metres, relative to the parent."
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Euler XYZ in degrees, relative to the parent."
+            },
+            "scale": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              ]
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Free text from the generator; never interpreted."
+            },
+            "extras": {
+              "type": "object",
+              "description": "Any other data from the generator. Kept as it is, never interpreted."
+            },
+            "aim": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of a node to keep facing every frame. Wins over rotation and lookAt."
+            },
+            "unit": {
+              "type": "boolean",
+              "description": "A click on anything inside selects this whole group."
+            },
+            "asset": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Where the contents came from, for a group brought in from another file."
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/node"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "children"
+          ],
+          "additionalProperties": false,
+          "description": "Container. Only groups have children."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "mesh"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Metres, relative to the parent."
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Euler XYZ in degrees, relative to the parent."
+            },
+            "scale": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              ]
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Free text from the generator; never interpreted."
+            },
+            "extras": {
+              "type": "object",
+              "description": "Any other data from the generator. Kept as it is, never interpreted."
+            },
+            "aim": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of a node to keep facing every frame. Wins over rotation and lookAt."
+            },
+            "shape": {
+              "type": "object",
+              "discriminator": {
+                "propertyName": "kind"
+              },
+              "required": [
+                "kind"
+              ],
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "box"
+                    },
+                    "size": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "anchor": {
+                      "enum": [
+                        "center",
+                        "bottom"
+                      ],
+                      "description": "Local origin: the centre (default) or the middle of the underside."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "size"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Box of size [x, y, z]."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "sphere"
+                    },
+                    "radius": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "segments": {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 64
+                    },
+                    "anchor": {
+                      "enum": [
+                        "center",
+                        "bottom"
+                      ],
+                      "description": "Local origin: the centre (default) or the middle of the underside."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "radius"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Sphere."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "cylinder"
+                    },
+                    "radius": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "radiusTop": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "sides": {
+                      "type": "integer",
+                      "minimum": 3,
+                      "maximum": 64
+                    },
+                    "anchor": {
+                      "enum": [
+                        "center",
+                        "bottom"
+                      ],
+                      "description": "Local origin: the centre (default) or the middle of the underside."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "radius",
+                    "height"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Upright cylinder; radiusTop tapers it; a small `sides` makes a prism (6 = hexagonal)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "cone"
+                    },
+                    "radius": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "sides": {
+                      "type": "integer",
+                      "minimum": 3,
+                      "maximum": 64
+                    },
+                    "anchor": {
+                      "enum": [
+                        "center",
+                        "bottom"
+                      ],
+                      "description": "Local origin: the centre (default) or the middle of the underside."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "radius",
+                    "height"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Upright cone."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "pyramid"
+                    },
+                    "base": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      ]
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "anchor": {
+                      "enum": [
+                        "center",
+                        "bottom"
+                      ],
+                      "description": "Local origin: the centre (default) or the middle of the underside."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "base",
+                    "height"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Four-sided pyramid; base is the edge length or [x, z]."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "capsule"
+                    },
+                    "radius": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "anchor": {
+                      "enum": [
+                        "center",
+                        "bottom"
+                      ],
+                      "description": "Local origin: the centre (default) or the middle of the underside."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "radius",
+                    "height"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Upright capsule; height includes both caps."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "plane"
+                    },
+                    "size": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "size"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Flat horizontal rectangle [x, z], facing up."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "prism"
+                    },
+                    "size": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "anchor": {
+                      "enum": [
+                        "center",
+                        "bottom"
+                      ],
+                      "description": "Local origin: the centre (default) or the middle of the underside."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "size"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Triangular prism (a gable roof): base x wide, y tall, ridge running z long."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "torus"
+                    },
+                    "radius": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "tube": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "arc": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 360
+                    },
+                    "anchor": {
+                      "enum": [
+                        "center",
+                        "bottom"
+                      ],
+                      "description": "Local origin: the centre (default) or the middle of the underside."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "radius",
+                    "tube"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Ring standing in the XY plane; arc in degrees (180 = an arch)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "extrude"
+                    },
+                    "outline": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "minItems": 3,
+                      "maxItems": 256
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "anchor": {
+                      "enum": [
+                        "center",
+                        "bottom"
+                      ],
+                      "description": "Local origin: the centre (default) or the middle of the underside."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "outline",
+                    "height"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Polygon outline of [x, z] points pushed straight up by `height`."
+                }
+              ]
+            },
+            "material": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "color": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-fA-F]{6}$",
+                      "description": "\"#rrggbb\""
+                    },
+                    "roughness": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "metalness": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "water": {
+              "type": "boolean",
+              "description": "true: the surface ripples as water on the stage. false: it stays still. Unset: meshes named like water (sea, lake, river, pond, water, waves, 海面, 湖面, 水面, 池塘…) ripple. A mesh that is itself animated never ripples. Files keep the flat mesh."
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "shape"
+          ],
+          "additionalProperties": false,
+          "description": "One primitive shape."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "light"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Metres, relative to the parent."
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Euler XYZ in degrees, relative to the parent."
+            },
+            "scale": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              ]
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Free text from the generator; never interpreted."
+            },
+            "extras": {
+              "type": "object",
+              "description": "Any other data from the generator. Kept as it is, never interpreted."
+            },
+            "aim": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of a node to keep facing every frame. Wins over rotation and lookAt."
+            },
+            "lookAt": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "World point to face once, at load. Ignored when rotation is given."
+            },
+            "light": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "directional",
+                    "point",
+                    "spot"
+                  ]
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "\"#rrggbb\""
+                },
+                "intensity": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "distance": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "angle": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 89
+                },
+                "penumbra": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "castShadow": {
+                  "type": "boolean",
+                  "description": "Whether the light throws shadows. Default false."
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "light"
+          ],
+          "additionalProperties": false,
+          "description": "Light. Directional and spot lights shine along their -Z axis."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "camera"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Metres, relative to the parent."
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Euler XYZ in degrees, relative to the parent."
+            },
+            "scale": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              ]
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Free text from the generator; never interpreted."
+            },
+            "extras": {
+              "type": "object",
+              "description": "Any other data from the generator. Kept as it is, never interpreted."
+            },
+            "aim": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of a node to keep facing every frame. Wins over rotation and lookAt."
+            },
+            "lookAt": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "World point to face once, at load. Ignored when rotation is given."
+            },
+            "camera": {
+              "type": "object",
+              "properties": {
+                "fov": {
+                  "type": "number",
+                  "minimum": 5,
+                  "maximum": 120,
+                  "description": "Vertical field of view in degrees."
+                },
+                "ortho": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Height of the view in metres; makes the camera orthographic."
+                },
+                "aspect": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 10,
+                  "description": "Width ÷ height of this camera's own frame, used when the scene sets no frame shape."
+                },
+                "near": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "far": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "focus": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of the node the lens is focused on. Recorded only."
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false,
+          "description": "Shot camera; looks along its -Z axis."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "path"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Metres, relative to the parent."
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Euler XYZ in degrees, relative to the parent."
+            },
+            "scale": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              ]
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Free text from the generator; never interpreted."
+            },
+            "extras": {
+              "type": "object",
+              "description": "Any other data from the generator. Kept as it is, never interpreted."
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "minItems": 2,
+              "maxItems": 512
+            },
+            "closed": {
+              "type": "boolean"
+            },
+            "smooth": {
+              "type": "boolean"
+            },
+            "curve": {
+              "enum": [
+                "centripetal",
+                "chordal",
+                "catmullrom"
+              ],
+              "description": "How the smooth curve is fitted. Default centripetal."
+            },
+            "tension": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "For curve \"catmullrom\" only. Default 0.5."
+            },
+            "preset": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "enum": [
+                    "circle-full",
+                    "circle-half",
+                    "swing-left",
+                    "swing-right",
+                    "helix-up",
+                    "helix-down",
+                    "eight-loop",
+                    "push-in",
+                    "pull-out",
+                    "low-push",
+                    "slide-left",
+                    "slide-right",
+                    "weave",
+                    "rise",
+                    "descend",
+                    "overfly",
+                    "pull-back-high",
+                    "reveal"
+                  ]
+                },
+                "intensity": {
+                  "type": "number",
+                  "minimum": 0.25,
+                  "maximum": 2
+                },
+                "framing": {
+                  "enum": [
+                    "close",
+                    "medium",
+                    "wide"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false,
+              "description": "The camera move this route was generated from."
+            },
+            "anchor": {
+              "type": "object",
+              "properties": {
+                "origin": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "focus": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "radius": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "origin",
+                "focus",
+                "radius"
+              ],
+              "additionalProperties": false,
+              "description": "What the move was built around: where the camera stood, what it looked at, how far that was."
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "points"
+          ],
+          "additionalProperties": false,
+          "description": "A route through waypoints, for cameras and objects to follow."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "marker"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Metres, relative to the parent."
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Euler XYZ in degrees, relative to the parent."
+            },
+            "scale": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              ]
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Free text from the generator; never interpreted."
+            },
+            "extras": {
+              "type": "object",
+              "description": "Any other data from the generator. Kept as it is, never interpreted."
+            },
+            "aim": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of a node to keep facing every frame. Wins over rotation and lookAt."
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false,
+          "description": "An empty point in space: something to aim at or to animate."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "character"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Metres, relative to the parent."
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Euler XYZ in degrees, relative to the parent."
+            },
+            "scale": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              ]
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Free text from the generator; never interpreted."
+            },
+            "extras": {
+              "type": "object",
+              "description": "Any other data from the generator. Kept as it is, never interpreted."
+            },
+            "aim": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of a node to keep facing every frame. Wins over rotation and lookAt."
+            },
+            "figure": {
+              "type": "object",
+              "properties": {
+                "build": {
+                  "enum": [
+                    "jointed",
+                    "blocky"
+                  ],
+                  "description": "jointed (default): rounded limbs with ball joints. blocky: boxes."
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 2.5,
+                  "description": "Standing height in metres. Default 1.75; shorter figures get a child's proportions."
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "\"#rrggbb\""
+                }
+              },
+              "required": [],
+              "additionalProperties": false,
+              "description": "A figure the stage builds itself. Its clips: stand, walk, run, wave, nod, jump, and the poses sit, point, crouch."
+            },
+            "motion": {
+              "type": "object",
+              "properties": {
+                "clip": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "description": "Name of one of the character's clips."
+                },
+                "start": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Second of the timeline at which the clip starts; until then its first frame is held. Default 0."
+                },
+                "speed": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10,
+                  "description": "1 plays the clip at its own pace. Default 1."
+                },
+                "loop": {
+                  "type": "boolean",
+                  "description": "false plays the clip once, then holds its last frame. Default true."
+                },
+                "hold": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Holds the clip still at this point of it (0 its start, 1 its end): a pose."
+                }
+              },
+              "required": [
+                "clip"
+              ],
+              "additionalProperties": false,
+              "description": "What a character does over the timeline. Absent: it stands still in its rest pose."
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "figure"
+          ],
+          "additionalProperties": false,
+          "description": "A person: a figure with bones, moved by its clips. Faces +Z and stands on its origin."
+        }
+      ]
+    }
+  },
+  "items": {
+    "type": "object",
+    "discriminator": {
+      "propertyName": "op"
+    },
+    "required": [
+      "op"
+    ],
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "timeline.set"
+          },
+          "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 3600
+          },
+          "fps": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "shots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "camera": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The id of another node."
+                },
+                "start": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "end": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 128
+                }
+              },
+              "required": [
+                "camera",
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "additionalProperties": false,
+        "description": "Changes the length of the timeline, its frame rate, or its shots."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "stage.set"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "aspect": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "3:4",
+              "4:3",
+              "1:1",
+              "21:9"
+            ]
+          },
+          "background": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "description": "\"#rrggbb\""
+          },
+          "ambient": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "additionalProperties": false,
+        "description": "Changes the title, the frame shape, the background or the fill light."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.add"
+          },
+          "node": {
+            "$ref": "#/definitions/node",
+            "description": "The node as a scene description writes it, children included."
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the group to put it in. Top level when absent."
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the sibling it comes right after. Last when absent."
+          }
+        },
+        "required": [
+          "op",
+          "node"
+        ],
+        "additionalProperties": false,
+        "description": "Adds a node of any kind, described in full: a group with its contents, a marker, a path, a shape, a light, a camera, a person."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.copy"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "ids": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+            },
+            "maxProperties": 20000,
+            "description": "Ids for the copies, by the id of the node each is a copy of. Any left out are made up."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the group to put it in. Top level when absent."
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the sibling it comes right after. Last when absent."
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "source"
+        ],
+        "additionalProperties": false,
+        "description": "Copies a node and everything inside it, whatever it is made of. Without a place of its own the copy sits right after the original."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.add.shape"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the group to put it in. Top level when absent."
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the sibling it comes right after. Last when absent."
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ]
+          },
+          "shape": {
+            "type": "object",
+            "discriminator": {
+              "propertyName": "kind"
+            },
+            "required": [
+              "kind"
+            ],
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "box"
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "size"
+                ],
+                "additionalProperties": false,
+                "description": "Box of size [x, y, z]."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "sphere"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 4,
+                    "maximum": 64
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius"
+                ],
+                "additionalProperties": false,
+                "description": "Sphere."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "cylinder"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "radiusTop": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "sides": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 64
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Upright cylinder; radiusTop tapers it; a small `sides` makes a prism (6 = hexagonal)."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "cone"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "sides": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 64
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Upright cone."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "pyramid"
+                  },
+                  "base": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    ]
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "base",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Four-sided pyramid; base is the edge length or [x, z]."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "capsule"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Upright capsule; height includes both caps."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "plane"
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "required": [
+                  "kind",
+                  "size"
+                ],
+                "additionalProperties": false,
+                "description": "Flat horizontal rectangle [x, z], facing up."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "prism"
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "size"
+                ],
+                "additionalProperties": false,
+                "description": "Triangular prism (a gable roof): base x wide, y tall, ridge running z long."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "torus"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "tube": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "arc": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 360
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius",
+                  "tube"
+                ],
+                "additionalProperties": false,
+                "description": "Ring standing in the XY plane; arc in degrees (180 = an arch)."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "extrude"
+                  },
+                  "outline": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "minItems": 3,
+                    "maxItems": 256
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "outline",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Polygon outline of [x, z] points pushed straight up by `height`."
+              }
+            ]
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "description": "\"#rrggbb\""
+                  },
+                  "roughness": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "metalness": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "water": {
+            "type": "boolean",
+            "description": "true: the surface ripples as water on the stage. false: it stays still. Unset: meshes named like water (sea, lake, river, pond, water, waves, 海面, 湖面, 水面, 池塘…) ripple. A mesh that is itself animated never ripples. Files keep the flat mesh."
+          }
+        },
+        "required": [
+          "op",
+          "shape"
+        ],
+        "additionalProperties": false,
+        "description": "Adds a basic shape."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.add.glb"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the group to put it in. Top level when absent."
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the sibling it comes right after. Last when absent."
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ]
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "op",
+          "url"
+        ],
+        "additionalProperties": false,
+        "description": "Adds the contents of a GLB file as one object."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "camera.add"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the group to put it in. Top level when absent."
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the sibling it comes right after. Last when absent."
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ]
+          },
+          "camera": {
+            "type": "object",
+            "properties": {
+              "fov": {
+                "type": "number",
+                "minimum": 5,
+                "maximum": 120,
+                "description": "Vertical field of view in degrees."
+              },
+              "ortho": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Height of the view in metres; makes the camera orthographic."
+              },
+              "aspect": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 10,
+                "description": "Width ÷ height of this camera's own frame, used when the scene sets no frame shape."
+              },
+              "near": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "far": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "lookAt": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "additionalProperties": false,
+        "description": "Adds a camera."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "light.add"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the group to put it in. Top level when absent."
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the sibling it comes right after. Last when absent."
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ]
+          },
+          "light": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "directional",
+                  "point",
+                  "spot"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "description": "\"#rrggbb\""
+              },
+              "intensity": {
+                "type": "number",
+                "minimum": 0
+              },
+              "distance": {
+                "type": "number",
+                "minimum": 0
+              },
+              "angle": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 89
+              },
+              "penumbra": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "castShadow": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "lookAt": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "op",
+          "light"
+        ],
+        "additionalProperties": false,
+        "description": "Adds a light."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.move"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "quaternion": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "[x, y, z, w]; used instead of rotation when given."
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Sets the position, rotation or scale of a node."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.rename"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "Renames a node."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.visible"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "visible"
+        ],
+        "additionalProperties": false,
+        "description": "Shows or hides a node on the stage."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "path.set"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "minItems": 2,
+            "maxItems": 512
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "smooth": {
+            "type": "boolean"
+          },
+          "curve": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "centripetal",
+                  "chordal",
+                  "catmullrom"
+                ],
+                "description": "How the smooth curve is fitted. Default centripetal."
+              }
+            ]
+          },
+          "tension": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "For curve \"catmullrom\" only. Default 0.5."
+              }
+            ]
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "enum": [
+                      "circle-full",
+                      "circle-half",
+                      "swing-left",
+                      "swing-right",
+                      "helix-up",
+                      "helix-down",
+                      "eight-loop",
+                      "push-in",
+                      "pull-out",
+                      "low-push",
+                      "slide-left",
+                      "slide-right",
+                      "weave",
+                      "rise",
+                      "descend",
+                      "overfly",
+                      "pull-back-high",
+                      "reveal"
+                    ]
+                  },
+                  "intensity": {
+                    "type": "number",
+                    "minimum": 0.25,
+                    "maximum": 2
+                  },
+                  "framing": {
+                    "enum": [
+                      "close",
+                      "medium",
+                      "wide"
+                    ]
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false,
+                "description": "The camera move this route was generated from."
+              }
+            ]
+          },
+          "anchor": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "focus": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "origin",
+                  "focus",
+                  "radius"
+                ],
+                "additionalProperties": false,
+                "description": "What the move was built around: where the camera stood, what it looked at, how far that was."
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Changes the waypoints or the shape of a route, or which named move it counts as built from. Whatever travels it keeps travelling it."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.follow"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "Id of the path node to travel. null takes the node off its route."
+              }
+            ]
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "minimum": 0
+          },
+          "ease": {
+            "enum": [
+              "linear",
+              "in",
+              "out",
+              "inout",
+              "smooth"
+            ]
+          },
+          "orient": {
+            "enum": [
+              "none",
+              "tangent"
+            ]
+          },
+          "bounce": {
+            "type": "boolean"
+          },
+          "repeat": {
+            "type": "boolean"
+          },
+          "roll": {
+            "type": "number",
+            "minimum": -360,
+            "maximum": 360
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "path"
+        ],
+        "additionalProperties": false,
+        "description": "Sets how a node of any kind travels a route, replacing how it travelled before; null takes it off its route (the route stays)."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.remove"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Removes a node and whatever only made sense with it."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "character.motion"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "clip": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "Name of one of its clips. null: it stands still in its rest pose."
+              }
+            ]
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Second of the timeline at which the clip starts; until then its first frame is held. Default 0."
+          },
+          "speed": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10,
+            "description": "1 plays the clip at its own pace. Default 1."
+          },
+          "loop": {
+            "type": "boolean",
+            "description": "false plays the clip once, then holds its last frame. Default true."
+          },
+          "hold": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Holds the clip still at this point of it (0 its start, 1 its end): a pose."
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "clip"
+        ],
+        "additionalProperties": false,
+        "description": "Sets what a character does, replacing what it did: which clip, from when, how fast, once or over and over, or held still as a pose."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "character.figure"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "figure": {
+            "type": "object",
+            "properties": {
+              "build": {
+                "enum": [
+                  "jointed",
+                  "blocky"
+                ],
+                "description": "jointed (default): rounded limbs with ball joints. blocky: boxes."
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2.5,
+                "description": "Standing height in metres. Default 1.75; shorter figures get a child's proportions."
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "description": "\"#rrggbb\""
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "description": "A figure the stage builds itself. Its clips: stand, walk, run, wave, nod, jump, and the poses sit, point, crouch."
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "figure"
+        ],
+        "additionalProperties": false,
+        "description": "Changes the build, height or colour of a figure the stage builds."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "camera.lens"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "fov": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 120,
+            "description": "Vertical field of view in degrees."
+          },
+          "ortho": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Height of the view in metres; makes the camera orthographic."
+              }
+            ]
+          },
+          "aspect": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 10,
+                "description": "Width ÷ height of this camera's own frame, used when the scene sets no frame shape."
+              }
+            ]
+          },
+          "near": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "far": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Changes a camera's lens: field of view, clipping range, its own frame shape. `ortho: null` goes back to perspective; `aspect: null` drops the camera's own frame shape."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "camera.activate"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Makes a camera the one shown in the corner preview."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "light.set"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "description": "\"#rrggbb\""
+          },
+          "intensity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "distance": {
+            "type": "number",
+            "minimum": 0
+          },
+          "angle": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 89
+          },
+          "penumbra": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "castShadow": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Changes a light."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "mesh.paint"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "description": "\"#rrggbb\""
+          },
+          "roughness": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "metalness": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "opacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "water": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Changes the look of a mesh. `water: true` makes it ripple as water, `false` keeps it still, `null` lets its name decide again."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "camera.rig"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "minItems": 2,
+                    "maxItems": 512
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  },
+                  "smooth": {
+                    "type": "boolean"
+                  },
+                  "curve": {
+                    "enum": [
+                      "centripetal",
+                      "chordal",
+                      "catmullrom"
+                    ],
+                    "description": "How the smooth curve is fitted. Default centripetal."
+                  },
+                  "tension": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "For curve \"catmullrom\" only. Default 0.5."
+                  },
+                  "preset": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "enum": [
+                          "circle-full",
+                          "circle-half",
+                          "swing-left",
+                          "swing-right",
+                          "helix-up",
+                          "helix-down",
+                          "eight-loop",
+                          "push-in",
+                          "pull-out",
+                          "low-push",
+                          "slide-left",
+                          "slide-right",
+                          "weave",
+                          "rise",
+                          "descend",
+                          "overfly",
+                          "pull-back-high",
+                          "reveal"
+                        ]
+                      },
+                      "intensity": {
+                        "type": "number",
+                        "minimum": 0.25,
+                        "maximum": 2
+                      },
+                      "framing": {
+                        "enum": [
+                          "close",
+                          "medium",
+                          "wide"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The camera move this route was generated from."
+                  },
+                  "anchor": {
+                    "type": "object",
+                    "properties": {
+                      "origin": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "focus": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "radius": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "origin",
+                      "focus"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "anyOf": [
+                  {
+                    "required": [
+                      "points"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "preset"
+                    ]
+                  }
+                ],
+                "description": "Waypoints, or a named move to build them from."
+              }
+            ]
+          },
+          "aim": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of another node."
+              }
+            ]
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of another node."
+              }
+            ]
+          },
+          "follow": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0
+              },
+              "ease": {
+                "enum": [
+                  "linear",
+                  "in",
+                  "out",
+                  "inout",
+                  "smooth"
+                ]
+              },
+              "orient": {
+                "enum": [
+                  "none",
+                  "tangent"
+                ]
+              },
+              "bounce": {
+                "type": "boolean"
+              },
+              "repeat": {
+                "type": "boolean"
+              },
+              "roll": {
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Sets how a camera moves: the route it travels (null removes it), what it keeps facing, what it focuses on, and the timing."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "node.keys"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "property": {
+            "enum": [
+              "position",
+              "rotation",
+              "scale",
+              "quaternion"
+            ]
+          },
+          "keys": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "times": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "minItems": 1,
+                    "maxItems": 4096
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 4
+                    },
+                    "minItems": 1,
+                    "maxItems": 4096
+                  },
+                  "ease": {
+                    "enum": [
+                      "linear",
+                      "smooth",
+                      "step"
+                    ]
+                  },
+                  "repeat": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "times",
+                  "values"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "property",
+          "keys"
+        ],
+        "additionalProperties": false,
+        "description": "Sets the keyed animation of one property of a node, replacing what it had; null removes it. Angles (rotation) and quaternions replace each other."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "const": "shot.trim"
+          },
+          "shot": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "description": "Index in timeline.shots (from 0), or the camera id or name of exactly one shot."
+          },
+          "edge": {
+            "enum": [
+              "start",
+              "end"
+            ]
+          },
+          "time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expect": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "description": "Where the shot is believed to be. The edit is refused when it has moved by more than 0.05 s since."
+          }
+        },
+        "required": [
+          "op",
+          "shot",
+          "edge",
+          "time"
+        ],
+        "additionalProperties": false,
+        "description": "Moves the start or end of one shot to a time. A cut it shares with the shot next to it moves too."
+      }
+    ]
+  }
+}

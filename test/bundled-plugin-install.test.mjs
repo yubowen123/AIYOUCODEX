@@ -13,7 +13,7 @@ const cli = process.env.CODEX_CLI_PATH || 'codex';
 let cliAvailable = false;
 try { await run(cli, ['plugin', '--help']); cliAvailable = true; } catch {}
 
-test('a real Codex profile discovers both lightweight MCP plugins, repeats installation safely and preserves disabled preference', {timeout:60000, skip:!cliAvailable && 'Requires Codex CLI with plugin support'}, async t => {
+test('a real Codex profile discovers the bundled MCP plugins, repeats installation safely and preserves disabled preference', {timeout:60000, skip:!cliAvailable && 'Requires Codex CLI with plugin support'}, async t => {
   const home = await mkdtemp(path.join(process.env.AIYOUCODEX_TEST_OUTPUT_DIRECTORY || os.tmpdir(), 'aiyou-plugin-profile-'));
   t.after(()=>rm(home,{recursive:true,force:true}));
   const installRoot = path.join(home, 'install');
@@ -25,7 +25,7 @@ test('a real Codex profile discovers both lightweight MCP plugins, repeats insta
   const invoke = async args=> JSON.parse((await run(cli,args,{env:{...process.env,CODEX_HOME:path.dirname(config)},timeout:20000})).stdout);
   const first = await installBundledPlugins({home,installDir:installRoot,codexPath:cli});
   assert.equal(first.status,'installed');
-  assert.deepEqual(first.installed.sort(), ['moke-aigc@aiyoucodex-bundled', 'openchatcut@aiyoucodex-bundled']);
+  assert.deepEqual(first.installed.sort(), ['aiyou-canvas@aiyoucodex-bundled', 'moke-aigc@aiyoucodex-bundled', 'openchatcut@aiyoucodex-bundled']);
   const after = await readFile(config,'utf8');
   assert.ok(after.includes(initial.trim()));
   const servers = await invoke(['mcp','list','--json']);
@@ -38,28 +38,36 @@ test('a real Codex profile discovers both lightweight MCP plugins, repeats insta
   assert.equal(openchatcut[0].transport.type, 'stdio');
   assert.ok(openchatcut[0].transport.args.some(argument => argument.endsWith('/server/movie.mjs')));
   assert.ok(!JSON.stringify(openchatcut[0]).includes('5199'), 'Native MCP only connects to our wrapper');
-  const transport = openchatcut[0].transport;
-  await access(transport.cwd);
-  const portableNode = await realpath(process.execPath);
-  if (transport.command === 'node') assert.ok(transport.env.PATH.startsWith(path.dirname(portableNode) + path.delimiter), 'Agent Plugins PATH begins with the portable runtime');
-  else assert.equal(transport.command, portableNode, 'Legacy plugin resolves the installer Node rather than desktop PATH');
-  assert.equal(JSON.parse(await readFile(path.join(root, 'plugins/openchatcut/.mcp.json'), 'utf8')).mcpServers.aiyoumovie_bridge.command, 'node', 'Published template stays portable');
-  const discovery = await new Promise((resolve, reject) => {
-    const child = spawn(transport.command, transport.args, { cwd: transport.cwd, env: { ...process.env, PATH: '', ...transport.env, CODEX_HOME: path.dirname(config) }, stdio: ['pipe', 'pipe', 'pipe'] });
-    let stdout = '', stderr = '';
-    const timer = setTimeout(() => { child.kill(); reject(new Error('Native AIYOUMOVIE stdio discovery timed out')); }, 5000);
-    child.stdout.on('data', chunk => { stdout += chunk; }); child.stderr.on('data', chunk => { stderr += chunk; });
-    child.on('error', error => { clearTimeout(timer); reject(error); });
-    child.on('close', code => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
-    child.stdin.end([
-      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'installer-test', version: '1.0.0' } } },
-      { jsonrpc: '2.0', method: 'notifications/initialized' },
-      { jsonrpc: '2.0', id: 2, method: 'tools/list' },
-    ].map(value => JSON.stringify(value)).join('\n') + '\n');
-  });
-  assert.equal(discovery.code, 0, discovery.stderr);
-  const toolNames = discovery.stdout.trim().split('\n').map(line => JSON.parse(line)).find(message => message.id === 2).result.tools.map(tool => tool.name);
+  async function discover(server, plugin) {
+    const { transport } = server;
+    await access(transport.cwd);
+    const portableNode = await realpath(process.execPath);
+    if (transport.command === 'node') assert.ok(transport.env.PATH.startsWith(path.dirname(portableNode) + path.delimiter), 'Agent Plugins PATH begins with the portable runtime');
+    else assert.equal(transport.command, portableNode, 'Legacy plugin resolves the installer Node rather than desktop PATH');
+    assert.equal(JSON.parse(await readFile(path.join(root, 'plugins/'+plugin+'/.mcp.json'), 'utf8')).mcpServers[server.name].command, 'node', 'Published template stays portable');
+    const discovery = await new Promise((resolve, reject) => {
+      const child = spawn(transport.command, transport.args, { cwd: transport.cwd, env: { ...process.env, PATH: '', ...transport.env, CODEX_HOME: path.dirname(config) }, stdio: ['pipe', 'pipe', 'pipe'] });
+      let stdout = '', stderr = '';
+      const timer = setTimeout(() => { child.kill(); reject(new Error(server.name + " stdio discovery timed out")); }, 5000);
+      child.stdout.on('data', chunk => { stdout += chunk; }); child.stderr.on('data', chunk => { stderr += chunk; });
+      child.on('error', error => { clearTimeout(timer); reject(error); });
+      child.on('close', code => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
+      child.stdin.end([
+        { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'installer-test', version: '1.0.0' } } },
+        { jsonrpc: '2.0', method: 'notifications/initialized' },
+        { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+      ].map(value => JSON.stringify(value)).join('\n') + '\n');
+    });
+    assert.equal(discovery.code, 0, discovery.stderr);
+    return discovery.stdout.trim().split('\n').map(line => JSON.parse(line)).find(message => message.id === 2).result.tools.map(tool => tool.name);
+  }
+  const toolNames = await discover(openchatcut[0], 'openchatcut');
   assert.ok(toolNames.includes('movie_project'), 'The registered native transport actually starts the wrapper');
+  const canvas = servers.filter(server => server.name === 'aiyou_canvas');
+  assert.equal(canvas.length, 1);
+  assert.equal(canvas[0].transport.type, 'stdio');
+  assert.deepEqual((await discover(canvas[0], 'aiyou-canvas')).sort(),
+    ['canvas_apply', 'canvas_assets', 'canvas_capabilities', 'canvas_models', 'canvas_open', 'canvas_projects', 'canvas_snapshot']);
   const second = await installBundledPlugins({home,installDir:installRoot,codexPath:cli});
   assert.equal(second.status,'installed');
   assert.equal(await readFile(config,'utf8'),after,'No redundant config rewrite');
@@ -79,13 +87,20 @@ test('a real Codex profile discovers both lightweight MCP plugins, repeats insta
   const bothDisabled = disabled.replace(/(\[plugins\."openchatcut@aiyoucodex-bundled"\]\s*enabled = )true/,'$1false');
   assert.notEqual(bothDisabled, disabled);
   await writeFile(config, bothDisabled);
+  const canvasOnly = await installBundledPlugins({home,installDir:installRoot,codexPath:cli});
+  assert.equal(canvasOnly.status, 'installed');
+  assert.deepEqual(canvasOnly.plugins.filter(plugin => plugin.enabled).map(plugin => plugin.name), ['aiyou-canvas']);
+  const allDisabled = bothDisabled.replace(/(\[plugins\."aiyou-canvas@aiyoucodex-bundled"\]\s*enabled = )true/,'$1false');
+  assert.notEqual(allDisabled, bothDisabled);
+  await writeFile(config, allDisabled);
   assert.equal((await installBundledPlugins({home,installDir:installRoot,codexPath:cli})).status,'disabled-by-user');
-  assert.equal(await readFile(config,'utf8'),bothDisabled);
+  assert.equal(await readFile(config,'utf8'),allDisabled);
   assert.equal((await installBundledPlugins({home,installDir:installRoot,codexPath:cli,remove:true})).status,'removed');
   const removed = await readFile(config,'utf8');
   assert.ok(removed.includes(initial.trim()), 'Other connections and plugins survive uninstall');
   assert.ok(removed.includes('[mcp_servers.moke]'), 'Existing MOKE server survives uninstall');
   assert.ok(!removed.includes('[plugins."moke-aigc@aiyoucodex-bundled"]'));
+  assert.ok(!removed.includes('[plugins."aiyou-canvas@aiyoucodex-bundled"]'));
   assert.ok(!removed.includes('[plugins."openchatcut@aiyoucodex-bundled"]'));
   assert.ok(!(await invoke(['plugin','marketplace','list','--json'])).marketplaces.some(m=>m.name==='aiyoucodex-bundled'));
 });
@@ -96,8 +111,8 @@ async function fakeProfile(t, { installed = [], sourceChanged = false } = {}) {
   const source = path.join(installDir, 'plugins');
   await mkdir(path.join(source, '.agents', 'plugins'), { recursive: true });
   await writeFile(path.join(source, '.agents', 'plugins', 'marketplace.json'), JSON.stringify({ name: BUNDLED_MARKETPLACE,
-    plugins: ['moke-aigc', 'openchatcut'].map(name => ({ name, source: { source: 'local', path: `./${name}` } })) }));
-  for (const name of ['moke-aigc', 'openchatcut']) {
+    plugins: ['moke-aigc', 'openchatcut', 'aiyou-canvas'].map(name => ({ name, source: { source: 'local', path: `./${name}` } })) }));
+  for (const name of ['moke-aigc', 'openchatcut', 'aiyou-canvas']) {
     await mkdir(path.join(source, name));
     await writeFile(path.join(source, name, 'plugin.json'), JSON.stringify({ name, version: '2.0.0' }));
   }
@@ -129,7 +144,7 @@ test('a disabled older plugin does not block installation or upgrades of its bun
   assert.equal(result.status, 'installed');
   assert.deepEqual(result.disabled, ['moke-aigc@aiyoucodex-bundled']);
   assert.equal(result.plugins.find(plugin => plugin.name === 'openchatcut').application, 'install-on-demand');
-  assert.deepEqual(fixture.state.mutations.filter(args => args[1] === 'add').map(args => args[2]), ['openchatcut@aiyoucodex-bundled']);
+  assert.deepEqual(fixture.state.mutations.filter(args => args[1] === 'add').map(args => args[2]).sort(), ['aiyou-canvas@aiyoucodex-bundled', 'openchatcut@aiyoucodex-bundled']);
   assert.equal(fixture.state.installed.find(plugin => plugin.name === 'moke-aigc').enabled, false);
 });
 
@@ -137,11 +152,11 @@ test('disabled OpenChatCut stays disabled while MOKE is updated', async t => {
   const fixture = await fakeProfile(t, { installed: [{ name: 'openchatcut', version: '1.0.0', enabled: false }, { name: 'moke-aigc', version: '1.0.0', enabled: true }] });
   const result = await installBundledPlugins(fixture);
   assert.deepEqual(result.disabled, ['openchatcut@aiyoucodex-bundled']);
-  assert.deepEqual(fixture.state.mutations.filter(args => args[1] === 'add').map(args => args[2]), ['moke-aigc@aiyoucodex-bundled']);
+  assert.deepEqual(fixture.state.mutations.filter(args => args[1] === 'add').map(args => args[2]).sort(), ['aiyou-canvas@aiyoucodex-bundled', 'moke-aigc@aiyoucodex-bundled']);
 });
 
 test('uninstall preserves user-added plugins in a shared bundled marketplace', async t => {
-  const fixture = await fakeProfile(t, { installed: ['moke-aigc', 'openchatcut', 'user-extra'].map(name => ({ name, version: '1.0.0', enabled: true })) });
+  const fixture = await fakeProfile(t, { installed: ['moke-aigc', 'openchatcut', 'aiyou-canvas', 'user-extra'].map(name => ({ name, version: '1.0.0', enabled: true })) });
   const result = await installBundledPlugins({ ...fixture, remove: true });
   assert.equal(result.status, 'removed');
   assert.equal(result.marketplacePreserved, true);

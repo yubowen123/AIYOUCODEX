@@ -232,6 +232,8 @@ try {
   & $nodePath (Join-Path $fullInstallDir "scripts\setup-efficiency-hooks.mjs") --apply --config (Join-Path $conversationCodexHome "hooks.json")
   if ($LASTEXITCODE -ne 0) { Write-Warning "Conversation output hooks could not be configured; see docs/CONVERSATION-FOLDERS.md." }
   Write-Output "Review and trust new AIYOUCODEX handlers in native Codex /hooks. Native trust was not changed."
+  & $nodePath (Join-Path $fullInstallDir "scripts\install-standard-skills.mjs")
+  if ($LASTEXITCODE -ne 0) { Write-Warning "Could not register the 3D preview skill. Review .agents/skills before retrying." }
   & $nodePath (Join-Path $fullInstallDir "scripts\install-bundled-plugins.mjs")
   if ($LASTEXITCODE -ne 0) { Write-Warning "Bundled plugins could not be installed; run scripts/install-bundled-plugins.mjs after Codex CLI is available." }
   if ((Get-Setting "CODEX_SIDEBAR_SKIP_OPEN" "0") -ne "1") {

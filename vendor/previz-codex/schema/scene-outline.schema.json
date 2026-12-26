@@ -1,0 +1,837 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "previz-stage/scene/outline/v1",
+  "title": "Previz stage: scene outline",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "aspect": {
+      "enum": [
+        "16:9",
+        "9:16",
+        "3:4",
+        "4:3",
+        "1:1",
+        "21:9"
+      ]
+    },
+    "duration": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 3600
+    },
+    "fps": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 120
+    },
+    "shots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "camera": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "camera",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "activeCamera": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id of the camera the corner preview shows."
+    },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "meshes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cameras": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lights": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "paths": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "characters": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "nodes",
+        "meshes",
+        "cameras",
+        "lights",
+        "paths"
+      ],
+      "additionalProperties": false
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "description": "Unique in the document. Letters, digits, \"_\", \".\", \"-\"; at most 64 characters."
+          },
+          "type": {
+            "enum": [
+              "group",
+              "mesh",
+              "light",
+              "camera",
+              "path",
+              "marker",
+              "character"
+            ]
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the group it sits in; absent at the top level."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ]
+          },
+          "visible": {
+            "const": false,
+            "description": "Present only when the node is hidden."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "aim": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the node it keeps facing."
+          },
+          "children": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Groups: how many nodes sit directly inside."
+          },
+          "unit": {
+            "const": true,
+            "description": "Groups: a click on anything inside selects the whole group."
+          },
+          "asset": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Groups: where imported contents came from."
+          },
+          "shape": {
+            "type": "object",
+            "discriminator": {
+              "propertyName": "kind"
+            },
+            "required": [
+              "kind"
+            ],
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "box"
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "size"
+                ],
+                "additionalProperties": false,
+                "description": "Box of size [x, y, z]."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "sphere"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 4,
+                    "maximum": 64
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius"
+                ],
+                "additionalProperties": false,
+                "description": "Sphere."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "cylinder"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "radiusTop": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "sides": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 64
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Upright cylinder; radiusTop tapers it; a small `sides` makes a prism (6 = hexagonal)."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "cone"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "sides": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 64
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Upright cone."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "pyramid"
+                  },
+                  "base": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    ]
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "base",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Four-sided pyramid; base is the edge length or [x, z]."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "capsule"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Upright capsule; height includes both caps."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "plane"
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "required": [
+                  "kind",
+                  "size"
+                ],
+                "additionalProperties": false,
+                "description": "Flat horizontal rectangle [x, z], facing up."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "prism"
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "size"
+                ],
+                "additionalProperties": false,
+                "description": "Triangular prism (a gable roof): base x wide, y tall, ridge running z long."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "torus"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "tube": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "arc": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 360
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius",
+                  "tube"
+                ],
+                "additionalProperties": false,
+                "description": "Ring standing in the XY plane; arc in degrees (180 = an arch)."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "extrude"
+                  },
+                  "outline": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "minItems": 3,
+                    "maxItems": 256
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "anchor": {
+                    "enum": [
+                      "center",
+                      "bottom"
+                    ],
+                    "description": "Local origin: the centre (default) or the middle of the underside."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "outline",
+                  "height"
+                ],
+                "additionalProperties": false,
+                "description": "Polygon outline of [x, z] points pushed straight up by `height`."
+              }
+            ],
+            "description": "Meshes: the basic shape, when the mesh is one."
+          },
+          "primitive": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Meshes: which basic shape it started as, when only that is known."
+          },
+          "water": {
+            "const": true,
+            "description": "Meshes: it ripples as water, because it says so or its name does."
+          },
+          "stored": {
+            "const": true,
+            "description": "Meshes: the geometry exists only in the GLB. Characters: the body is a rig read from a GLB."
+          },
+          "figure": {
+            "type": "object",
+            "properties": {
+              "build": {
+                "enum": [
+                  "jointed",
+                  "blocky"
+                ],
+                "description": "jointed (default): rounded limbs with ball joints. blocky: boxes."
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2.5,
+                "description": "Standing height in metres. Default 1.75; shorter figures get a child's proportions."
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "description": "\"#rrggbb\""
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "description": "Characters: the figure the stage builds."
+          },
+          "clips": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "maxItems": 256,
+            "description": "Characters: the clips it can play."
+          },
+          "motion": {
+            "type": "object",
+            "properties": {
+              "clip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "Name of one of the character's clips."
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Second of the timeline at which the clip starts; until then its first frame is held. Default 0."
+              },
+              "speed": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 10,
+                "description": "1 plays the clip at its own pace. Default 1."
+              },
+              "loop": {
+                "type": "boolean",
+                "description": "false plays the clip once, then holds its last frame. Default true."
+              },
+              "hold": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Holds the clip still at this point of it (0 its start, 1 its end): a pose."
+              }
+            },
+            "required": [
+              "clip"
+            ],
+            "additionalProperties": false,
+            "description": "Characters: what it does."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "description": "Meshes: the colour, when it is known."
+          },
+          "light": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "directional",
+                  "point",
+                  "spot"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "description": "\"#rrggbb\""
+              },
+              "intensity": {
+                "type": "number",
+                "minimum": 0
+              },
+              "distance": {
+                "type": "number",
+                "minimum": 0
+              },
+              "angle": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 89
+              },
+              "penumbra": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "castShadow": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "camera": {
+            "type": "object",
+            "properties": {
+              "fov": {
+                "type": "number",
+                "minimum": 5,
+                "maximum": 120,
+                "description": "Vertical field of view in degrees."
+              },
+              "ortho": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Height of the view in metres; makes the camera orthographic."
+              },
+              "aspect": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 10,
+                "description": "Width ÷ height of this camera's own frame, used when the scene sets no frame shape."
+              },
+              "near": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "far": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "lookAt": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "focus": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cameras: id of the node the lens is focused on."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "minItems": 2,
+            "maxItems": 512,
+            "description": "Paths: the waypoints."
+          },
+          "closed": {
+            "const": true
+          },
+          "smooth": {
+            "const": false
+          },
+          "move": {
+            "enum": [
+              "circle-full",
+              "circle-half",
+              "swing-left",
+              "swing-right",
+              "helix-up",
+              "helix-down",
+              "eight-loop",
+              "push-in",
+              "pull-out",
+              "low-push",
+              "slide-left",
+              "slide-right",
+              "weave",
+              "rise",
+              "descend",
+              "overfly",
+              "pull-back-high",
+              "reveal"
+            ],
+            "description": "Paths: the named camera move the route was built from."
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 20000,
+      "description": "In tree order: a group comes before what is inside it."
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of another node."
+          },
+          "kind": {
+            "enum": [
+              "keyframes",
+              "follow"
+            ]
+          },
+          "property": {
+            "enum": [
+              "position",
+              "rotation",
+              "scale",
+              "quaternion"
+            ],
+            "description": "Keyed tracks: which value is keyed."
+          },
+          "keys": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Keyed tracks: how many keys."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Travelling tracks: id of the route."
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "minimum": 0
+          },
+          "repeat": {
+            "const": true
+          }
+        },
+        "required": [
+          "target",
+          "kind",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false,
+        "description": "One animation track, in brief: what it moves and over which stretch of the timeline."
+      }
+    }
+  },
+  "required": [
+    "version",
+    "aspect",
+    "duration",
+    "fps",
+    "shots",
+    "counts",
+    "nodes",
+    "tracks"
+  ],
+  "additionalProperties": false
+}

@@ -4,7 +4,7 @@ import {createExecutionRouter} from '../lib/execution-router.mjs';
 import {createExecutionAccounts,loginId} from '../lib/execution-accounts.mjs';
 const login=id=>({userId:'user-'+id,sessionId:'session-'+id,selectedWorkspaceAccountId:'space-'+id,displayName:id});
 const uid=id=>loginId(login(id));
-function setup(){
+function setup({offline=[],savedModel='gpt-test'}={}){
   const state={version:1,activeId:'default',profiles:['default','b','c'].map(id=>({id}))};
   const logs=[],balances={a:100,b:29,c:8},edits=[],supported={a:true,b:true,c:true},fail=new Set();
   const store={paths:{defaultCodexHome:'/home'},read:async()=>structuredClone(state),
@@ -22,7 +22,7 @@ function setup(){
     }
     if(method==='model/list')return {data:supported[id]?[{id:'gpt-test'}]:[]};
     if(method==='thread/read'||method==='thread/resume')return {thread:{id:p.threadId,path:'/project/saved',cwd:'/project',
-      model:'gpt-test',modelProvider:'openai',status:{type:'idle'},historyMode:'paginated',section:{id:'section'},projectId:'pr'}};
+      model:savedModel,modelProvider:'openai',status:{type:'idle'},historyMode:'paginated',section:{id:'section'},projectId:'pr'}};
     if(method==='thread/loaded/list'||method==='thread/turns/list')return {data:[]};
     if(method==='turn/start'){
       if(fail.has(id))throw Error('transport');
@@ -33,7 +33,10 @@ function setup(){
   };
   const native=api('a');
   const router=createExecutionRouter({host:{request:native,notification:()=>true},env:{},native,write:()=>{},isPersisted:async()=>true,
-    accountsFactory:o=>createExecutionAccounts({...o,store,inspect:w=>login(w.id),start:async({profile:{id}})=>({id,call:api(id),close(){}})})});
+    accountsFactory:o=>createExecutionAccounts({...o,store,inspect:w=>{
+      if(offline.includes(w.id))throw Error('offline');
+      return login(w.id);
+    },start:async({profile:{id}})=>({id,call:api(id),close(){}})})});
   const submit=(threadId='demo',p={})=>router.request('turn/start',{threadId,model:'gpt-test',input:[{type:'text',text:'sample'}],...p});
   const list=()=>router.request('aiyou/accounts/list',{threadId:'demo'});
   return {submit,list,logs,state,edits,balances,supported,fail,router,starts:()=>logs.filter(([,m])=>m==='turn/start').map(([id])=>id)};
@@ -51,6 +54,44 @@ test('skip unsupported model and exhausted short window despite weekly balance',
   const f=setup();
   f.balances.a={accountId:'space-a',rateLimits:{primary:{usedPercent:100,windowDurationMins:300},secondary:{usedPercent:2,windowDurationMins:10080}}};
   f.supported.c=false;await f.submit();assert.deepEqual(f.starts(),['b']);
+});
+test('cold-start turns honor the saved model before automatic or manual handoff',async()=>{
+  const f=setup();f.supported.c=false;
+  await f.submit('demo',{model:undefined});
+  assert.deepEqual(f.starts(),['b']);assert.deepEqual(f.edits,[uid('b')]);
+  const manual=setup();manual.supported.c=false;
+  manual.state.executionSelection={baseId:uid('a'),currentId:uid('c')};
+  await assert.rejects(manual.submit('demo',{model:undefined}),/重新选择模型/);
+  assert.deepEqual(manual.starts(),[]);
+  assert.ok(!manual.logs.some(([,m])=>m==='thread/unsubscribe'));
+  const external=setup({savedModel:'deepseek-flash'});
+  await external.submit('demo',{model:undefined});
+  assert.deepEqual(external.starts(),['a']);
+  assert.ok(!external.logs.some(([,m])=>m==='account/rateLimits/read'));
+  const {routing}=await external.list();
+  assert.equal(routing.external,true);assert.equal(routing.runningId,null);
+  const unknown=setup({savedModel:null});
+  await assert.rejects(unknown.submit('demo',{model:undefined}),/额度已用尽/);
+  assert.deepEqual(unknown.starts(),[]);assert.deepEqual(unknown.edits,[]);
+});
+test('desktop send and model list reject a concurrent switch until refreshed',async()=>{
+  const f=setup();
+  Object.defineProperty(f.balances,'a',{get(){
+    f.state.executionSelection={baseId:uid('a'),currentId:uid('b')};
+    return 18;
+  }});
+  await assert.rejects(f.submit(),/其他窗口/);
+  assert.deepEqual(f.starts(),[]);
+  await assert.rejects(f.router.request('model/list'),/其他窗口/);
+  await f.list();await f.submit();assert.deepEqual(f.starts(),['b']);
+});
+test('failed worker discovery cannot bypass quota checks, single-profile startup stays native',async()=>{
+  const f=setup({offline:['b','c']});
+  await assert.rejects(f.submit(),/额度已用尽/);
+  assert.deepEqual(f.starts(),[]);assert.deepEqual(f.edits,[]);
+  const single=setup();single.state.profiles=[{id:'default'}];
+  await single.submit('first',{model:undefined});
+  assert.deepEqual(single.logs,[['a','turn/start','first']]);
 });
 test('no confirmed candidate: no send, no selection and no thread detach',async()=>{
   for(const value of [100,Error('offline'),{accountId:'space-other',rateLimits:{primary:{usedPercent:2}}},{rateLimits:{primary:{usedPercent:2}}}]){
@@ -99,6 +140,8 @@ test('a stale automatic selection cannot overwrite a manual switch on disk',asyn
   const {createAccountProfileStore}=await import('../lib/account-profiles.mjs');
   const home=await mkdtemp(join(tmpdir(),'aiyou-auto-switch-'));
   t.after(()=>rm(home,{recursive:true,force:true}));
+  // Real filesystem writes must use native paths. Simulated Win32 paths on
+  // POSIX become literal filenames in the working directory.
   const store=createAccountProfileStore({home,localAppData:join(home,'local')});
   const {version}=await store.read();
   await store.rememberExecution(uid('a'),uid('b'));

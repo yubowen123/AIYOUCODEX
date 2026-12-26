@@ -6,6 +6,43 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { PreviewRepository } from "../lib/preview-data.mjs";
 import { readSessionCatalog } from "../lib/session-catalog.mjs";
+import { createAccountProfileStore } from "../lib/account-profiles.mjs";
+
+test("recent cards and history follow registered profile rollouts without granting cross-profile file actions", async t => {
+  const home = await mkdtemp(path.join(os.tmpdir(), "aiyou-profile-catalog-"));
+  const store = createAccountProfileStore({ home, localAppData: null });
+  const master = store.paths.defaultCodexHome;
+  await mkdir(master);
+  const { profile } = await store.add({expectedActiveId: "default"});
+  const db = new DatabaseSync(path.join(master, "state_5.sqlite"));
+  t.after(async () => { db.close(); await rm(home, {recursive: true, force: true}); });
+  db.exec("CREATE TABLE threads(id TEXT, title TEXT, updated_at INTEGER, rollout_path TEXT, archived INTEGER, source TEXT)");
+  const ids = [1, 2, 3, 4].map(i => "88777777-7777-4777-8777-77777777777" + i);
+  for (const [i, id] of ids.entries()) {
+    const root = path.join(i === 1 ? home : profile.codexHome, "sessions", "2026", "12");
+    await mkdir(root, {recursive: true});
+    const file = path.join(root, "rollout-" + (i === 2 ? ids[1] : id) + ".jsonl");
+    const timestamp = "2026-12-25T07:01:02Z";
+    await writeFile(file, [
+      {timestamp, type: "event_msg", payload: {type: "user_message", message: "request " + i}},
+      {timestamp, type: "response_item", payload: {id: "u", type: "message", role: "user", content: [{type: "input_text", text: "request " + i}]}},
+    ].map(row => JSON.stringify(row) + "\n").join(""));
+    db.prepare("INSERT INTO threads VALUES(?,?,?,?,?,?)").run(id, "测试" + i, 1700000000, file, 0, i === 3 ? "subagent" : "app");
+  }
+  const repo = new PreviewRepository({codexHome: master, profileStore: store});
+  const catalog = await repo.readRecentCatalog();
+  assert.equal(catalog.length, 3);
+  assert.equal((await repo.readPreview(ids[0])).recentInput, "request 0");
+  assert.equal((await repo.readConversationHistory(ids[0])).messages[0].text, "request 0");
+  assert.equal(await repo.resolveEfficiencyThread(ids[0]), null);
+  for (const id of ids.slice(1)) assert.equal(await repo.readConversationHistory(id), null);
+  await repo.refreshIndex();
+  assert.equal((await repo.readPreview(ids[0])).recentInput, "request 0");
+  await rm(store.paths.registryPath);
+  await repo.readRecentCatalog();
+  assert.equal(await repo.readConversationHistory(ids[0]), null);
+  assert.equal((await repo.readPreview(ids[0])).recentInput, "");
+});
 
 test("NPC generator provenance excludes vscode sessions, preserves manual chats and forks, and survives legacy fallback", async t => {
   const home = await mkdtemp(path.join(process.env.AIYOU_TEST_OUTPUT || os.tmpdir(), "aiyou-npc-catalog-"));
@@ -135,4 +172,19 @@ test("compressed local sessions use indexed visible messages without unlocking f
   db.exec("UPDATE threads SET archived=1");
   assert.equal((await r.readRecentCatalog()).length,0);
   assert.equal(await r.readConversationHistory(id),null);
+});
+
+test("a rollout moved by native archive does not break an open history panel",async t=>{
+  const root=await mkdtemp(path.join(os.tmpdir(),"aiyou-moved-"));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const id="21e82553-69bd-4b60-bf69-c8d9477e2055";
+  const dir=path.join(root,"sessions");
+  await mkdir(dir);
+  const file=path.join(dir,"rollout-"+id+".jsonl");
+  await writeFile(file,JSON.stringify({type:"response_item",payload:{type:"message",role:"user",content:[{type:"input_text",text:"test"}]}})+"\n");
+  const repo=new PreviewRepository({codexHome:root});
+  assert.equal((await repo.readConversationHistory(id)).messages.length,1);
+  await rm(file);
+  assert.equal(await repo.readConversationHistory(id),null);
+  assert.equal(repo.conversationHistoryCache.size,0);
 });

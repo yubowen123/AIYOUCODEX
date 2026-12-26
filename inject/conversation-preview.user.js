@@ -2,7 +2,7 @@
   "use strict";
 
   const SENTINEL = "__codexConversationPreviewInjection__";
-  const RUNTIME_VERSION = "2026-12-24.1-plugin-layout";
+  const RUNTIME_VERSION = "2026-12-26.1-previz-canvas";
   const DOCUMENT_EPOCH = `${performance.timeOrigin}:${globalThis.crypto?.randomUUID?.() || Math.random()}`;
   const STYLE_ID = "codex-conversation-preview-style";
   const TOGGLE_ID = "codex-conversation-view-toggle";
@@ -72,6 +72,8 @@
     skills: '<path d="M9 4H5a1 1 0 0 0-1 1v4h2a2 2 0 0 1 0 4H4v6a1 1 0 0 0 1 1h4v-2a2 2 0 0 1 4 0v2h6a1 1 0 0 0 1-1v-6h-2a2 2 0 0 1 0-4h2V5a1 1 0 0 0-1-1h-6V3a2 2 0 0 0-4 0v1Z"/>',
     assets: '<path d="M20 10V7a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7"/><path d="m17 12 4 2.5v5L17 22l-4-2.5v-5L17 12Zm-4 2.5 4 2.5 4-2.5M17 17v5"/>',
     arena: '<path d="M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 12v6m-4 3h8M9 18h6v3H9z"/>',
+    canvas: '<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M6 9v6h9M15 18H9M18 15V9H9"/>',
+    previz: '<path d="M14 4 11 2.5 2.5 7v10l8.5 4.5 8.5-4.5v-6M2.5 7 11 11.5 15 9.4M11 11.5v10"/><path fill="#76d6ff" stroke="#76d6ff" stroke-width="1" d="m19 1 1.2 3.5L23.5 6l-3.3 1.2L19 11l-1.4-3.8L14 6l3.6-1.5Z"/>',
     scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8.2 8.2 12 12M8.2 15.8 20 4M12 12h.01"/>',
     newChat: '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-4 4V5.5Z"/><path d="M9 10h6m-3-3v6"/>',
     project: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M9 4v16m5.5-12h2.5m-2.5 4h2.5m-2.5 4h2.5"/>',
@@ -4096,6 +4098,8 @@
   }
 
   function closeOtherWorkspacePanels(panel, notify = true) {
+    if (panel !== "canvas-workspace") window.__aiyouCanvasWorkspace__?.close?.();
+    if (panel !== "previz-workspace") window.__aiyouPrevizWorkspace__?.close?.(false);
     if (panel !== "openchatcut") window.__aiyouOpenChatCut__?.close?.();
     if (panel !== "agent-workspace") window.__aiyouAgentWorkspace__?.close?.();
     if (panel !== "claude") window.__aiyouClaudeInjection__?.close?.();
@@ -7469,6 +7473,10 @@
       { id: "skills-grouping", name: "Skills 分组", kind: "enhancement", icon: "skills", activate: openSkillsGrouping },
       { id: "asset-console", name: "资产控制台", kind: "enhancement", icon: "assets", activate: openAssetConsolePanel },
       { id: "model-arena", name: "模型竞技场", kind: "enhancement", icon: "arena", activate: () => openAssetConsolePanel({ kind: "arena" }) },
+      { id: "canvas-workspace", name: "创作画布", kind: "enhancement", icon: "canvas", activate: () => window.__aiyouCanvasWorkspace__?.open?.() },
+      { id: "previz-workspace", name: "3D 预演台", kind: "enhancement", icon: "previz", activate: () => {
+        if (!window.__aiyouPrevizWorkspace__?.open?.()) showNativeShortcutNotice("3D 预演台尚未连接，请稍后重试。");
+      } },
       { id: "openchatcut", name: "AIYOUMOVIE", kind: "enhancement", icon: "scissors", activate: () => window.__aiyouOpenChatCut__?.open?.() },
       { id: "project-management", name: "项目管理", kind: "enhancement", icon: "project",
         activate: () => {
@@ -7584,7 +7592,9 @@
       if (item.kind === "settings") openShortcutSettings();
       else if (item.kind === "enhancement") {
         if (shortcutPanelIsOpen(item)) {
-          if (item.id === "skills-grouping") closeSkillsGrouping();
+          if (item.id === "previz-workspace") window.__aiyouPrevizWorkspace__?.close?.();
+          else if (item.id === "canvas-workspace") window.__aiyouCanvasWorkspace__?.close?.();
+          else if (item.id === "skills-grouping") closeSkillsGrouping();
           else if (item.id === "asset-console" || item.id === "model-arena") closeAssetConsolePanel();
           else if (item.id === "project-management") window.__codexTaskboardInjection__?.close?.();
         } else item.activate?.();
@@ -7621,6 +7631,8 @@
 
   // User activation toggles; command/search APIs remain idempotent ensure-open.
   function shortcutPanelIsOpen(item) {
+    if (item.id === "previz-workspace") return window.__aiyouPrevizWorkspace__?.isOpen?.() === true;
+    if (item.id === "canvas-workspace") return window.__aiyouCanvasWorkspace__?.snapshot?.()?.visible === true;
     if (item.id === "project-management") return document.documentElement.getAttribute("data-codex-taskboard-open") === "true";
     if (item.custom || item.managed) return customShortcutPageIsVisible()
       && customShortcutPage.dataset.codexCustomShortcutItem === shortcutItemKey(item);
@@ -11267,6 +11279,8 @@
     resolveDeepSeekSettingsRequest,
     resolveClaudeRequest: (response) => window.__aiyouClaudeInjection__?.resolve?.(response),
     resolveAgentRequest: (response) => window.__aiyouAgentWorkspace__?.resolve?.(response),
+    resolveCanvasRequest: (response) => window.__aiyouCanvasWorkspace__?.resolve?.(response),
+    resolvePrevizRequest: (response) => window.__aiyouPrevizWorkspace__?.resolve?.(response),
     resolveOpenChatCutRequest: (response) => window.__aiyouOpenChatCut__?.resolve?.(response),
     prepareAgentPanel: () => { closeOtherWorkspacePanels("agent-workspace"); return findCustomShortcutPageMount(); },
     initializeAgentPanel: (page) => { initializeWorkspacePanel(page, "agent-workspace"); setWorkspacePanelHostLayer(page, true); },

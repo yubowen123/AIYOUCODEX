@@ -18,7 +18,7 @@ test('a desktop-only installation without npm dependencies still starts native G
   t.after(() => rm(root, {recursive: true, force: true}));
   await mkdir(path.join(root, 'lib'));
   for (const file of ['codex-model-proxy.mjs', 'codex-model-router.mjs',
-    'account-profiles.mjs', 'execution-accounts.mjs', 'execution-router.mjs', 'execution-worker.mjs', 'deepseek-config.mjs']) {
+    'account-profiles.mjs', 'session-rollout.mjs', 'execution-accounts.mjs', 'execution-router.mjs', 'execution-worker.mjs', 'deepseek-config.mjs']) {
     await copyFile(new URL('../lib/' + file, import.meta.url), path.join(root, 'lib', file));
   }
   const fixture = `

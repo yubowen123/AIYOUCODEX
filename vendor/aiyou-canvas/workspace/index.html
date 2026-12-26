@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIYOUcodex 创作画布</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="workspace" aria-label="创作画布工作区">
+<section id="projects-view">
+<div class="page-intro">
+<span class="eyebrow">AIYOUCODEX · CANVAS</span>
+<h1>让想法连成作品</h1>
+<p>从项目开始，在对话与画布之间继续创作。</p>
+</div>
+<form id="create-project" class="create-row">
+<label class="sr-only" for="project-name">新项目名称</label>
+<input id="project-name" maxlength="120" placeholder="给新项目取个名字" autocomplete="off" required>
+<button type="submit" class="primary">＋ 新建项目</button>
+</form>
+<div class="section-line">
+<h2>画布项目 <span id="project-count">
+</span>
+</h2>
+<button type="button" id="refresh-projects" class="quiet">刷新</button>
+</div>
+<div id="project-list" class="project-grid" aria-live="polite">
+</div>
+</section>
+<section id="editor-view" hidden>
+<header class="editor-head">
+<button id="back-projects" type="button" class="quiet" title="保存当前画布并返回项目列表">‹ 项目</button>
+<div class="project-heading">
+<strong id="project-title">
+</strong>
+<span id="collaboration-state" role="status">
+</span>
+</div>
+<button id="take-control" type="button" hidden>取得编辑权</button>
+<button id="tools" type="button">创作工具</button>
+<button id="assets" type="button">素材库</button>
+<button id="models" type="button" title="媒体模型与服务配置">模型设置</button>
+</header>
+<div id="canvas-view" class="canvas-view">
+</div>
+</section>
+<p id="notice" class="notice" role="status" aria-live="polite" hidden>
+</p>
+<section id="utility-view" class="utility-view" hidden>
+<header>
+<strong id="utility-title">
+</strong>
+<button id="utility-close" type="button" class="quiet" aria-label="返回画布">返回画布 ×</button>
+</header>
+<section id="asset-picker" hidden>
+<form id="asset-search-form" class="asset-filter">
+<input id="asset-query" placeholder="搜索素材" aria-label="搜索素材">
+<select id="asset-scope" aria-label="素材范围">
+<option value="project">当前项目</option>
+<option value="all">全部素材</option>
+</select>
+<button type="submit">搜索</button>
+</form>
+<div id="asset-list" class="asset-grid" aria-live="polite">
+</div>
+</section>
+<iframe id="utility-frame" title="创作工具" sandbox="allow-scripts allow-forms allow-same-origin allow-downloads">
+</iframe>
+</section>
+</main>
+<script type="module" src="./app.js">
+</script>
+</body>
+</html>

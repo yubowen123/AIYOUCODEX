@@ -1,0 +1,2876 @@
+{
+  "schema": 1,
+  "sourceProject": "AIYOUDSH",
+  "sourceVersion": "0.8.5",
+  "canvasSource": "AIYOUPLUS 1.3.1 recovered frontend and local engines",
+  "migratedAt": "2026-10-29",
+  "upstreamRepository": "https://github.com/yubowen123/AIYOUDSH",
+  "containsUserData": false,
+  "containsCredentials": false,
+  "files": [
+    {
+      "path": "aiyou/lib/canvas/asset-gateway.mjs",
+      "bytes": 1890,
+      "sha256": "c7ea7758360cdff645262090d8211d6a647a66aa3aee5989f24e8b1daca0217e",
+      "sourceSha256": "c7ea7758360cdff645262090d8211d6a647a66aa3aee5989f24e8b1daca0217e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/character-library.mjs",
+      "bytes": 6956,
+      "sha256": "0dee00409513fed7f4b78d645400a57b7ed182ea97a9b346b347fc7420677c42",
+      "sourceSha256": "0dee00409513fed7f4b78d645400a57b7ed182ea97a9b346b347fc7420677c42",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/codex-cli-adapter.mjs",
+      "bytes": 13410,
+      "sha256": "4b8b72c126dde0612a6cc84deab9a17c4dd01fa12383ba18c3425d653209bcd4",
+      "sourceSha256": "4b8b72c126dde0612a6cc84deab9a17c4dd01fa12383ba18c3425d653209bcd4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/codex-cli-rpc.mjs",
+      "bytes": 10192,
+      "sha256": "64056704802892da6a1bd29fafc19a9c13b7c06af71eaf831523381bd69f748d",
+      "sourceSha256": "64056704802892da6a1bd29fafc19a9c13b7c06af71eaf831523381bd69f748d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/codex-connection.mjs",
+      "bytes": 7254,
+      "sha256": "c565bd226fe7e295637c173b617163e2157f227f69803dc29fd2690d64809800",
+      "sourceSha256": "c565bd226fe7e295637c173b617163e2157f227f69803dc29fd2690d64809800",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/command-service.mjs",
+      "bytes": 15900,
+      "sha256": "41d644f180d1ee9d2886af8941ce0780ba8851e364adacf23e9aaaed387f0fcf",
+      "sourceSha256": "41d644f180d1ee9d2886af8941ce0780ba8851e364adacf23e9aaaed387f0fcf",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/host-llm.mjs",
+      "bytes": 10498,
+      "sha256": "f44a5cf9055ffe58178affeb0703e1710cc91a11b01f225ea34dc6cf7687aa5f",
+      "sourceSha256": "f44a5cf9055ffe58178affeb0703e1710cc91a11b01f225ea34dc6cf7687aa5f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/model-service.mjs",
+      "bytes": 43593,
+      "sha256": "9f8d0965bec5a6b1cc816efe3840a03b9a060a7430d7b0648d24a0c0c92a1eae",
+      "sourceSha256": "544c7b93d6a391dae2a899bdb9d3874b44b168e153e64aa76aa6bc54aecbc3b1",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/lib/canvas/project-store.mjs",
+      "bytes": 6533,
+      "sha256": "041b6651d0d1c0253b6b32a9ed04d500679022495039055fba956bf331ae12ca",
+      "sourceSha256": "041b6651d0d1c0253b6b32a9ed04d500679022495039055fba956bf331ae12ca",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/aiyouplus-api-discovery.cjs",
+      "bytes": 47310,
+      "sha256": "3f7d74057c268b591de528d79772e8c900a20048b0a83ce73d2d50d63c5bce2b",
+      "sourceSha256": "32fd0879b61123d66a1ae5d0ac30c3729ae484bd2b406c0ba6cf6508c6a44e3d",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/aiyouplus-api-discovery.test.cjs",
+      "bytes": 21215,
+      "sha256": "5a4cc63044c2e401991e36c487fca054c332c8c5212fa15936da90416fe877ba",
+      "sourceSha256": "6697e33fb55daed5296dea1ee6798f9be31a2756fb63a2f800f8929fd8d5380c",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/aiyouplus-chat-request.cjs",
+      "bytes": 3822,
+      "sha256": "9bd8e84fc23ea68282819ff628cb53080b7e374beae274c9987007281d9b4b42",
+      "sourceSha256": "9bd8e84fc23ea68282819ff628cb53080b7e374beae274c9987007281d9b4b42",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/aiyouplus-discovery-documents.cjs",
+      "bytes": 6330,
+      "sha256": "f10bd99fbbe60379e96ec76efdd7a22a83db65dc70cd9bbcd526ab9d1c2ec16e",
+      "sourceSha256": "f10bd99fbbe60379e96ec76efdd7a22a83db65dc70cd9bbcd526ab9d1c2ec16e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/aiyouplus-generic-provider.cjs",
+      "bytes": 27341,
+      "sha256": "9931978ebde53e236bfdd23d42d795e148449a553aeab31c47b9cdaee91fb0cf",
+      "sourceSha256": "24def8cf9423312ee518f97b590248e4f6bcabf2ecae251212d55c85565afe3b",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/aiyouplus-minimax-provider.cjs",
+      "bytes": 19799,
+      "sha256": "fd9739e54bbe04435694aa60d4c47a66beb480acf99b155637467073082277ff",
+      "sourceSha256": "fd9739e54bbe04435694aa60d4c47a66beb480acf99b155637467073082277ff",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/aiyouplus-provider-registry.cjs",
+      "bytes": 17203,
+      "sha256": "97d04f6cac008b409eb58bb66be1e1053542f3fbc5d62e2ab5f2133f767d0a8b",
+      "sourceSha256": "63ad5226c3a1152543a11f4290d3477c51eb80d27b0a390de3dd766df5367a17",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/aiyouplus-runtime.cjs",
+      "bytes": 877,
+      "sha256": "bbb0462a136bf5897629853fd23288516b5250115d9424680f1b697310f34a3a",
+      "sourceSha256": "bbb0462a136bf5897629853fd23288516b5250115d9424680f1b697310f34a3a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/apiai-default-profile.cjs",
+      "bytes": 23461,
+      "sha256": "890104053feeb81f7b60a23b3b58e191602a5fa3a9f26edbc543bebd667108f4",
+      "sourceSha256": "890104053feeb81f7b60a23b3b58e191602a5fa3a9f26edbc543bebd667108f4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/lib/canvas/providers/provenance.json",
+      "bytes": 2797,
+      "sha256": "4dc43a57b9c4ba49adf6137e0d653f8245e3997d36bd435ce83addcf956e38e3",
+      "sourceSha256": "a477d80fab37c4a19f6896bed0f7d1d3e0984ec0a130780d0f0b678da19d529f",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/lib/canvas/runtime-host.mjs",
+      "bytes": 35099,
+      "sha256": "ca14611bfceb854cbb2e7b40ac694a97be6266944a6123079694445edca1a018",
+      "sourceSha256": "43d2dfdaf364c29fec2997bdf76aa169ee26a0d9636dc3ab5f1575e994f3b532",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/README.md",
+      "bytes": 14338,
+      "sha256": "76c66e5c593da8f63a19df18a29a97667c066b70276e35e3952f0208a3831c1d",
+      "sourceSha256": "76c66e5c593da8f63a19df18a29a97667c066b70276e35e3952f0208a3831c1d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/build.json",
+      "bytes": 1822,
+      "sha256": "15d846ceacb70534f94f8420252de873d9a61e58fc7bfcc911a9646aeb4e7942",
+      "sourceSha256": "1586338a530f28edf59a86538f8973f21551935b2f642735234e7cacc1b6688f",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/aiyouplus-compat.cjs",
+      "bytes": 17111,
+      "sha256": "b09ded774095af37a10188156848f53899f2e798a89bd64a02786242de451265",
+      "sourceSha256": "b09ded774095af37a10188156848f53899f2e798a89bd64a02786242de451265",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/aiyouplus-local-core.cjs",
+      "bytes": 39422,
+      "sha256": "a71cf91b48808c19821a28b15ea04df23549f32132a423659faf9d231a83d4ea",
+      "sourceSha256": "a71cf91b48808c19821a28b15ea04df23549f32132a423659faf9d231a83d4ea",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/aiyouplus-local-media.cjs",
+      "bytes": 27440,
+      "sha256": "da8b6ccb63c598d354a447052bd121a07521089a4910deebe7f6ba1886058b0a",
+      "sourceSha256": "da8b6ccb63c598d354a447052bd121a07521089a4910deebe7f6ba1886058b0a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/aiyouplus-local-workspace.cjs",
+      "bytes": 11005,
+      "sha256": "270d7af3823aad114d9a932348ccf830dc3b489b04ce5d3c62b028ffc07c581d",
+      "sourceSha256": "270d7af3823aad114d9a932348ccf830dc3b489b04ce5d3c62b028ffc07c581d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/aiyouplus-media-tools.cjs",
+      "bytes": 547,
+      "sha256": "0864a5e3d2e1172553ceae9261601237291771d140a65553a31590b003b704b8",
+      "sourceSha256": "0864a5e3d2e1172553ceae9261601237291771d140a65553a31590b003b704b8",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/chat-db.cjs",
+      "bytes": 16788,
+      "sha256": "5eb5098a32fef317506f617b6898f5d6efc857931574e945dd0beff593f10a12",
+      "sourceSha256": "5eb5098a32fef317506f617b6898f5d6efc857931574e945dd0beff593f10a12",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/history-db.cjs",
+      "bytes": 23391,
+      "sha256": "1e23e90feaf1d0f2818a76ec228f05d350fb3cffc967e7dd83fe3e97d8ce1738",
+      "sourceSha256": "1e23e90feaf1d0f2818a76ec228f05d350fb3cffc967e7dd83fe3e97d8ce1738",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/local-image-math.cjs",
+      "bytes": 8283,
+      "sha256": "3af60d872b01aba1f6e4bd88c9b8e35a33af59c404b4e6da0c9c74464edc7769",
+      "sourceSha256": "3af60d872b01aba1f6e4bd88c9b8e35a33af59c404b4e6da0c9c74464edc7769",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/manifest-db.cjs",
+      "bytes": 12957,
+      "sha256": "75a0d618364926dfaf2e2dfde12153ec302ff0c8c8fed59cbb07bb09e600d645",
+      "sourceSha256": "75a0d618364926dfaf2e2dfde12153ec302ff0c8c8fed59cbb07bb09e600d645",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/production-state-db.cjs",
+      "bytes": 6090,
+      "sha256": "6fb769313aa8a6d2af94c22fb05c6d6899e280edc0aed8e72514bb415eadd24b",
+      "sourceSha256": "6fb769313aa8a6d2af94c22fb05c6d6899e280edc0aed8e72514bb415eadd24b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/production-trigger-runtime.cjs",
+      "bytes": 18610,
+      "sha256": "350ec1ecb2f8ecf6264894fa8c5de167e66484f3884a7b6536bf2425d57955b6",
+      "sourceSha256": "350ec1ecb2f8ecf6264894fa8c5de167e66484f3884a7b6536bf2425d57955b6",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/node/project-memory-db.cjs",
+      "bytes": 5921,
+      "sha256": "99a0b6856a91ae632f876a9fea2557f08efdffeb4c51ff8e35f0522d593f2154",
+      "sourceSha256": "99a0b6856a91ae632f876a9fea2557f08efdffeb4c51ff8e35f0522d593f2154",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/notices/THIRD_PARTY_NOTICES.md",
+      "bytes": 2270,
+      "sha256": "bac5040a5be517f41e0917ad1e97ca8be8bff79f883cabd92115eecf0222728c",
+      "sourceSha256": "bac5040a5be517f41e0917ad1e97ca8be8bff79f883cabd92115eecf0222728c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/notices/original-bundle-comments.txt",
+      "bytes": 79406,
+      "sha256": "444604e37a6913f08f388e45fbd01f6537cf69ecf6c398f192507d0cd52255a0",
+      "sourceSha256": "444604e37a6913f08f388e45fbd01f6537cf69ecf6c398f192507d0cd52255a0",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/provenance.json",
+      "bytes": 106221,
+      "sha256": "a3ecad7d38f5150a93b41a137f71f8f6e21c9929e2f6b0cd4eb8ad0ca7fda322",
+      "sourceSha256": "3605ba4c79b701af3378c0505d6658b79f66110acf7763767eca64c33ddd6c08",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/actions.json",
+      "bytes": 6798,
+      "sha256": "ffc6dcc36fc695222489e4c991c2209270f43e7d587bc1bd0d29a780d8898605",
+      "sourceSha256": "ffc6dcc36fc695222489e4c991c2209270f43e7d587bc1bd0d29a780d8898605",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/aiyouplus-brand/aiyouplus-symbol-dark.svg",
+      "bytes": 392,
+      "sha256": "f59414b879cb1d0d895c0c02b8485eae95845c810b81e4d8b682a623dbc7c633",
+      "sourceSha256": "f59414b879cb1d0d895c0c02b8485eae95845c810b81e4d8b682a623dbc7c633",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/aiyouplus-brand/aiyouplus-symbol-light.svg",
+      "bytes": 392,
+      "sha256": "ec08ef60a8293b66252e87a649086436cb9d206acdf7fa5a284f6977180126a8",
+      "sourceSha256": "ec08ef60a8293b66252e87a649086436cb9d206acdf7fa5a284f6977180126a8",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/aiyouplus-brand/aiyouplus-wordmark-dark.svg",
+      "bytes": 1771,
+      "sha256": "8bd4cf3f5c2a47f4ba441a5b6ba2a48877bc3b287b89576d2bfa09245378c078",
+      "sourceSha256": "8bd4cf3f5c2a47f4ba441a5b6ba2a48877bc3b287b89576d2bfa09245378c078",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/aiyouplus-brand/aiyouplus-wordmark-light.svg",
+      "bytes": 1771,
+      "sha256": "0d64f6b0e6a4e2dd402d53331eaa35bee3939c30f8166635d9f146b5611db1ec",
+      "sourceSha256": "0d64f6b0e6a4e2dd402d53331eaa35bee3939c30f8166635d9f146b5611db1ec",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/302ai-OYnezl-B.webp",
+      "bytes": 7050,
+      "sha256": "a530770888869eb1425f6c9427156ed9307bc44c8c62efd93aa21af25c4c1d8d",
+      "sourceSha256": "a530770888869eb1425f6c9427156ed9307bc44c8c62efd93aa21af25c4c1d8d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/302ai-transparent-h6j6_5kk.png",
+      "bytes": 9804,
+      "sha256": "5e7ddaab2c8b66ed605b88fb37d030a236d8e39dac86af1b809a987b75328890",
+      "sourceSha256": "5e7ddaab2c8b66ed605b88fb37d030a236d8e39dac86af1b809a987b75328890",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/Adobe-CNS1-UCS2-fO900upv.bcmap",
+      "bytes": 41193,
+      "sha256": "e665837f2197c6bd08cd8955ad4d6932cee2398e2e328b25b00e6bfb3bd72af9",
+      "sourceSha256": "e665837f2197c6bd08cd8955ad4d6932cee2398e2e328b25b00e6bfb3bd72af9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/Adobe-GB1-UCS2-BA083yIo.bcmap",
+      "bytes": 33974,
+      "sha256": "20507620260c0c935c35afc1e70e5888aa7125d5ec7ffc03cef1959feb2c1641",
+      "sourceSha256": "20507620260c0c935c35afc1e70e5888aa7125d5ec7ffc03cef1959feb2c1641",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/Adobe-Japan1-UCS2-BL-4M2vS.bcmap",
+      "bytes": 40951,
+      "sha256": "66c5d0dc4964f4093e77b194023f3a0f689324028ec8330e1e1d0570bcba7c2f",
+      "sourceSha256": "66c5d0dc4964f4093e77b194023f3a0f689324028ec8330e1e1d0570bcba7c2f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/Adobe-Korea1-UCS2-BEQZuOdo.bcmap",
+      "bytes": 23293,
+      "sha256": "857b723088be97255053562bfa41bd1075a7f7910d3bab59a0645c8bbc7060ff",
+      "sourceSha256": "857b723088be97255053562bfa41bd1075a7f7910d3bab59a0645c8bbc7060ff",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ETHK-B5-H-1MLb5v9x.bcmap",
+      "bytes": 4426,
+      "sha256": "d2f10fa519336bc4efcc7b6deb9604b75429946b40d82e311cb3a97a1994c89a",
+      "sourceSha256": "d2f10fa519336bc4efcc7b6deb9604b75429946b40d82e311cb3a97a1994c89a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitDingbats-BaQLufoW.pfb",
+      "bytes": 29513,
+      "sha256": "845c752392b6c914fb989c75a08b7792b88f542d2499042ef2889f8c814a16ed",
+      "sourceSha256": "845c752392b6c914fb989c75a08b7792b88f542d2499042ef2889f8c814a16ed",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitFixed-Dyd5Nipw.pfb",
+      "bytes": 17597,
+      "sha256": "b6c8fe53f134b8b6d4578cd2d544df4cee9624c4efa8d51a560fb40ea296101b",
+      "sourceSha256": "b6c8fe53f134b8b6d4578cd2d544df4cee9624c4efa8d51a560fb40ea296101b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitFixedBold-D5TuYRwj.pfb",
+      "bytes": 18055,
+      "sha256": "f1b7159702973f54fc86254ea38bcf3712b2a736eb3a0995751e9f4bb45ad603",
+      "sourceSha256": "f1b7159702973f54fc86254ea38bcf3712b2a736eb3a0995751e9f4bb45ad603",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitFixedBoldItalic-BqlXQ_Yv.pfb",
+      "bytes": 19151,
+      "sha256": "8a000945843bd31add06aee63bf9fd41b7578b4f3242a4b7cd46349ad9d24d4d",
+      "sourceSha256": "8a000945843bd31add06aee63bf9fd41b7578b4f3242a4b7cd46349ad9d24d4d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitFixedItalic-DqjQkmbS.pfb",
+      "bytes": 18746,
+      "sha256": "5007faf8320fa1fcc08b8894b356ad976f60b992ba29ee5272578bbdebaf3876",
+      "sourceSha256": "5007faf8320fa1fcc08b8894b356ad976f60b992ba29ee5272578bbdebaf3876",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitSerif-qbgiDIe-.pfb",
+      "bytes": 19469,
+      "sha256": "4f57d2b9d884af8f907bf22df6019b52d86cbf6214fdbd02b1ae05472a543f35",
+      "sourceSha256": "4f57d2b9d884af8f907bf22df6019b52d86cbf6214fdbd02b1ae05472a543f35",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitSerifBold-DZZ4CclT.pfb",
+      "bytes": 19395,
+      "sha256": "0bdf4b04e964139818d51eda03d566ba999fc3ba2421b1c6c51f9dc969022e80",
+      "sourceSha256": "0bdf4b04e964139818d51eda03d566ba999fc3ba2421b1c6c51f9dc969022e80",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitSerifBoldItalic-DSQtwd_X.pfb",
+      "bytes": 20733,
+      "sha256": "a406cac82583bf98175cb62c87ed5e95c45fbb34eece63a10b0a13e793cb2e10",
+      "sourceSha256": "a406cac82583bf98175cb62c87ed5e95c45fbb34eece63a10b0a13e793cb2e10",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitSerifItalic-CQs5lx9Y.pfb",
+      "bytes": 21227,
+      "sha256": "610ae0687198045c4db5d1a6650fd5e92536631706382eb8b72e38df578d0ae9",
+      "sourceSha256": "610ae0687198045c4db5d1a6650fd5e92536631706382eb8b72e38df578d0ae9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/FoxitSymbol-BVtbc20u.pfb",
+      "bytes": 16729,
+      "sha256": "47967d055530e7357088a08403115425643ec2cdfd6201ba8af0fbd7116c1539",
+      "sourceSha256": "47967d055530e7357088a08403115425643ec2cdfd6201ba8af0fbd7116c1539",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/GBK-EUC-H-CAORqCkf.bcmap",
+      "bytes": 14692,
+      "sha256": "2103fed28650ede096a2281104a1a8a4304dae0db414342c636867522307123b",
+      "sourceSha256": "2103fed28650ede096a2281104a1a8a4304dae0db414342c636867522307123b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/GBK2K-H-Cv55KPk8.bcmap",
+      "bytes": 19662,
+      "sha256": "3d919ae72af16c5cc6846ec87a4326a9f125e493c59d3628429d35c2c95fe8c4",
+      "sourceSha256": "3d919ae72af16c5cc6846ec87a4326a9f125e493c59d3628429d35c2c95fe8c4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/GBKp-EUC-H-CElrnV5g.bcmap",
+      "bytes": 14686,
+      "sha256": "d15ebd8e81fb4fe8a244f1b1e877922e03500ac69eddf5001093e502430451d2",
+      "sourceSha256": "d15ebd8e81fb4fe8a244f1b1e877922e03500ac69eddf5001093e502430451d2",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/GBT-EUC-H-BTsQIL1M.bcmap",
+      "bytes": 7290,
+      "sha256": "dc5f44e48a39f3367ae28665027d8ab1d8cedb5a9dcc5068a900acd6709f60f9",
+      "sourceSha256": "dc5f44e48a39f3367ae28665027d8ab1d8cedb5a9dcc5068a900acd6709f60f9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/GBT-H-DL9h-WkS.bcmap",
+      "bytes": 7269,
+      "sha256": "8afda745a505763f3ff54c8126eeb48ef376ea9ed07d9f42ff9a22c5c547ec57",
+      "sourceSha256": "8afda745a505763f3ff54c8126eeb48ef376ea9ed07d9f42ff9a22c5c547ec57",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/GBTpc-EUC-H-DnIh5WJ3.bcmap",
+      "bytes": 7298,
+      "sha256": "7b23e2f7bfdb6c918f567b7324bf858f398bd8cd5f268d74ece19a3c91bf4f32",
+      "sourceSha256": "7b23e2f7bfdb6c918f567b7324bf858f398bd8cd5f268d74ece19a3c91bf4f32",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/HKscs-B5-H-CXbBbq6g.bcmap",
+      "bytes": 4437,
+      "sha256": "08599378f41d96b40537adef6e6edcc4a787bc63f5accf47c026df4905a13914",
+      "sourceSha256": "08599378f41d96b40537adef6e6edcc4a787bc63f5accf47c026df4905a13914",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/KSC-Johab-H-CGtV3MPT.bcmap",
+      "bytes": 16791,
+      "sha256": "939993d213f68db763bf156217c217ae23af082b91a0eacecf3d11eb4ff8ef8c",
+      "sourceSha256": "939993d213f68db763bf156217c217ae23af082b91a0eacecf3d11eb4ff8ef8c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/LiberationSans-Bold-BPt4bU5Z.ttf",
+      "bytes": 137052,
+      "sha256": "361c61b82d575c5c35fd9157fda8b0194bcfcd0d88ea8521a4fb5dd53d33dddc",
+      "sourceSha256": "361c61b82d575c5c35fd9157fda8b0194bcfcd0d88ea8521a4fb5dd53d33dddc",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/LiberationSans-BoldItalic-Bj53-jFw.ttf",
+      "bytes": 135124,
+      "sha256": "a224075ac17495ad0a3af3bc0a419ac0704a8b3fd1095456201fb9b095fc281d",
+      "sourceSha256": "a224075ac17495ad0a3af3bc0a419ac0704a8b3fd1095456201fb9b095fc281d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/LiberationSans-Italic-5QhGB3P9.ttf",
+      "bytes": 162036,
+      "sha256": "832b4406dbef23628800d3aaad21048534ac84d7e3ad955be83b8172ed8ef512",
+      "sourceSha256": "832b4406dbef23628800d3aaad21048534ac84d7e3ad955be83b8172ed8ef512",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/LiberationSans-Regular-cbskN6YR.ttf",
+      "bytes": 139512,
+      "sha256": "f8ace1f892b2bd9dc1792ba7f097fa7588f84fed48321480e04de5390828221f",
+      "sourceSha256": "f8ace1f892b2bd9dc1792ba7f097fa7588f84fed48321480e04de5390828221f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniCNS-UCS2-H-DWzv8UhH.bcmap",
+      "bytes": 48280,
+      "sha256": "779428116752f34e2490a1941d24e4634c71e3c22d053b811d2090ae2fb3c704",
+      "sourceSha256": "779428116752f34e2490a1941d24e4634c71e3c22d053b811d2090ae2fb3c704",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniCNS-UTF16-H-Bw0JKgCq.bcmap",
+      "bytes": 50419,
+      "sha256": "32ff139b3c7b91d6ad25f994701f3ce7b242906022c418fd73e6493fc228bfe5",
+      "sourceSha256": "32ff139b3c7b91d6ad25f994701f3ce7b242906022c418fd73e6493fc228bfe5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniCNS-UTF32-H-IE_GrH2i.bcmap",
+      "bytes": 52679,
+      "sha256": "bf26eb67fe19ee5ba915799e80ca72408400aa8342fdf6a244a4f44de8f97336",
+      "sourceSha256": "bf26eb67fe19ee5ba915799e80ca72408400aa8342fdf6a244a4f44de8f97336",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniCNS-UTF8-H-BbLcFh6Q.bcmap",
+      "bytes": 53629,
+      "sha256": "2f2a742bcd1a84a148a4a518b9eed51a8f9c6ca5ed3bc5e2e41fff97de5dc2d8",
+      "sourceSha256": "2f2a742bcd1a84a148a4a518b9eed51a8f9c6ca5ed3bc5e2e41fff97de5dc2d8",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniGB-UCS2-H-D7xzRvZN.bcmap",
+      "bytes": 43366,
+      "sha256": "9201569b402e81ad8860650bd86350c4fa28e5dd5971f05fcacaf40f51de18ed",
+      "sourceSha256": "9201569b402e81ad8860650bd86350c4fa28e5dd5971f05fcacaf40f51de18ed",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniGB-UTF16-H-DKjbEwc0.bcmap",
+      "bytes": 44086,
+      "sha256": "386fd39581245c034da016a92d23f3df1117d169f996100050b264fc09a84e35",
+      "sourceSha256": "386fd39581245c034da016a92d23f3df1117d169f996100050b264fc09a84e35",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniGB-UTF32-H-Behfouj5.bcmap",
+      "bytes": 45738,
+      "sha256": "f48a145dc4e3ed1dca1dde7111716a72306a2a4191ab05c6bae3a5c3a961cd2f",
+      "sourceSha256": "f48a145dc4e3ed1dca1dde7111716a72306a2a4191ab05c6bae3a5c3a961cd2f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniGB-UTF8-H-EROft1ro.bcmap",
+      "bytes": 46837,
+      "sha256": "f217b439c80ee5fa1bc2cf6d1defcc319f8d84483d166a00ee199e05a68588df",
+      "sourceSha256": "f217b439c80ee5fa1bc2cf6d1defcc319f8d84483d166a00ee199e05a68588df",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniJIS-UCS2-H-2DbZ0MaQ.bcmap",
+      "bytes": 25439,
+      "sha256": "ad2352f40870880fbf7f8ee5abadff743fbd025fbf9830b8ada472d1c5e4da0b",
+      "sourceSha256": "ad2352f40870880fbf7f8ee5abadff743fbd025fbf9830b8ada472d1c5e4da0b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniJIS-UTF16-H-BlDDPdCK.bcmap",
+      "bytes": 39443,
+      "sha256": "f6a89c5688978548c83fcee990e205bc63c74274d5c69b49032a3bd4c49a05ee",
+      "sourceSha256": "f6a89c5688978548c83fcee990e205bc63c74274d5c69b49032a3bd4c49a05ee",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniJIS-UTF32-H-BIQPWkjv.bcmap",
+      "bytes": 40539,
+      "sha256": "96195950ce0fe24443d8eb426fa6b88534ec421d7bef9046f0b2362809cfba73",
+      "sourceSha256": "96195950ce0fe24443d8eb426fa6b88534ec421d7bef9046f0b2362809cfba73",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniJIS-UTF8-H-CGusholx.bcmap",
+      "bytes": 41695,
+      "sha256": "798fb0bf06ab0788d1f6a91c2db7de581612eef03c628f10e8f7ecd8f70ab448",
+      "sourceSha256": "798fb0bf06ab0788d1f6a91c2db7de581612eef03c628f10e8f7ecd8f70ab448",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniJIS2004-UTF16-H-KXixH-HI.bcmap",
+      "bytes": 39534,
+      "sha256": "710a32d7cb43fd6bd9dbf30da5971f8c941590f74441e208d852c2be0e74cc97",
+      "sourceSha256": "710a32d7cb43fd6bd9dbf30da5971f8c941590f74441e208d852c2be0e74cc97",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniJIS2004-UTF32-H-CXrD-9YE.bcmap",
+      "bytes": 40630,
+      "sha256": "8d2658e18741af7937d586a57c89729a6fec0d86121197c1f8518aa58b29cdfb",
+      "sourceSha256": "8d2658e18741af7937d586a57c89729a6fec0d86121197c1f8518aa58b29cdfb",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniJIS2004-UTF8-H-BkOctZjn.bcmap",
+      "bytes": 41779,
+      "sha256": "691c614ce432b3e62486efb54e5c84c6da5afe9b51b21253bde4758feb484183",
+      "sourceSha256": "691c614ce432b3e62486efb54e5c84c6da5afe9b51b21253bde4758feb484183",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniJISX0213-UTF32-H-BavAhZjb.bcmap",
+      "bytes": 40517,
+      "sha256": "692044e1fb33445668632bc9fe7386805c624864be1ddeb29d65bb0c99fc630c",
+      "sourceSha256": "692044e1fb33445668632bc9fe7386805c624864be1ddeb29d65bb0c99fc630c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniJISX02132004-UTF32-H-DAH-AgUq.bcmap",
+      "bytes": 40608,
+      "sha256": "f80ea5a989be30ccda5a8804baef6d3b4b044d2b339bf8b31c671b2466171cf6",
+      "sourceSha256": "f80ea5a989be30ccda5a8804baef6d3b4b044d2b339bf8b31c671b2466171cf6",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniKS-UCS2-H-YeUc7k1L.bcmap",
+      "bytes": 25783,
+      "sha256": "a1081396ab4adb6f4a5b6c15f896963c244c1c9bcb65ce5616d06096a1b9811c",
+      "sourceSha256": "a1081396ab4adb6f4a5b6c15f896963c244c1c9bcb65ce5616d06096a1b9811c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniKS-UTF16-H-B0dvB-Td.bcmap",
+      "bytes": 26327,
+      "sha256": "42d35b396286499dfae1737a07adb3a64500df37b426580bfb1d3ea872938519",
+      "sourceSha256": "42d35b396286499dfae1737a07adb3a64500df37b426580bfb1d3ea872938519",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniKS-UTF32-H-olR_LtmR.bcmap",
+      "bytes": 26451,
+      "sha256": "3a01ec51ed1b828101351e337ffb8250abe11880032e5210f881170fed2588de",
+      "sourceSha256": "3a01ec51ed1b828101351e337ffb8250abe11880032e5210f881170fed2588de",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/UniKS-UTF8-H-CbpebD-y.bcmap",
+      "bytes": 27790,
+      "sha256": "3fac9c65145f72d7d42157a3b9c5ed6904632184e6a0888f2b828699afd2002f",
+      "sourceSha256": "3fac9c65145f72d7d42157a3b9c5ed6904632184e6a0888f2b828699afd2002f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/aihubmix-D0U6m6LU.png",
+      "bytes": 30257,
+      "sha256": "c697a32ca483c5ed044c3fe65388c87d565293a2c8d703ab798d1bd4a428536f",
+      "sourceSha256": "c697a32ca483c5ed044c3fe65388c87d565293a2c8d703ab798d1bd4a428536f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/aihubmix-transparent-HoPVv22b.png",
+      "bytes": 8132,
+      "sha256": "01460e767d8803dcc7c1e919cfcb7260f2820bb6a3f087abba1d7bb061459b0c",
+      "sourceSha256": "01460e767d8803dcc7c1e919cfcb7260f2820bb6a3f087abba1d7bb061459b0c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/anthropic-hp89qtrg.png",
+      "bytes": 4298,
+      "sha256": "52e8c246fcf6cfdfff8147d4ec54644e639bebf113472eb063371cea1313a334",
+      "sourceSha256": "52e8c246fcf6cfdfff8147d4ec54644e639bebf113472eb063371cea1313a334",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/baidu-cloud-transparent-Wjv2HSn0.png",
+      "bytes": 4606,
+      "sha256": "fccefd0eea287f69eb6d26a1051ae748dfed975e31028cc1220de62f983381d0",
+      "sourceSha256": "fccefd0eea287f69eb6d26a1051ae748dfed975e31028cc1220de62f983381d0",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/brand-logo-DFJpb1GX.png",
+      "bytes": 6464,
+      "sha256": "a7ebefaceecbfc3f3353cbd5c1244654a44d2f7031f715e0b02a19804cb594a7",
+      "sourceSha256": "a7ebefaceecbfc3f3353cbd5c1244654a44d2f7031f715e0b02a19804cb594a7",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/brand-logo-dark-BLKnMPm0.png",
+      "bytes": 6464,
+      "sha256": "a7ebefaceecbfc3f3353cbd5c1244654a44d2f7031f715e0b02a19804cb594a7",
+      "sourceSha256": "a7ebefaceecbfc3f3353cbd5c1244654a44d2f7031f715e0b02a19804cb594a7",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/burncloud-Dv3aLUVa.png",
+      "bytes": 11734,
+      "sha256": "0982b6fd60ea8e3f0e8f28bc1c2dd8ab6d2c7e2a18a714a034d33ad8a7ab3ea9",
+      "sourceSha256": "0982b6fd60ea8e3f0e8f28bc1c2dd8ab6d2c7e2a18a714a034d33ad8a7ab3ea9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/burncloud-transparent-BdgdRWc7.png",
+      "bytes": 8512,
+      "sha256": "975747456cd75747a03b18dbb430155c9025733aac4d332ef307d9c600fb64a8",
+      "sourceSha256": "975747456cd75747a03b18dbb430155c9025733aac4d332ef307d9c600fb64a8",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/canvas.css",
+      "bytes": 1698507,
+      "sha256": "e3b9f38058e019127d42e4bce2ce5aa98e37ac6876c2b5553b5da7af0a994d99",
+      "sourceSha256": "e3b9f38058e019127d42e4bce2ce5aa98e37ac6876c2b5553b5da7af0a994d99",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/canvas.js",
+      "bytes": 36837111,
+      "sha256": "2d62f208e766d770c0c246baa099502eb31d97cca15c2bd3996bf896844dff4f",
+      "sourceSha256": "9d6f3891e46cd7f861635ed9e1ca9a6a71b820eec7ea2eb778a97ba5efca2a51",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/cerebras-CMYn4Ibf.webp",
+      "bytes": 37604,
+      "sha256": "bba7b3ef07f7d30a91afc438b9028a141baa4874e6ea0231462409a422fa6377",
+      "sourceSha256": "bba7b3ef07f7d30a91afc438b9028a141baa4874e6ea0231462409a422fa6377",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/cerebras-transparent-B8iFxrHo.png",
+      "bytes": 9745,
+      "sha256": "542697161c2c7126f23f5897235a9948a8bf395f76706b1864cc84273f9a3273",
+      "sourceSha256": "542697161c2c7126f23f5897235a9948a8bf395f76706b1864cc84273f9a3273",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/cherryin-BIxUyRnC.png",
+      "bytes": 7754,
+      "sha256": "c103a8c3e93c3d4524f015769fdc7a8c56b5ada2c7e39e1c2469f47074f3e737",
+      "sourceSha256": "c103a8c3e93c3d4524f015769fdc7a8c56b5ada2c7e39e1c2469f47074f3e737",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/comfyui-CCz9u-7U.png",
+      "bytes": 9944,
+      "sha256": "1b83db9df247a64ecc5f68103eba1ac0d5053b76e185d5932be5bb97158d7cfb",
+      "sourceSha256": "1b83db9df247a64ecc5f68103eba1ac0d5053b76e185d5932be5bb97158d7cfb",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/cursor-editorTextHighlight-kG3uUOwL.svg",
+      "bytes": 5402,
+      "sha256": "c6252b0edcb68dac87557a027180fcbdbd93466841aa34792530f7cce54cec5d",
+      "sourceSha256": "c6252b0edcb68dac87557a027180fcbdbd93466841aa34792530f7cce54cec5d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/dashscope-B5l6zvuZ.png",
+      "bytes": 12905,
+      "sha256": "231cd9ca6ad58113074467eb2a9f31504eea6284d39c93a0861bf53b26b9a3fe",
+      "sourceSha256": "231cd9ca6ad58113074467eb2a9f31504eea6284d39c93a0861bf53b26b9a3fe",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/dashscope-transparent-BoIZoHgT.png",
+      "bytes": 5864,
+      "sha256": "dc20c132aeb2c4ad407c9249628f6cd26b354dd7196be6ee8577dbf65a5782c4",
+      "sourceSha256": "dc20c132aeb2c4ad407c9249628f6cd26b354dd7196be6ee8577dbf65a5782c4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/deepseek-BfIKgrKz.png",
+      "bytes": 7267,
+      "sha256": "ddf6a24bef50748b3becccbbe753b02095fdf86b709a91c0c6840f1879155a09",
+      "sourceSha256": "ddf6a24bef50748b3becccbbe753b02095fdf86b709a91c0c6840f1879155a09",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/deepseek-color-XniBTJPh.webp",
+      "bytes": 20426,
+      "sha256": "d45637971092c5f9ddf11c717dc0516f9057df3038264281f819e64fe720c207",
+      "sourceSha256": "d45637971092c5f9ddf11c717dc0516f9057df3038264281f819e64fe720c207",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/deepseek-transparent-DBEvtqqy.png",
+      "bytes": 6723,
+      "sha256": "8e0fd5830630f21d38bd57a277008149c3d73c77f3c41afe6cd102239b3ee2e7",
+      "sourceSha256": "8e0fd5830630f21d38bd57a277008149c3d73c77f3c41afe6cd102239b3ee2e7",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/depth-video-engine-D_SswNZ9.js",
+      "bytes": 403544,
+      "sha256": "daa502b48c61f49b704423ce6de231affd1ddf79213a0a3b39577933ab9c27de",
+      "sourceSha256": "daa502b48c61f49b704423ce6de231affd1ddf79213a0a3b39577933ab9c27de",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/dmxapi-DEJq_RKL.png",
+      "bytes": 9284,
+      "sha256": "0587ff44a83fad2f350b9cda2ffb55032659c6985b1bb0e33908e2b208ba752a",
+      "sourceSha256": "0587ff44a83fad2f350b9cda2ffb55032659c6985b1bb0e33908e2b208ba752a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/dmxapi-transparent-CzwcFpbK.png",
+      "bytes": 9597,
+      "sha256": "32132a307cad98d7f93b0384de87411f087bb34c148c932dcd5eea92101cbec3",
+      "sourceSha256": "32132a307cad98d7f93b0384de87411f087bb34c148c932dcd5eea92101cbec3",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/doubao-color-BfZ9o9VO.webp",
+      "bytes": 19890,
+      "sha256": "03fe341594865b55fe7ae0f41aa8a70260d09c563481d8db94e3646a6b0760ba",
+      "sourceSha256": "03fe341594865b55fe7ae0f41aa8a70260d09c563481d8db94e3646a6b0760ba",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/doubao-la_PI8m-.png",
+      "bytes": 4120,
+      "sha256": "f9789c3d449f2a0a5a2e8edcfb0c2b10b87781818c8a4a84c3bd9b0da6a59970",
+      "sourceSha256": "f9789c3d449f2a0a5a2e8edcfb0c2b10b87781818c8a4a84c3bd9b0da6a59970",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/doubao-transparent-CPF5GdO9.png",
+      "bytes": 6874,
+      "sha256": "28b3dfa6b0af09c34efbaf895536958916fc380d6a0a22f763b4f0d17a16a4e8",
+      "sourceSha256": "28b3dfa6b0af09c34efbaf895536958916fc380d6a0a22f763b4f0d17a16a4e8",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/dualAlpha.worker-Bqzy6EuX.js",
+      "bytes": 4099,
+      "sha256": "3125fb63abb4dfeeb05a3b9cc755992a4973f81d3d9949843c8d74eeded82491",
+      "sourceSha256": "3125fb63abb4dfeeb05a3b9cc755992a4973f81d3d9949843c8d74eeded82491",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/fireworks-2wG1MQGi.png",
+      "bytes": 12645,
+      "sha256": "8b56f8e26ad4c052fedbb6b08f20d0d5b81967584a0b2a78d32d3dff52bdf3f3",
+      "sourceSha256": "8b56f8e26ad4c052fedbb6b08f20d0d5b81967584a0b2a78d32d3dff52bdf3f3",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/flux bai-CYYe7fkT.webp",
+      "bytes": 8146,
+      "sha256": "a620261bdb0d39bcc2ab8b025d36c569c54507855759c622feb8f4e981bbaabc",
+      "sourceSha256": "a620261bdb0d39bcc2ab8b025d36c569c54507855759c622feb8f4e981bbaabc",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/flux-CzJA5PDw.webp",
+      "bytes": 8072,
+      "sha256": "033e330f0742c1dc5eebe8952479ef1b7528847d1a521861336616ddeaf42cfd",
+      "sourceSha256": "033e330f0742c1dc5eebe8952479ef1b7528847d1a521861336616ddeaf42cfd",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/gemini-C4MGSIHw.png",
+      "bytes": 7403,
+      "sha256": "cade1693f2f129f925319baeb93f62499bc36e8a2b8fa5f4a7069f4a8a99971c",
+      "sourceSha256": "cade1693f2f129f925319baeb93f62499bc36e8a2b8fa5f4a7069f4a8a99971c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/gemini-color-BRjDr-0b.webp",
+      "bytes": 15722,
+      "sha256": "64e92fd1aae85ed6c80e70ce54ceb931276c1e0112299a40d340e88ae12c3554",
+      "sourceSha256": "64e92fd1aae85ed6c80e70ce54ceb931276c1e0112299a40d340e88ae12c3554",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/gemini-transparent-C3QVY56c.png",
+      "bytes": 4850,
+      "sha256": "77006e9ef5e66e09287040a00e7b03bd28153c41f47b452de646755ff5c62e9f",
+      "sourceSha256": "77006e9ef5e66e09287040a00e7b03bd28153c41f47b452de646755ff5c62e9f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/github-C6DM68zD.png",
+      "bytes": 11159,
+      "sha256": "6a328796c3295d1b4afe62cdfa4f7e81b63244a10c929b4db511a0659757f6a7",
+      "sourceSha256": "6a328796c3295d1b4afe62cdfa4f7e81b63244a10c929b4db511a0659757f6a7",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/github-transparent-C6W0rgXx.png",
+      "bytes": 6822,
+      "sha256": "d9c77a0f6d76c8209fc12485a16dee266addc96ab82d64c4a7aa1304af6035a9",
+      "sourceSha256": "d9c77a0f6d76c8209fc12485a16dee266addc96ab82d64c4a7aa1304af6035a9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/grok bai-CiCMAJ0q.webp",
+      "bytes": 10538,
+      "sha256": "79f877d10c0b74baa2329d84d666336ecedd5138d7f5deed86eac101a466aa1d",
+      "sourceSha256": "79f877d10c0b74baa2329d84d666336ecedd5138d7f5deed86eac101a466aa1d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/grok-DEnnqgaa.webp",
+      "bytes": 10334,
+      "sha256": "e7d18cf305179f3d6caa648e855cc2b52eee56c54518724b79253167b5bcf353",
+      "sourceSha256": "e7d18cf305179f3d6caa648e855cc2b52eee56c54518724b79253167b5bcf353",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/grok-transparent-BtWQ8AyA.png",
+      "bytes": 6883,
+      "sha256": "f10ec0b2322f9d65a973d3d48fcdc41270d8b123a5d36e2826dabf9dcefb0762",
+      "sourceSha256": "f10ec0b2322f9d65a973d3d48fcdc41270d8b123a5d36e2826dabf9dcefb0762",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/groq-DxjL3oyr.png",
+      "bytes": 5587,
+      "sha256": "c3e8df668d436a9f828d334b2a270f9ce7a7e252caa4c16b29c1796ff3aff115",
+      "sourceSha256": "c3e8df668d436a9f828d334b2a270f9ce7a7e252caa4c16b29c1796ff3aff115",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/groq-transparent-DvCWuOtk.png",
+      "bytes": 4402,
+      "sha256": "bb018de642bd10aa7b7a64d90fb76b26da2b264627aa1278f9306c034f98c898",
+      "sourceSha256": "bb018de642bd10aa7b7a64d90fb76b26da2b264627aa1278f9306c034f98c898",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/grsai-Djvu-ay6.png",
+      "bytes": 166292,
+      "sha256": "42ae7ec84eed3548b2e37f633a74d4c8907c67683eac31362edea5c7891e6237",
+      "sourceSha256": "42ae7ec84eed3548b2e37f633a74d4c8907c67683eac31362edea5c7891e6237",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/huggingface-C_i5qDcj.webp",
+      "bytes": 27358,
+      "sha256": "288a7148a954de46d824f65e28afacd126ff8a387b341e65762d8cd79976a368",
+      "sourceSha256": "288a7148a954de46d824f65e28afacd126ff8a387b341e65762d8cd79976a368",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/huggingface-transparent-D1yRfyT9.png",
+      "bytes": 11781,
+      "sha256": "862b5c465133aca86118908b5115ead4ae4150de770f8ebeb575be34bc9e8922",
+      "sourceSha256": "862b5c465133aca86118908b5115ead4ae4150de770f8ebeb575be34bc9e8922",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/hunyuan-el6x823I.png",
+      "bytes": 11329,
+      "sha256": "5609f7ef2a3219d4ed67a1fec0abd51f433d68073f36747448d507d6323621de",
+      "sourceSha256": "5609f7ef2a3219d4ed67a1fec0abd51f433d68073f36747448d507d6323621de",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/hunyuan-transparent-pJ0iDSb8.png",
+      "bytes": 10793,
+      "sha256": "c84ce6942f25359146c947f3bec36c593ea112caaddfed71b1a06c6c79033182",
+      "sourceSha256": "c84ce6942f25359146c947f3bec36c593ea112caaddfed71b1a06c6c79033182",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/hyperbolic-DbK1JYGQ.png",
+      "bytes": 7029,
+      "sha256": "35ed5bad651c8f692e952ebb12b5e82b2a16f757fc34fbdf312f51cde539d783",
+      "sourceSha256": "35ed5bad651c8f692e952ebb12b5e82b2a16f757fc34fbdf312f51cde539d783",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/hyperbolic-transparent-BkxWkJGJ.png",
+      "bytes": 7814,
+      "sha256": "cffdd96f107b42a108ec01375ad60f075dafa218f0fd14caeadf65de6f3675be",
+      "sourceSha256": "cffdd96f107b42a108ec01375ad60f075dafa218f0fd14caeadf65de6f3675be",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/jimeng-color-CtBciSlW.webp",
+      "bytes": 20274,
+      "sha256": "e78702bfb200c8109ef60313ea50b2a8273c7e9265f5e4241e6a7907663f7f63",
+      "sourceSha256": "e78702bfb200c8109ef60313ea50b2a8273c7e9265f5e4241e6a7907663f7f63",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/jimeng-transparent-CUj8SDSO.png",
+      "bytes": 4918,
+      "sha256": "334182b8074ac424452933b13b1a0aa4d430787dc76990d2ea218806fc8cfb35",
+      "sourceSha256": "334182b8074ac424452933b13b1a0aa4d430787dc76990d2ea218806fc8cfb35",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/kling-color-O6Fl0YZh.webp",
+      "bytes": 28800,
+      "sha256": "2ac4a3bc6e6da68c734a3e4dd9c025fe04973cfbb7276e8763a9031139299726",
+      "sourceSha256": "2ac4a3bc6e6da68c734a3e4dd9c025fe04973cfbb7276e8763a9031139299726",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/lanyun-B8brKWPb.png",
+      "bytes": 16745,
+      "sha256": "749a2baa10cc49cdee11e982569997351c5ad8ae0d003384f6c397aba18d8281",
+      "sourceSha256": "749a2baa10cc49cdee11e982569997351c5ad8ae0d003384f6c397aba18d8281",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/lmstudio-BKXYpFdb.png",
+      "bytes": 13508,
+      "sha256": "d0ba79e028921a272a9f9e8a42ecfae9ca402442ae1fb382a89291f664da607c",
+      "sourceSha256": "d0ba79e028921a272a9f9e8a42ecfae9ca402442ae1fb382a89291f664da607c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/lmstudio-transparent-B0Xc0F1h.png",
+      "bytes": 4115,
+      "sha256": "48e2c912ef1b0628ca9d2def113af0acd6e12b09a8510ebab4b08595c6a4b4c0",
+      "sourceSha256": "48e2c912ef1b0628ca9d2def113af0acd6e12b09a8510ebab4b08595c6a4b4c0",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/longcat-transparent-DeEtHOnl.png",
+      "bytes": 5800,
+      "sha256": "b506f1eb31045e4351870a0fc899c600b5f660218803e703216f73087db5bca6",
+      "sourceSha256": "b506f1eb31045e4351870a0fc899c600b5f660218803e703216f73087db5bca6",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/meta-CtU2Cz1W.svg",
+      "bytes": 6080,
+      "sha256": "32cc3a6d0a96ce9055092c5ebe02fef18a77a8dd91b4890e6f69df40376d0221",
+      "sourceSha256": "32cc3a6d0a96ce9055092c5ebe02fef18a77a8dd91b4890e6f69df40376d0221",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/metaso-BgxKxPej.jpg",
+      "bytes": 27474,
+      "sha256": "83712fbc27a397502e4c4094699e48c809c14db7f4f8e45d37066118fac90c59",
+      "sourceSha256": "83712fbc27a397502e4c4094699e48c809c14db7f4f8e45d37066118fac90c59",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/metaso-Ckt8-6-s.png",
+      "bytes": 46407,
+      "sha256": "b05f93bc99ae0b9947cc7d360dec2b0679fcb24b23419bed84516e046043eaf9",
+      "sourceSha256": "b05f93bc99ae0b9947cc7d360dec2b0679fcb24b23419bed84516e046043eaf9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/midjourney bai-4Fw3hs7F.webp",
+      "bytes": 15956,
+      "sha256": "c4485fb4e9f22557ad462fdb35a294d2b30f0f1471942e9338b8d08e3f46666e",
+      "sourceSha256": "c4485fb4e9f22557ad462fdb35a294d2b30f0f1471942e9338b8d08e3f46666e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/midjourney-BOG0L-7m.webp",
+      "bytes": 15882,
+      "sha256": "63bd87f25a2d3c19520b6a7e5c42a61cabdc7e3050bf169644cd66f37428072b",
+      "sourceSha256": "63bd87f25a2d3c19520b6a7e5c42a61cabdc7e3050bf169644cd66f37428072b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/minimax-B0Eo-1V9.png",
+      "bytes": 5217,
+      "sha256": "8784d915b61f88db9ad0552f14584c31f679ee7408ca785eddc76170dbc32818",
+      "sourceSha256": "8784d915b61f88db9ad0552f14584c31f679ee7408ca785eddc76170dbc32818",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/minimax-color-Dx2mFylD.webp",
+      "bytes": 13020,
+      "sha256": "eafa03393df0ec2e4ab09dd75dc0c4f6477030d2f0fa660cbaa6d87192163e25",
+      "sourceSha256": "eafa03393df0ec2e4ab09dd75dc0c4f6477030d2f0fa660cbaa6d87192163e25",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/minimax-transparent-D4SISBHw.png",
+      "bytes": 5478,
+      "sha256": "9b3a27e9154f062c93dee964c6c9b71965a9cb4e98e51431e6f8425e4ba3696e",
+      "sourceSha256": "9b3a27e9154f062c93dee964c6c9b71965a9cb4e98e51431e6f8425e4ba3696e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/modelscope-CJyewHiF.png",
+      "bytes": 30502,
+      "sha256": "8a0c4a68974c3cd92bb71ce3006d1ba1c55e1d9263b4cf067f804116a62f8397",
+      "sourceSha256": "8a0c4a68974c3cd92bb71ce3006d1ba1c55e1d9263b4cf067f804116a62f8397",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/moonshot baise-CDuFHouK.webp",
+      "bytes": 11172,
+      "sha256": "f80e4d7cf9f7abd789d4a65e4110cc98e3f01d14b2e628a666a2a59a474133f5",
+      "sourceSha256": "f80e4d7cf9f7abd789d4a65e4110cc98e3f01d14b2e628a666a2a59a474133f5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/moonshot-Cy56VaSZ.webp",
+      "bytes": 11248,
+      "sha256": "7403676270e077f15c3ea3d17a16fedf3ada5b6abd007d2037c2bdbd62a04ff5",
+      "sourceSha256": "7403676270e077f15c3ea3d17a16fedf3ada5b6abd007d2037c2bdbd62a04ff5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/moonshot-DRX5773U.webp",
+      "bytes": 28184,
+      "sha256": "05e6224597e98a83e80eba369bff153198b04d447b4cf31c3637ca6536f2994e",
+      "sourceSha256": "05e6224597e98a83e80eba369bff153198b04d447b4cf31c3637ca6536f2994e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/moonshot-transparent-8vfJ84GR.png",
+      "bytes": 6002,
+      "sha256": "d578871fe5b2c3bba76ce75d9ebe7e6b614961e0ec893574dbcbd796c7c67287",
+      "sourceSha256": "d578871fe5b2c3bba76ce75d9ebe7e6b614961e0ec893574dbcbd796c7c67287",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/new-api-9xdaY7q5.png",
+      "bytes": 10512,
+      "sha256": "352a16065ed23bb9c13c5512e0c4bb487f9a6b61cbfcdaae170d603ac751940b",
+      "sourceSha256": "352a16065ed23bb9c13c5512e0c4bb487f9a6b61cbfcdaae170d603ac751940b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/new-api-transparent-DWcrp7T6.png",
+      "bytes": 7615,
+      "sha256": "85038077108a16a0acc260a3b165c72e4d38bc9d78c7e561aabb12a9bad089cf",
+      "sourceSha256": "85038077108a16a0acc260a3b165c72e4d38bc9d78c7e561aabb12a9bad089cf",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/nvidia-oSS9qnh1.png",
+      "bytes": 10836,
+      "sha256": "d35cb0144f0a105356e1a140cb138aaca93d9c1624f509690e74c39ae5559c7b",
+      "sourceSha256": "d35cb0144f0a105356e1a140cb138aaca93d9c1624f509690e74c39ae5559c7b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/nvidia-transparent-D4wI7Hgj.png",
+      "bytes": 6719,
+      "sha256": "65da318b3f3dadd1e42fa4dccd5f76d3faf1ba8ad9211aaff26b7754c0a05060",
+      "sourceSha256": "65da318b3f3dadd1e42fa4dccd5f76d3faf1ba8ad9211aaff26b7754c0a05060",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ocoolai-BqMN4HQx.png",
+      "bytes": 5865,
+      "sha256": "cd957d1da22da1cd1e4f7c9c6ea0faebf109264f8455c6b86d55062e4af23328",
+      "sourceSha256": "cd957d1da22da1cd1e4f7c9c6ea0faebf109264f8455c6b86d55062e4af23328",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ocoolai-transparent-CUJotdYP.svg",
+      "bytes": 15491,
+      "sha256": "c7a9cd5c75fe7c3578f5416f94240908c869a6f7394f38c1216b73119ca6e293",
+      "sourceSha256": "c7a9cd5c75fe7c3578f5416f94240908c869a6f7394f38c1216b73119ca6e293",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ollama-BiKnEc5r.png",
+      "bytes": 9995,
+      "sha256": "8dc9dcd5eb031af51df7cb7a183eab395e4d88b3f85dd17f25c31a311a9aee7f",
+      "sourceSha256": "8dc9dcd5eb031af51df7cb7a183eab395e4d88b3f85dd17f25c31a311a9aee7f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ollama-transparent-CEPfkvcY.png",
+      "bytes": 8746,
+      "sha256": "2818613ff0dde6370819dcd6206316710ff01ee7821063cec55e1608b3a60296",
+      "sourceSha256": "2818613ff0dde6370819dcd6206316710ff01ee7821063cec55e1608b3a60296",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/openai bai-C9wdsUvK.webp",
+      "bytes": 15756,
+      "sha256": "e9ad319ea24bdde0474f8ccdd42d3ecc011b592aa03c948c9678fbceb1283494",
+      "sourceSha256": "e9ad319ea24bdde0474f8ccdd42d3ecc011b592aa03c948c9678fbceb1283494",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/openai--2_yMGcs.png",
+      "bytes": 13451,
+      "sha256": "9bf729cf67e057e764af4536d21912c686654e9c9f314cdf3145c0d954bac418",
+      "sourceSha256": "9bf729cf67e057e764af4536d21912c686654e9c9f314cdf3145c0d954bac418",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/openai-DM5htlBi.webp",
+      "bytes": 15628,
+      "sha256": "b417d7f18e5a2baff62c4a25b983c2426a413a1c1d42a3f7d064f20fd96e0648",
+      "sourceSha256": "b417d7f18e5a2baff62c4a25b983c2426a413a1c1d42a3f7d064f20fd96e0648",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/openai-transparent-p3my7i1K.png",
+      "bytes": 11297,
+      "sha256": "8a33312f6bb17c1edddf8f9d7fbac09ce1d1d697d6601f37227afa879e94c52e",
+      "sourceSha256": "8a33312f6bb17c1edddf8f9d7fbac09ce1d1d697d6601f37227afa879e94c52e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/openrouter-CT0jBAsT.png",
+      "bytes": 5126,
+      "sha256": "6a1013ba2be58435cebbb9522c84da46ee8e7fab5253d2c329f32670ac813c40",
+      "sourceSha256": "6a1013ba2be58435cebbb9522c84da46ee8e7fab5253d2c329f32670ac813c40",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/openrouter-transparent-D3I8mcaL.png",
+      "bytes": 4130,
+      "sha256": "8baea3b5b20c253dc52c7d2b98b3fb6616190d845d02a500d85304e3b87c3adc",
+      "sourceSha256": "8baea3b5b20c253dc52c7d2b98b3fb6616190d845d02a500d85304e3b87c3adc",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ort-wasm-simd-threaded.jsep-C9FfgNCC.mjs",
+      "bytes": 53602,
+      "sha256": "b69c8812bf2d8356dd248fef0abb35e22d1f05f9c593ca34d4b942f35ea93592",
+      "sourceSha256": "b69c8812bf2d8356dd248fef0abb35e22d1f05f9c593ca34d4b942f35ea93592",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ort-wasm-simd-threaded.jsep-D5Jk56-t.wasm",
+      "bytes": 23914392,
+      "sha256": "0663b902fb3937883a34375926bdfe3e1c86cd4c99cbc04c06a7cdf46c78bdde",
+      "sourceSha256": "0663b902fb3937883a34375926bdfe3e1c86cd4c99cbc04c06a7cdf46c78bdde",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ort.bundle.min-OfoG_cy9.mjs",
+      "bytes": 399902,
+      "sha256": "355a5c80c7bfdf8737de2378d7c24539b019665423f2ac4e38e35ff766387f17",
+      "sourceSha256": "355a5c80c7bfdf8737de2378d7c24539b019665423f2ac4e38e35ff766387f17",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ort.webgpu.bundle.min-CEayb2S6.mjs",
+      "bytes": 399923,
+      "sha256": "74cf72f9a2b7befc115acca04ae3974735ebd30b802d11ac5097a59ad34ae526",
+      "sourceSha256": "74cf72f9a2b7befc115acca04ae3974735ebd30b802d11ac5097a59ad34ae526",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/pdf.worker.min-BmVo14Nb.mjs",
+      "bytes": 1317034,
+      "sha256": "a33cfe728c584fdba4fcc1fd54bcdc2f9f2f13889ddbb5b2bd1d0f8cbe49b84e",
+      "sourceSha256": "a33cfe728c584fdba4fcc1fd54bcdc2f9f2f13889ddbb5b2bd1d0f8cbe49b84e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/perplexity-BwIm93Ua.png",
+      "bytes": 6096,
+      "sha256": "b029cebd29ad8b700a14d8a8fd4a08b4901a46812dffba748b18a772f3fc5eaa",
+      "sourceSha256": "b029cebd29ad8b700a14d8a8fd4a08b4901a46812dffba748b18a772f3fc5eaa",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/perplexity-transparent-m7RO8dUh.png",
+      "bytes": 6685,
+      "sha256": "db356520e20e84af5e899023f880193f8d57c6204ea5af1bada1870f132beee4",
+      "sourceSha256": "db356520e20e84af5e899023f880193f8d57c6204ea5af1bada1870f132beee4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ph8-JO6U1vW7.png",
+      "bytes": 8340,
+      "sha256": "af980bb78cf2e830018867c8dc6eb36324c331e667058ea7f6fe2e5dcb008584",
+      "sourceSha256": "af980bb78cf2e830018867c8dc6eb36324c331e667058ea7f6fe2e5dcb008584",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/ppio-transparent-DtmgT7HZ.png",
+      "bytes": 7556,
+      "sha256": "7564aa41d297ac948b8f07b38e29b86b73ef3c575cfbed3c31ede5ae0d00373a",
+      "sourceSha256": "7564aa41d297ac948b8f07b38e29b86b73ef3c575cfbed3c31ede5ae0d00373a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/qwen-color-ig8k3JUL.webp",
+      "bytes": 19066,
+      "sha256": "90ee115e7544f58ac99022b2a95e45d92b3bbe33e96e666a08a9883eb119d1f4",
+      "sourceSha256": "90ee115e7544f58ac99022b2a95e45d92b3bbe33e96e666a08a9883eb119d1f4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/select-frame-DAfa60lA.ico",
+      "bytes": 4286,
+      "sha256": "a830871bdd860930b513dd99a1341f9f69b92a98acd3e0f4ec72bea08da240e9",
+      "sourceSha256": "a830871bdd860930b513dd99a1341f9f69b92a98acd3e0f4ec72bea08da240e9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/sessionHarnessWorker-BTF-khGk.js",
+      "bytes": 1569,
+      "sha256": "fef1387ea00a664aa75659f1e41728441f2e257225eb5e03f83593e0b7769536",
+      "sourceSha256": "fef1387ea00a664aa75659f1e41728441f2e257225eb5e03f83593e0b7769536",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/soonstudio-UX013Oqu.png",
+      "bytes": 17994,
+      "sha256": "b0e702f8c1e340f609a301fd8d2d1d70645dc9e9229f5b6539f5cc04165a2091",
+      "sourceSha256": "b0e702f8c1e340f609a301fd8d2d1d70645dc9e9229f5b6539f5cc04165a2091",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/soullens-DzBKmjGP.svg",
+      "bytes": 410473,
+      "sha256": "6fed139a32f6b097cd6f06551517770b3b64a178e7317ffe5397c59f5431733a",
+      "sourceSha256": "6fed139a32f6b097cd6f06551517770b3b64a178e7317ffe5397c59f5431733a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/stepfun-transparent-BWJJI5Ho.png",
+      "bytes": 4556,
+      "sha256": "4fabb84a7bb27454379f8f17d08983451afe578fde125fecfba1691878c1e748",
+      "sourceSha256": "4fabb84a7bb27454379f8f17d08983451afe578fde125fecfba1691878c1e748",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/suno baise--dMPbHiP.webp",
+      "bytes": 5138,
+      "sha256": "c28f0f78f4ab2668d74804eefc6a3e5fd433617fa1be0f07d2cd5b922d596043",
+      "sourceSha256": "c28f0f78f4ab2668d74804eefc6a3e5fd433617fa1be0f07d2cd5b922d596043",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/suno-Xv1k_XXC.webp",
+      "bytes": 4954,
+      "sha256": "e697146410a742c7d192828a4b4218f2267c5cdf092e720c965fba67bae657d2",
+      "sourceSha256": "e697146410a742c7d192828a4b4218f2267c5cdf092e720c965fba67bae657d2",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/tencent-cloud-ti-transparent-yv0-5aMF.png",
+      "bytes": 5948,
+      "sha256": "3abcd712adfc7436c0564819aea62055a2c1ecc9be60f90c52f0d44d894f865c",
+      "sourceSha256": "3abcd712adfc7436c0564819aea62055a2c1ecc9be60f90c52f0d44d894f865c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/together-0h26j0S1.png",
+      "bytes": 6380,
+      "sha256": "15927673ac140d8bdcb6535d0bf899dbc304999dab08a894bcb4048a50fa9f1b",
+      "sourceSha256": "15927673ac140d8bdcb6535d0bf899dbc304999dab08a894bcb4048a50fa9f1b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/together-transparent-CNlZvdT3.png",
+      "bytes": 6532,
+      "sha256": "7ee479297215ba1d7c7fd45f4d82cf4839caeb1b9f94b85d8cc8bc99b1d9cc6c",
+      "sourceSha256": "7ee479297215ba1d7c7fd45f4d82cf4839caeb1b9f94b85d8cc8bc99b1d9cc6c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/tokenflux-CvotEeez.png",
+      "bytes": 15114,
+      "sha256": "257d01b9a9ca3a244aa1b369492eae1898f77d9f95e1df90726b23c78d1f3bc5",
+      "sourceSha256": "257d01b9a9ca3a244aa1b369492eae1898f77d9f95e1df90726b23c78d1f3bc5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/vidu-color-DfcYl6hz.webp",
+      "bytes": 26920,
+      "sha256": "e7a65677e978e8781407d510fc60e6008f4eb4247b15596419482b4c05fb7fc6",
+      "sourceSha256": "e7a65677e978e8781407d510fc60e6008f4eb4247b15596419482b4c05fb7fc6",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/volcengine-ark-transparent-9kZWqf-q.png",
+      "bytes": 6780,
+      "sha256": "78ec24c7cfb1c19b297f79c415f4ba469fa786cc8ccdaa52673180d6bb2ff05a",
+      "sourceSha256": "78ec24c7cfb1c19b297f79c415f4ba469fa786cc8ccdaa52673180d6bb2ff05a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/voyageai-UINPkc3N.png",
+      "bytes": 14064,
+      "sha256": "2b225366eeb1754d4f74d0a56a6d8336862277ca3013c915042a750dfa041a0e",
+      "sourceSha256": "2b225366eeb1754d4f74d0a56a6d8336862277ca3013c915042a750dfa041a0e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/voyageai-transparent-WfYON6eV.png",
+      "bytes": 4840,
+      "sha256": "d1f95b2b7c718f4c3aea079dd55c1acd6e3f40018924031cc2c8795cf987be77",
+      "sourceSha256": "d1f95b2b7c718f4c3aea079dd55c1acd6e3f40018924031cc2c8795cf987be77",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/window-icon-BjcL9h3W.png",
+      "bytes": 6464,
+      "sha256": "a7ebefaceecbfc3f3353cbd5c1244654a44d2f7031f715e0b02a19804cb594a7",
+      "sourceSha256": "a7ebefaceecbfc3f3353cbd5c1244654a44d2f7031f715e0b02a19804cb594a7",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/xai-C9APDUTb.png",
+      "bytes": 6572,
+      "sha256": "a75e191aa1e1404d247cadaf2ada07f5f4f009448d2eaa3f36ae87e2f0da9620",
+      "sourceSha256": "a75e191aa1e1404d247cadaf2ada07f5f4f009448d2eaa3f36ae87e2f0da9620",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/xai-transparent-C3BNIzoZ.png",
+      "bytes": 4510,
+      "sha256": "402a3e4a6f8fc8b07cd22a24c11d94631cfcdbd02399787f8f1916a06cab47e6",
+      "sourceSha256": "402a3e4a6f8fc8b07cd22a24c11d94631cfcdbd02399787f8f1916a06cab47e6",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/xirang-B42-6Dao.png",
+      "bytes": 13113,
+      "sha256": "009926e8f26d7315708fbbe0fa299c8d8213b80a58c3013865ab17b6ccafc103",
+      "sourceSha256": "009926e8f26d7315708fbbe0fa299c8d8213b80a58c3013865ab17b6ccafc103",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/xirang-transparent-yKBVFxOc.png",
+      "bytes": 5508,
+      "sha256": "04288234239c40a62f738aff3d5f474605c5f6d32256b06f81b1ca489ff1794d",
+      "sourceSha256": "04288234239c40a62f738aff3d5f474605c5f6d32256b06f81b1ca489ff1794d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/yi-CLSpCDeh.png",
+      "bytes": 5393,
+      "sha256": "795fd343d3254da5589d3db387509461870dfc4401d0bccbd0ded5df9c2efc1b",
+      "sourceSha256": "795fd343d3254da5589d3db387509461870dfc4401d0bccbd0ded5df9c2efc1b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/zhipu-CFgqzqwQ.png",
+      "bytes": 19746,
+      "sha256": "17665d2fcf51cb9323baf97d89d0ccc85160d8ba3aab99e2fcdafc248996c6c9",
+      "sourceSha256": "17665d2fcf51cb9323baf97d89d0ccc85160d8ba3aab99e2fcdafc248996c6c9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/zhipu-color-PY4a2Lc6.webp",
+      "bytes": 22086,
+      "sha256": "b356d7fa8715404dcf2c46bc2e9b0f75d063586535aacb099ce2d4a9797db3a9",
+      "sourceSha256": "b356d7fa8715404dcf2c46bc2e9b0f75d063586535aacb099ce2d4a9797db3a9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/assets/zhipu-transparent-BsvR28Ex.png",
+      "bytes": 7967,
+      "sha256": "7ef77db97d9d37669918847ea7faa49ac14b4fb188290d1f4edda5317037ba8c",
+      "sourceSha256": "7ef77db97d9d37669918847ea7faa49ac14b4fb188290d1f4edda5317037ba8c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/brand-logo.png",
+      "bytes": 6464,
+      "sha256": "a7ebefaceecbfc3f3353cbd5c1244654a44d2f7031f715e0b02a19804cb594a7",
+      "sourceSha256": "a7ebefaceecbfc3f3353cbd5c1244654a44d2f7031f715e0b02a19804cb594a7",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/ARRI Signature Prime.webp",
+      "bytes": 123770,
+      "sha256": "1607f443430f921d50c44df084f032f2d8e47bcbbdd7acec2ee885faf8cf274b",
+      "sourceSha256": "1607f443430f921d50c44df084f032f2d8e47bcbbdd7acec2ee885faf8cf274b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Alexa 65.webp",
+      "bytes": 149294,
+      "sha256": "8b421d437fba31e421757f4603e35fb05a0602813f10293e3a73ee93820868f3",
+      "sourceSha256": "8b421d437fba31e421757f4603e35fb05a0602813f10293e3a73ee93820868f3",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Arri Alexa 35.webp",
+      "bytes": 144064,
+      "sha256": "50979fdaf393a48c37624556df31c35a6c3ef69afb8e6c089032323aaac04daf",
+      "sourceSha256": "50979fdaf393a48c37624556df31c35a6c3ef69afb8e6c089032323aaac04daf",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Arriflex 16SR.webp",
+      "bytes": 179976,
+      "sha256": "ada7d37e0c7e496e29d06d0343b8c1462fe05647d2a2d0a2da643af751137b5d",
+      "sourceSha256": "ada7d37e0c7e496e29d06d0343b8c1462fe05647d2a2d0a2da643af751137b5d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Canon K-35.webp",
+      "bytes": 128034,
+      "sha256": "81c993665e6a0d1423a0eb66ebfabc90f2cc61b5a1b131e1e1aff2ce272ccc8b",
+      "sourceSha256": "81c993665e6a0d1423a0eb66ebfabc90f2cc61b5a1b131e1e1aff2ce272ccc8b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Cooke S4.webp",
+      "bytes": 131040,
+      "sha256": "46f28aaa5ce7125e1fb5f72153c2985f5b065ebddbde9eeb3383f2204e53f77e",
+      "sourceSha256": "46f28aaa5ce7125e1fb5f72153c2985f5b065ebddbde9eeb3383f2204e53f77e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Hawk V-Lite.webp",
+      "bytes": 129536,
+      "sha256": "f1c4b49eb20b9b59f5c1313b4fc69ddab2bf397855bd4172291f27640c2a120a",
+      "sourceSha256": "f1c4b49eb20b9b59f5c1313b4fc69ddab2bf397855bd4172291f27640c2a120a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Helios.webp",
+      "bytes": 176532,
+      "sha256": "694381fd9f49fb93aa78437d4520ede39071be0aea94339a047624f62d92d076",
+      "sourceSha256": "694381fd9f49fb93aa78437d4520ede39071be0aea94339a047624f62d92d076",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/IMAX Film Camera.webp",
+      "bytes": 101784,
+      "sha256": "76c40ec5e910be854734bf213350b27d64ee47049e1644fdc48a68dca5e566d0",
+      "sourceSha256": "76c40ec5e910be854734bf213350b27d64ee47049e1644fdc48a68dca5e566d0",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/JDC Xtal Xpress.webp",
+      "bytes": 128568,
+      "sha256": "c720eebaa9652477ce97b001c0dcabe4b1fa7c5ae8319d62f20d8dcc75ecc0e7",
+      "sourceSha256": "c720eebaa9652477ce97b001c0dcabe4b1fa7c5ae8319d62f20d8dcc75ecc0e7",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Laowa Macro.webp",
+      "bytes": 32440,
+      "sha256": "3c2ce08bade80e442e5b62299deee6508a55cef5ba936963ae1e72f061df5753",
+      "sourceSha256": "3c2ce08bade80e442e5b62299deee6508a55cef5ba936963ae1e72f061df5753",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Lensbaby.webp",
+      "bytes": 207502,
+      "sha256": "ced16ec08303e2557d7818be249883d7fe2749a0eda2d127a8463c27006bba06",
+      "sourceSha256": "ced16ec08303e2557d7818be249883d7fe2749a0eda2d127a8463c27006bba06",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Panavision C-Series.webp",
+      "bytes": 110836,
+      "sha256": "c125898a939a13b7d2d515bbde5ba8920d38d47f8e1d5598ffa9574e427c1bb0",
+      "sourceSha256": "c125898a939a13b7d2d515bbde5ba8920d38d47f8e1d5598ffa9574e427c1bb0",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Panavision Millennium DXL2.webp",
+      "bytes": 183816,
+      "sha256": "07b3c7a0102737793b65b890ef47fef282b0fc0ac14f7e8ced23443888cd5e21",
+      "sourceSha256": "07b3c7a0102737793b65b890ef47fef282b0fc0ac14f7e8ced23443888cd5e21",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Petzval.webp",
+      "bytes": 121890,
+      "sha256": "427adb546a152c1a4246f3d78df18b8f4dcb0514bb52deb5b0c62bd2a68a18be",
+      "sourceSha256": "427adb546a152c1a4246f3d78df18b8f4dcb0514bb52deb5b0c62bd2a68a18be",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Red V-Raptor.webp",
+      "bytes": 145656,
+      "sha256": "d8df67815c127904ec63a8b2a3761d439a03e2784d0b6bbe237b2cd668a70f6c",
+      "sourceSha256": "d8df67815c127904ec63a8b2a3761d439a03e2784d0b6bbe237b2cd668a70f6c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Sony Venice.webp",
+      "bytes": 240422,
+      "sha256": "9a6fd211e1f5b1329d0c26b5012325e770f5e68ca6cdbdeb7aa093e9dfa8759a",
+      "sourceSha256": "9a6fd211e1f5b1329d0c26b5012325e770f5e68ca6cdbdeb7aa093e9dfa8759a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/Zeiss Ultra Prime.webp",
+      "bytes": 139016,
+      "sha256": "5c1abf4e965cda22d01056d27f3cdde90293af5c5bdd4928b53c6c54657f483e",
+      "sourceSha256": "5c1abf4e965cda22d01056d27f3cdde90293af5c5bdd4928b53c6c54657f483e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/arri-alexa-35-hW6-4chH.webp",
+      "bytes": 41548,
+      "sha256": "7fff2514faa8e3215970aa207a34225e479eb24d44ceafcb14f1338037ffd9a9",
+      "sourceSha256": "7fff2514faa8e3215970aa207a34225e479eb24d44ceafcb14f1338037ffd9a9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/arri-signature-prime-ZwjUyRcz.webp",
+      "bytes": 36790,
+      "sha256": "350a745c5db51a011e878dfb91a6aeff91bbe2bc7e4fa8a91ab7a9f5207d668a",
+      "sourceSha256": "350a745c5db51a011e878dfb91a6aeff91bbe2bc7e4fa8a91ab7a9f5207d668a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/arricam-lt-DEzXr_FR.webp",
+      "bytes": 275914,
+      "sha256": "6f09abea61569e19476dd73dc948e5226d4445704cfd6df367736c3f4e7f8d17",
+      "sourceSha256": "6f09abea61569e19476dd73dc948e5226d4445704cfd6df367736c3f4e7f8d17",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/arriflex-435-DqI5jc3N.webp",
+      "bytes": 284230,
+      "sha256": "0bf94a8c34f36b969a2f123461c628fc6780149b6fd57a116e22a02aa079a1f6",
+      "sourceSha256": "0bf94a8c34f36b969a2f123461c628fc6780149b6fd57a116e22a02aa079a1f6",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/canon-k35-BhokCUBz.webp",
+      "bytes": 35100,
+      "sha256": "607593300ec98b9a5a2602029d68ac29b90fcfa84c2c43fa9a9a90e5d9157874",
+      "sourceSha256": "607593300ec98b9a5a2602029d68ac29b90fcfa84c2c43fa9a9a90e5d9157874",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/cooke-s4-BKM_5Nte.webp",
+      "bytes": 30648,
+      "sha256": "b367641f7d67836494b8a4a282c265232feaa2137ded4d46901fa0cf082cf1ce",
+      "sourceSha256": "b367641f7d67836494b8a4a282c265232feaa2137ded4d46901fa0cf082cf1ce",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/cooke-sf-18x-BegGlnlc.webp",
+      "bytes": 91734,
+      "sha256": "db83be29ec4349e5f6b0bfee0d2faddb11ec7d77c27646678534c97df78eb046",
+      "sourceSha256": "db83be29ec4349e5f6b0bfee0d2faddb11ec7d77c27646678534c97df78eb046",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/cooke-speed-panchro-jWogQ6i5.webp",
+      "bytes": 60146,
+      "sha256": "ea0e5ffe65c34ab1f4b5aa819202951e0455a32de5077215abc2e4663a26059a",
+      "sourceSha256": "ea0e5ffe65c34ab1f4b5aa819202951e0455a32de5077215abc2e4663a26059a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/f-11.webp",
+      "bytes": 391890,
+      "sha256": "a274b6e0ac4b25d1f5a662876f00428cf7fa66e5a7ca759038336896bc16cfca",
+      "sourceSha256": "a274b6e0ac4b25d1f5a662876f00428cf7fa66e5a7ca759038336896bc16cfca",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/f1.4.webp",
+      "bytes": 419060,
+      "sha256": "4f44bf3e9260c83445e5eadf7282c05ad40a7911f739a4a75a32f779c2bf1baf",
+      "sourceSha256": "4f44bf3e9260c83445e5eadf7282c05ad40a7911f739a4a75a32f779c2bf1baf",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/f11.webp",
+      "bytes": 391890,
+      "sha256": "a274b6e0ac4b25d1f5a662876f00428cf7fa66e5a7ca759038336896bc16cfca",
+      "sourceSha256": "a274b6e0ac4b25d1f5a662876f00428cf7fa66e5a7ca759038336896bc16cfca",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/f1_4-DoQLC9Jc.webp",
+      "bytes": 45108,
+      "sha256": "408df69f5b89dd151c1b17b9bc996c50364f3b883341024cde77fc2bdf264084",
+      "sourceSha256": "408df69f5b89dd151c1b17b9bc996c50364f3b883341024cde77fc2bdf264084",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/f4-Or-YmP2I.webp",
+      "bytes": 47620,
+      "sha256": "076bce97ca71e910c565ddd990659590d65b30f5963e9077b42088df2050bb40",
+      "sourceSha256": "076bce97ca71e910c565ddd990659590d65b30f5963e9077b42088df2050bb40",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/f4.webp",
+      "bytes": 427716,
+      "sha256": "68ad9e7cb330dc28f48cf2de789576af4d8d3fd8232e147dc13439e8776cd11e",
+      "sourceSha256": "68ad9e7cb330dc28f48cf2de789576af4d8d3fd8232e147dc13439e8776cd11e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/hawk-class-x-CD3GvtF4.webp",
+      "bytes": 71994,
+      "sha256": "114bdeab29a96a6323063f61037ff2b06558776acccc53948628e818a462df22",
+      "sourceSha256": "114bdeab29a96a6323063f61037ff2b06558776acccc53948628e818a462df22",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/helios-CWg35ubk.webp",
+      "bytes": 60866,
+      "sha256": "328fde124420105915c952138560b3ff4f4b1fb15841d34f7f296c9364c28b88",
+      "sourceSha256": "328fde124420105915c952138560b3ff4f4b1fb15841d34f7f296c9364c28b88",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/imax-keighley-Cu9FJnlP.webp",
+      "bytes": 281102,
+      "sha256": "be9f2d0a93a200880a4f91ea35fb8f0b51b9700c9b09bee4fa31e0685389e02f",
+      "sourceSha256": "be9f2d0a93a200880a4f91ea35fb8f0b51b9700c9b09bee4fa31e0685389e02f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/panavision-c-series-LLl1Xpct.webp",
+      "bytes": 52280,
+      "sha256": "cd62188610d7b8e6f8923f4fade670e3c6c90daecf3f0a7c76738649617e7f1f",
+      "sourceSha256": "cd62188610d7b8e6f8923f4fade670e3c6c90daecf3f0a7c76738649617e7f1f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/panavision-dxl2-nu2CVKjg .webp",
+      "bytes": 64866,
+      "sha256": "462a47c841a7b60a1c8927bbc3139c95e8eeb23aefb64e969db6b64cd0c6aa1b",
+      "sourceSha256": "462a47c841a7b60a1c8927bbc3139c95e8eeb23aefb64e969db6b64cd0c6aa1b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/panavision-primo-Cui4J6lP.webp",
+      "bytes": 115250,
+      "sha256": "610bec2eab11867850bcf3ddcbaf4e08e81b4f234bf693da16c689afd6d1758e",
+      "sourceSha256": "610bec2eab11867850bcf3ddcbaf4e08e81b4f234bf693da16c689afd6d1758e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/red-v-raptor-DOT1sij6.webp",
+      "bytes": 57768,
+      "sha256": "a2b3a31105831bfe33e89b009a5300ff2a950bf49a7d92b251fadb1a26cc0705",
+      "sourceSha256": "a2b3a31105831bfe33e89b009a5300ff2a950bf49a7d92b251fadb1a26cc0705",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/sony-venice-BgicSddP.webp",
+      "bytes": 49718,
+      "sha256": "f610064ccc0725651b09c12406855fda4563fc8d3f06b00c2136b9f32ffd92ef",
+      "sourceSha256": "f610064ccc0725651b09c12406855fda4563fc8d3f06b00c2136b9f32ffd92ef",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/cinema/zeiss-ultra-prime-DdBHzrBr.webp",
+      "bytes": 41724,
+      "sha256": "2e687fc807bab8d952a5836398fae7cccb8c9263f23bf4529837465a9d3be64b",
+      "sourceSha256": "2e687fc807bab8d952a5836398fae7cccb8c9263f23bf4529837465a9d3be64b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/creative-tools.css",
+      "bytes": 2555,
+      "sha256": "c6c0eed12edaaea195dc458af4821515e987fbe1455dcca4914332fcd0e11844",
+      "sourceSha256": "c6c0eed12edaaea195dc458af4821515e987fbe1455dcca4914332fcd0e11844",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/creative-tools.html",
+      "bytes": 493,
+      "sha256": "6e74ae93db7da93d3d7f2b704a6da047bf9dcf6dd00cc4b8de80635af863237b",
+      "sourceSha256": "6e74ae93db7da93d3d7f2b704a6da047bf9dcf6dd00cc4b8de80635af863237b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/creative-tools.js",
+      "bytes": 7326,
+      "sha256": "9d0b90eddbb6c16c8b8e01f7fc968e3033d25a2337a8bdc2c387c194d3d48265",
+      "sourceSha256": "9d0b90eddbb6c16c8b8e01f7fc968e3033d25a2337a8bdc2c387c194d3d48265",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/doodle-cursor.svg",
+      "bytes": 537,
+      "sha256": "abc4c81287d0fb51c76050c116d18775920e88b2d68b51ade3df9a5a68022ec1",
+      "sourceSha256": "abc4c81287d0fb51c76050c116d18775920e88b2d68b51ade3df9a5a68022ec1",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/download.js",
+      "bytes": 3370,
+      "sha256": "7bbc0936b6ed113b7b482f9c5ffd93b69688342d95bb9c0a0f83923d0f091a3e",
+      "sourceSha256": null,
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/embedded.css",
+      "bytes": 1576,
+      "sha256": "533b79bee62b28c7752d10092f552b7973ba4ea3dbba75dcc3cdae97c42bc31c",
+      "sourceSha256": "533b79bee62b28c7752d10092f552b7973ba4ea3dbba75dcc3cdae97c42bc31c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/embedded.js",
+      "bytes": 21022,
+      "sha256": "49b67cbb171bda8586e97f90783d4aa35bb172a646eee66743371b85b86b1918",
+      "sourceSha256": "e3fd96cd8d48d6c5c1ddef578cc0a088ae09dbcff82d8e8bf31689ae4ff770e1",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/host-shim.js",
+      "bytes": 18588,
+      "sha256": "29b76018897b9b6a3d3e35c1f80da1b54632cab0080755dd966fa9af875eb708",
+      "sourceSha256": "03dabb7673b04e466540f6de935208a8a35eff74b28fcef1bf42d833ca02dde5",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/index.html",
+      "bytes": 446,
+      "sha256": "d084d7b840800351c1da04d04ba5d03970ded416a2c916058c2af469f4f57b88",
+      "sourceSha256": "d084d7b840800351c1da04d04ba5d03970ded416a2c916058c2af469f4f57b88",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/local/canvas-model-adapter.js",
+      "bytes": 38094,
+      "sha256": "a124ac3c2d5f14d3819521f0e7ec90a4f861666f8458f095c4f41d7308150aaa",
+      "sourceSha256": "729be163f179458a955ca35649387454548b24a0e7ff0ba97b83b95db19d69cb",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/local/character-library.js",
+      "bytes": 9483,
+      "sha256": "00d5f980e1fcd576c218bafedf3bc717ab781f38e488bd285b548bcab1bebb74",
+      "sourceSha256": "00d5f980e1fcd576c218bafedf3bc717ab781f38e488bd285b548bcab1bebb74",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/local/generic-tool-workspace.js",
+      "bytes": 16077,
+      "sha256": "e49624f1edf68bc0bcfd4b4cf95cdb3242308cb3942c36e5e96aedf19a7ae453",
+      "sourceSha256": "e49624f1edf68bc0bcfd4b4cf95cdb3242308cb3942c36e5e96aedf19a7ae453",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/local/production-center.css",
+      "bytes": 20262,
+      "sha256": "4de4c6398e0cc693897ac6d5ab2a87a0a57b7923e88855bde97e300078ea74e3",
+      "sourceSha256": "4de4c6398e0cc693897ac6d5ab2a87a0a57b7923e88855bde97e300078ea74e3",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/local/production.js",
+      "bytes": 13117,
+      "sha256": "811c2b034d42ebd069b59ce42cc35ca82598dcff9616819aaf18c11d0ba3ece3",
+      "sourceSha256": "811c2b034d42ebd069b59ce42cc35ca82598dcff9616819aaf18c11d0ba3ece3",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/local/workspace.css",
+      "bytes": 8238,
+      "sha256": "6158bb5db20459e594b21a2905ee14e58d6b2ad8954fdccefba3793616fcef0a",
+      "sourceSha256": "6158bb5db20459e594b21a2905ee14e58d6b2ad8954fdccefba3793616fcef0a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/local/world.js",
+      "bytes": 17715,
+      "sha256": "c52ed6c0738673e8f0d5a6084db8cbee26f1c5181292ec9f205b22ab5f952151",
+      "sourceSha256": "c52ed6c0738673e8f0d5a6084db8cbee26f1c5181292ec9f205b22ab5f952151",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/luts/film_luts.json",
+      "bytes": 73268,
+      "sha256": "1292dcb06d42fe8bdd025bc666d6f44cd7852117f27d2c8a88964cf29b8e1164",
+      "sourceSha256": "1292dcb06d42fe8bdd025bc666d6f44cd7852117f27d2c8a88964cf29b8e1164",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/select-frame.ico",
+      "bytes": 4286,
+      "sha256": "a830871bdd860930b513dd99a1341f9f69b92a98acd3e0f4ec72bea08da240e9",
+      "sourceSha256": "a830871bdd860930b513dd99a1341f9f69b92a98acd3e0f4ec72bea08da240e9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/theme-adapter.css",
+      "bytes": 16580,
+      "sha256": "018f7f1e90c5c4d5a69d755fb11885d7b1975b79607a1dc3b0c421cb8ee2177e",
+      "sourceSha256": "018f7f1e90c5c4d5a69d755fb11885d7b1975b79607a1dc3b0c421cb8ee2177e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/theme-adapter.js",
+      "bytes": 3750,
+      "sha256": "f18250d9666ef50ebaee1e7ffef427f88a913672c0debf8f99e821f72268f072",
+      "sourceSha256": "f18250d9666ef50ebaee1e7ffef427f88a913672c0debf8f99e821f72268f072",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/tools.css",
+      "bytes": 929,
+      "sha256": "83344f27fbaf47c58301de427d2ffe048618afb5e631c9c66c2b6a9b1a3de282",
+      "sourceSha256": "83344f27fbaf47c58301de427d2ffe048618afb5e631c9c66c2b6a9b1a3de282",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/tools.html",
+      "bytes": 577,
+      "sha256": "272a1c07e44939a11dd6d5f875c0dce9141da0ab2f0fa32286527b60e5ca001d",
+      "sourceSha256": "272a1c07e44939a11dd6d5f875c0dce9141da0ab2f0fa32286527b60e5ca001d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/tools.js",
+      "bytes": 15311,
+      "sha256": "2baf795fbfb827fdc3446ece415d60063348323c312f24770e78fe959fd0753e",
+      "sourceSha256": "2baf795fbfb827fdc3446ece415d60063348323c312f24770e78fe959fd0753e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/vendor/THREE-LICENSE.txt",
+      "bytes": 1081,
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
+      "sourceSha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/vendor/three.core.js",
+      "bytes": 1421746,
+      "sha256": "6a7fc83437818534d5e30ce8c8e0ce76230ca2245446ea24744bb3d88c436583",
+      "sourceSha256": "6a7fc83437818534d5e30ce8c8e0ce76230ca2245446ea24744bb3d88c436583",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/public/vendor/three.module.js",
+      "bytes": 638941,
+      "sha256": "d8ecc4fc0852d9690085411d17307c50e25de9dabb14f4d5a942c6ae0e2bad29",
+      "sourceSha256": "d8ecc4fc0852d9690085411d17307c50e25de9dabb14f4d5a942c6ae0e2bad29",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/scripts/build.mjs",
+      "bytes": 25539,
+      "sha256": "79a49ac0139d0fd596c81788d0a3e3d5ffeeb2beb6c9fa292c9b86e37adc9829",
+      "sourceSha256": "79a49ac0139d0fd596c81788d0a3e3d5ffeeb2beb6c9fa292c9b86e37adc9829",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/css/styles.css",
+      "bytes": 1698507,
+      "sha256": "e3b9f38058e019127d42e4bce2ce5aa98e37ac6876c2b5553b5da7af0a994d99",
+      "sourceSha256": "e3b9f38058e019127d42e4bce2ce5aa98e37ac6876c2b5553b5da7af0a994d99",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-001.js",
+      "bytes": 706382,
+      "sha256": "8e7796cf8cfa96884d7642b9e79ef4f2da36aef781d38554df578672be716d30",
+      "sourceSha256": "8e7796cf8cfa96884d7642b9e79ef4f2da36aef781d38554df578672be716d30",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-002.js",
+      "bytes": 709595,
+      "sha256": "145841ff1f292cd1fa4aad3587de2500f815ed8b2d0a66ddc2a70a087e833ac0",
+      "sourceSha256": "145841ff1f292cd1fa4aad3587de2500f815ed8b2d0a66ddc2a70a087e833ac0",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-003.js",
+      "bytes": 716031,
+      "sha256": "23ab9a8531870d243ad86d0b11bfdbbff1c4c6e34382155045c5baa8e5381a2f",
+      "sourceSha256": "23ab9a8531870d243ad86d0b11bfdbbff1c4c6e34382155045c5baa8e5381a2f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-004.js",
+      "bytes": 737981,
+      "sha256": "72fdf7a03c235c8b7ff49303491ee7724e1929874dc9812556c151403b677f93",
+      "sourceSha256": "72fdf7a03c235c8b7ff49303491ee7724e1929874dc9812556c151403b677f93",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-005.js",
+      "bytes": 739248,
+      "sha256": "37bb5177e8b9087f7b9e884331361223a1f1daa306728294fc8e4af9a41ae307",
+      "sourceSha256": "37bb5177e8b9087f7b9e884331361223a1f1daa306728294fc8e4af9a41ae307",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-006.js",
+      "bytes": 669946,
+      "sha256": "aa2ec09d34c9f669ef2dbb56d538b33939cb36b98867dee0f7b510a70338a39e",
+      "sourceSha256": "aa2ec09d34c9f669ef2dbb56d538b33939cb36b98867dee0f7b510a70338a39e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-007.js",
+      "bytes": 1088711,
+      "sha256": "23ba1169cd804a742a06c8ebbcade158ac968f54682ad2948dc56440f9a3a9c3",
+      "sourceSha256": "23ba1169cd804a742a06c8ebbcade158ac968f54682ad2948dc56440f9a3a9c3",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-008.js",
+      "bytes": 697385,
+      "sha256": "549480e0149643d895aee7a7ff4fe5e2ae648db40cc4102a4488e696ec6bd036",
+      "sourceSha256": "549480e0149643d895aee7a7ff4fe5e2ae648db40cc4102a4488e696ec6bd036",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-009.js",
+      "bytes": 706518,
+      "sha256": "d73a957c7ecbccb772683965aef0bf94e6aa6accff146e8b61265b5946c8bebc",
+      "sourceSha256": "d73a957c7ecbccb772683965aef0bf94e6aa6accff146e8b61265b5946c8bebc",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-010.js",
+      "bytes": 709812,
+      "sha256": "416da98a534b9c804e57b4463e1f5571529c244eb7ba3ef0be7352abb9ab54ed",
+      "sourceSha256": "416da98a534b9c804e57b4463e1f5571529c244eb7ba3ef0be7352abb9ab54ed",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-011.js",
+      "bytes": 701422,
+      "sha256": "07793437761a5ff571330afd3a889ccf17b77dea946a6b4f6a3dea605dbafae6",
+      "sourceSha256": "07793437761a5ff571330afd3a889ccf17b77dea946a6b4f6a3dea605dbafae6",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-012.js",
+      "bytes": 723776,
+      "sha256": "36adedda02031da7ac019cb908f18be278b228cf24c1d6ff01c8b03d14bde6be",
+      "sourceSha256": "36adedda02031da7ac019cb908f18be278b228cf24c1d6ff01c8b03d14bde6be",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-013.js",
+      "bytes": 707600,
+      "sha256": "8f11b0a2a33e80cefb484c46d9b70118a3242772008b8811a644a1119d9f63c5",
+      "sourceSha256": "8f11b0a2a33e80cefb484c46d9b70118a3242772008b8811a644a1119d9f63c5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-014.js",
+      "bytes": 698107,
+      "sha256": "224a1740f7743853e1b9da08e3d86cac9025148f5ee2275aabb6203d09fd3a3e",
+      "sourceSha256": "224a1740f7743853e1b9da08e3d86cac9025148f5ee2275aabb6203d09fd3a3e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-015.js",
+      "bytes": 941773,
+      "sha256": "9444d01bbb701b9071d29a1c8f5f4f8a2c83c64735170671c191d8f4ecc6a525",
+      "sourceSha256": "9444d01bbb701b9071d29a1c8f5f4f8a2c83c64735170671c191d8f4ecc6a525",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-016.js",
+      "bytes": 544170,
+      "sha256": "613bace7550bcc61611a54e751772f4fa7b2e01e4f8406f317aad5f824ea4561",
+      "sourceSha256": "613bace7550bcc61611a54e751772f4fa7b2e01e4f8406f317aad5f824ea4561",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-017.js",
+      "bytes": 690437,
+      "sha256": "d889b75b3d4fedc4e343841e97d33941680af81e8d197d4f7b98dc1b8f55f25c",
+      "sourceSha256": "d889b75b3d4fedc4e343841e97d33941680af81e8d197d4f7b98dc1b8f55f25c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-018.js",
+      "bytes": 711269,
+      "sha256": "4d7473d8e421923376272e0570d737befac404c0289cbed34058359977d37e56",
+      "sourceSha256": "4d7473d8e421923376272e0570d737befac404c0289cbed34058359977d37e56",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-019.js",
+      "bytes": 710494,
+      "sha256": "b23a0e27230df47455c9d7c06ee6fe038518fb8969ef7f0bb7268c3bea379d64",
+      "sourceSha256": "b23a0e27230df47455c9d7c06ee6fe038518fb8969ef7f0bb7268c3bea379d64",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-020.js",
+      "bytes": 718828,
+      "sha256": "3de3c78fd67a92341b84f3ec2a7e3c9dd54725d7bc49a28f3fdcb78b1bf7eda9",
+      "sourceSha256": "3de3c78fd67a92341b84f3ec2a7e3c9dd54725d7bc49a28f3fdcb78b1bf7eda9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-021.js",
+      "bytes": 692912,
+      "sha256": "70f24e572125e9f69c6343ad88013a71fc605eaf864a92ee44e000d09b90d5ad",
+      "sourceSha256": "70f24e572125e9f69c6343ad88013a71fc605eaf864a92ee44e000d09b90d5ad",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-022.js",
+      "bytes": 706099,
+      "sha256": "bfd40e94e60596a3e1b6028a75dfb2df90e4bd95b5cad9f78cfbca9a3665d2b4",
+      "sourceSha256": "bfd40e94e60596a3e1b6028a75dfb2df90e4bd95b5cad9f78cfbca9a3665d2b4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-023.js",
+      "bytes": 721033,
+      "sha256": "604d0aa9c0398c28a1b7c1b7d82a4e69ddd80bd90f38a07398686ee19623c778",
+      "sourceSha256": "604d0aa9c0398c28a1b7c1b7d82a4e69ddd80bd90f38a07398686ee19623c778",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-024.js",
+      "bytes": 484423,
+      "sha256": "0207b29ff797c8f4c704a9e3188ec8d7ec29a53d3077f8e344b30970a2fb6218",
+      "sourceSha256": "0207b29ff797c8f4c704a9e3188ec8d7ec29a53d3077f8e344b30970a2fb6218",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-025.js",
+      "bytes": 328484,
+      "sha256": "c597282b927bd2abc48c27332f4b38371dbbd68df959601bf931bcbda69f4c40",
+      "sourceSha256": "106c82f01b8b655040772337410f787489d9402d486d3c86fe46457e55464b34",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-026.js",
+      "bytes": 641,
+      "sha256": "980847fe5b443ffe3f8d4f891f7c5ae97fa89719683da969b899673ff9432a6c",
+      "sourceSha256": "980847fe5b443ffe3f8d4f891f7c5ae97fa89719683da969b899673ff9432a6c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-027.js",
+      "bytes": 5569611,
+      "sha256": "856e4d77d8cbb7a12a450c5d689b9d2796bef42269d7a1b3db8f75bed5572387",
+      "sourceSha256": "856e4d77d8cbb7a12a450c5d689b9d2796bef42269d7a1b3db8f75bed5572387",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-028.js",
+      "bytes": 638,
+      "sha256": "fe5ad49e31d459b29221da277edc11ae6efe3a928bdb8deeec41bac4e3e1975c",
+      "sourceSha256": "fe5ad49e31d459b29221da277edc11ae6efe3a928bdb8deeec41bac4e3e1975c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-029.js",
+      "bytes": 5391576,
+      "sha256": "3fc8fe5f66ba6d473409950ec1dee37d13a632a30a6ebbaa0b0d8531c62cf1fd",
+      "sourceSha256": "3fc8fe5f66ba6d473409950ec1dee37d13a632a30a6ebbaa0b0d8531c62cf1fd",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-030.js",
+      "bytes": 604,
+      "sha256": "dadef108cb47b7863ac957df4fadb8259e3ff3c115e7b93fd185eecdac2f67c9",
+      "sourceSha256": "dadef108cb47b7863ac957df4fadb8259e3ff3c115e7b93fd185eecdac2f67c9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-031.js",
+      "bytes": 1564678,
+      "sha256": "53ef55313d226c54b60f30e967a30197fd8c8855d59db176b2ef793b4cd32a78",
+      "sourceSha256": "53ef55313d226c54b60f30e967a30197fd8c8855d59db176b2ef793b4cd32a78",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-032.js",
+      "bytes": 770304,
+      "sha256": "80779017077ecbf2c9ce0c0449710a1c042e7ac9405b7d6ba2b119448004c649",
+      "sourceSha256": "80779017077ecbf2c9ce0c0449710a1c042e7ac9405b7d6ba2b119448004c649",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-033.js",
+      "bytes": 614932,
+      "sha256": "acf9cf7c66f35569d18a41ea1d7410a80766cd93dd5151d5266e2f1569345264",
+      "sourceSha256": "acf9cf7c66f35569d18a41ea1d7410a80766cd93dd5151d5266e2f1569345264",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-034.js",
+      "bytes": 721939,
+      "sha256": "62cfd47c00d549f229121f28ec19bd37b84dec8bd1d41409f3a5b1f1792af198",
+      "sourceSha256": "62cfd47c00d549f229121f28ec19bd37b84dec8bd1d41409f3a5b1f1792af198",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-035.js",
+      "bytes": 634076,
+      "sha256": "c3c5aa79ae24087db64f8ab5c6aeaec9fdf4952a0b48d5bf58050505dd193981",
+      "sourceSha256": "c3c5aa79ae24087db64f8ab5c6aeaec9fdf4952a0b48d5bf58050505dd193981",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-036.js",
+      "bytes": 719461,
+      "sha256": "280c4968b5eada54d6c29972c20c9890acfbfbc3411822c8988b24c3600a2b16",
+      "sourceSha256": "280c4968b5eada54d6c29972c20c9890acfbfbc3411822c8988b24c3600a2b16",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-037.js",
+      "bytes": 715151,
+      "sha256": "37b536d856a224ab5b24d0c6c2068493443004351eceb1a31b093aa6c72e6575",
+      "sourceSha256": "37b536d856a224ab5b24d0c6c2068493443004351eceb1a31b093aa6c72e6575",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-038.js",
+      "bytes": 712036,
+      "sha256": "e2cbee84bb504b3d7ac83085113c910f22c8b623f1b4d1ad530ef12b112bcbc5",
+      "sourceSha256": "e2cbee84bb504b3d7ac83085113c910f22c8b623f1b4d1ad530ef12b112bcbc5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-039.js",
+      "bytes": 626869,
+      "sha256": "b3b864a525cc29bcdec2592c4d504a2ba03f7194ade5aa1d87fbc09db9923e73",
+      "sourceSha256": "b3b864a525cc29bcdec2592c4d504a2ba03f7194ade5aa1d87fbc09db9923e73",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-040.js",
+      "bytes": 690664,
+      "sha256": "66275a04452a12cb459482cdc9fd2fcc92a10204ff57b5d3415745da70659676",
+      "sourceSha256": "66275a04452a12cb459482cdc9fd2fcc92a10204ff57b5d3415745da70659676",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/src/js/renderer-041.js",
+      "bytes": 531158,
+      "sha256": "329825b7dc4f56ba31d641c1988c4bc4e196ffade2f0fab66499a5fb3aa23b01",
+      "sourceSha256": "329825b7dc4f56ba31d641c1988c4bc4e196ffade2f0fab66499a5fb3aa23b01",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/runtime-host.test.mjs",
+      "bytes": 18096,
+      "sha256": "c0ba8c5ffd229aedc189e136822538269fa3bec2077c6aea67ebd08b5d09b82c",
+      "sourceSha256": "6f0ecef6d1f07a4f943bfab2e193426f530ca439e326ea7a43e47c18a11c08c2",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/verify-browser.mjs",
+      "bytes": 16997,
+      "sha256": "4e7bd4e3fff9217c12904429412f4ddf58882a11e63f427de8611e329cd20514",
+      "sourceSha256": "431c1145e506d98c49641d814ac11b2b361080c2b7e89df9898714a1db254f57",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/verify-creative-tools.mjs",
+      "bytes": 7894,
+      "sha256": "6e475a5838c98479b09170054e53aadeb7c13d3a6c53596beb67be52398a3f00",
+      "sourceSha256": "8b92d8e2652d2267d93180664d2dd7e051262312601d62cfe877b5d94a8055f6",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/verify-file-dialog.mjs",
+      "bytes": 5338,
+      "sha256": "512ca8261c4be8f24ab6367971595b0c26532a5ac4ddeb8f877722e53a0b9242",
+      "sourceSha256": "bb1c112ca3727c1d5f5102f9638fa417e8879e64d1b9940c5f55e917c3116753",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/verify-library-entry.mjs",
+      "bytes": 18529,
+      "sha256": "1288f13afe9b1ee552040411be67e5c97c216e56db49287e3f879318c81957b1",
+      "sourceSha256": "6e877daf2ba3f6fe0b1ce9d2494e5ccd0f11027b18577b539048c75b6aa673d4",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/verify-media-chain.mjs",
+      "bytes": 18673,
+      "sha256": "3e89e488bde7c5dabc9b80e5f1e1cc13917d632e09e99e869bc30ad3b2a88b73",
+      "sourceSha256": "5c9d01ebae1253875c4c24fa8350eb7e8820a444cd07182fd76f67ace21b130b",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/verify-more-tools.mjs",
+      "bytes": 24696,
+      "sha256": "a1fe4b70ffed291184c9e2363f234bb73c13c2f8ddfe3f146715f9dcdd2866da",
+      "sourceSha256": "6393ccf526a93317e0ab729d2ed3cb5f8a6dd04e06fe474e3d33753cd61f3f26",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/verify-submit-sync.mjs",
+      "bytes": 9803,
+      "sha256": "91af857cc03c1ac81775ffc1dd57e379fce91395d0272f8e47b6816e554142ac",
+      "sourceSha256": "935eb4506ff980db32a5e944e0a1727fd1a3969d9dd2a9aa82d1cd7c95eeaf35",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/verify-theme.mjs",
+      "bytes": 29142,
+      "sha256": "eae9084a5392b64847878a4a344f940e8773d4bada44ef99f436b37ea89176af",
+      "sourceSha256": "43f7b0914167a5d7fc6ba24b1694b796f9bd96c3213e5f500fc4e54b2973b85c",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/aiyouplus-canvas/test/verify-tool-functions.mjs",
+      "bytes": 19018,
+      "sha256": "69c7f15da51680956210350e873a5f88bfaf23226307976b1925ff1a5c84780b",
+      "sourceSha256": "03c2aabd30ab58692e42d377c260e0fbf0e6752fdcc7dd3b3d763c98383fd914",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/canvas-model-settings/app.js",
+      "bytes": 18088,
+      "sha256": "ad3bfec10effaeaa4fd2ae7c7479c8c8374d1e4774a5bf3f05b2fe62531d750b",
+      "sourceSha256": "4c69f1ddccbd86aa0405d514fa7c92d761934c947670958e78e6a5a80eb1485b",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/canvas-model-settings/index.html",
+      "bytes": 8517,
+      "sha256": "08dc9f7e1d1a32612515fe46e3db463608ccdf5feaa587abb2e43bbd2703a171",
+      "sourceSha256": "4cd4321f2c4e76ee6f923c8173b38cbcc968854ee06d3a5ff96545e45c1cb40a",
+      "adapted": true
+    },
+    {
+      "path": "aiyou/vendor/yaml/LICENSE",
+      "bytes": 738,
+      "sha256": "5bba27375d93e9119f76c1015f7672cf9ad5f70952296e0842fb2243d6376869",
+      "sourceSha256": "5bba27375d93e9119f76c1015f7672cf9ad5f70952296e0842fb2243d6376869",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/cli.mjs",
+      "bytes": 7462,
+      "sha256": "0ad1d42d88c0648fb6fbd158b21dcc2b4daa2e34e4d4df7aa949d6978d343d4d",
+      "sourceSha256": "0ad1d42d88c0648fb6fbd158b21dcc2b4daa2e34e4d4df7aa949d6978d343d4d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/compose-collection.js",
+      "bytes": 3613,
+      "sha256": "a7db11a1a7987d6412df8adbbb85ccd4370171f82265703b2b6af2d13c45d646",
+      "sourceSha256": "a7db11a1a7987d6412df8adbbb85ccd4370171f82265703b2b6af2d13c45d646",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/compose-doc.js",
+      "bytes": 1615,
+      "sha256": "0f388537747b5c1a241639413f17fc2b5f831451b5017d6902e46db6842a5fe4",
+      "sourceSha256": "0f388537747b5c1a241639413f17fc2b5f831451b5017d6902e46db6842a5fe4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/compose-node.js",
+      "bytes": 4269,
+      "sha256": "86562c85e4e5737d28b24aae2030b97bc9b672e1f2de5da9e4d25c4571e4345c",
+      "sourceSha256": "86562c85e4e5737d28b24aae2030b97bc9b672e1f2de5da9e4d25c4571e4345c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/compose-scalar.js",
+      "bytes": 3446,
+      "sha256": "37920472755bdaa76399b6d33872f0015ae1fd9ba7faa031c03d501aa8c3e903",
+      "sourceSha256": "37920472755bdaa76399b6d33872f0015ae1fd9ba7faa031c03d501aa8c3e903",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/composer.js",
+      "bytes": 8692,
+      "sha256": "509c0bdb4cef641cc784c130b6cc2b350752f6841798daa1a13cbcaf4fc74c46",
+      "sourceSha256": "509c0bdb4cef641cc784c130b6cc2b350752f6841798daa1a13cbcaf4fc74c46",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/resolve-block-map.js",
+      "bytes": 5071,
+      "sha256": "dcfada448c8fc532ebba96d6788a4b41bb015fc5e697a9544ff429b9c4e4c70a",
+      "sourceSha256": "dcfada448c8fc532ebba96d6788a4b41bb015fc5e697a9544ff429b9c4e4c70a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/resolve-block-scalar.js",
+      "bytes": 7500,
+      "sha256": "af562e2e3cd7ee7b3cb9342984177f6b5c77de73121e87695db3ff635e12d152",
+      "sourceSha256": "af562e2e3cd7ee7b3cb9342984177f6b5c77de73121e87695db3ff635e12d152",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/resolve-block-seq.js",
+      "bytes": 1812,
+      "sha256": "18f54a39d73b600ebbd74a343e6671d0d08423f125bd86963b72dc24d6261911",
+      "sourceSha256": "18f54a39d73b600ebbd74a343e6671d0d08423f125bd86963b72dc24d6261911",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/resolve-end.js",
+      "bytes": 1264,
+      "sha256": "532bf56299183e75bb7c20db75321367c28393b66ecb8ffd540faedd9817f116",
+      "sourceSha256": "532bf56299183e75bb7c20db75321367c28393b66ecb8ffd540faedd9817f116",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/resolve-flow-collection.js",
+      "bytes": 8927,
+      "sha256": "242470b54c0deba1507babba2e879f3005ed2ee3bd53a36affb6ecf82fddd375",
+      "sourceSha256": "242470b54c0deba1507babba2e879f3005ed2ee3bd53a36affb6ecf82fddd375",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/resolve-flow-scalar.js",
+      "bytes": 7417,
+      "sha256": "13bcd9d37afd4ffec4b1b3bc9ae1ecc2cff97e7f7c91b5f58b71c99ddd526b05",
+      "sourceSha256": "13bcd9d37afd4ffec4b1b3bc9ae1ecc2cff97e7f7c91b5f58b71c99ddd526b05",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/resolve-props.js",
+      "bytes": 5579,
+      "sha256": "0b49c6af0145c309883dbf24d1a00260c0c090412be10aaa301de126dad15983",
+      "sourceSha256": "0b49c6af0145c309883dbf24d1a00260c0c090412be10aaa301de126dad15983",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/util-contains-newline.js",
+      "bytes": 1081,
+      "sha256": "60182618fc9fa669e74ab74f4231c15b5d24bc52ab0a419684bb827a00d69be6",
+      "sourceSha256": "60182618fc9fa669e74ab74f4231c15b5d24bc52ab0a419684bb827a00d69be6",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/util-empty-scalar-position.js",
+      "bytes": 850,
+      "sha256": "460516395ef7e961d5248e047ee6d52084f279b76e8af9f3c2bac92da1c7d656",
+      "sourceSha256": "460516395ef7e961d5248e047ee6d52084f279b76e8af9f3c2bac92da1c7d656",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/util-flow-indent-check.js",
+      "bytes": 547,
+      "sha256": "c7c0c9837a1f828de19eb3ee0947dff39c4f69222c762aed9fa2fe14fc46ee3e",
+      "sourceSha256": "c7c0c9837a1f828de19eb3ee0947dff39c4f69222c762aed9fa2fe14fc46ee3e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/compose/util-map-includes.js",
+      "bytes": 471,
+      "sha256": "0330dc34072cb499493176b293228631ca8ebaaaddcdc0e63b02bf24f6a25c2d",
+      "sourceSha256": "0330dc34072cb499493176b293228631ca8ebaaaddcdc0e63b02bf24f6a25c2d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/doc/Document.js",
+      "bytes": 13114,
+      "sha256": "9bc1c9a56de3902d554e77193125b6aadcfaec743073b3417b22c95a8f7d7923",
+      "sourceSha256": "9bc1c9a56de3902d554e77193125b6aadcfaec743073b3417b22c95a8f7d7923",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/doc/anchors.js",
+      "bytes": 2386,
+      "sha256": "ea9a479b1e98d88235ffa6736d0405e2119e9dde7b5249b72185488ab2527261",
+      "sourceSha256": "ea9a479b1e98d88235ffa6736d0405e2119e9dde7b5249b72185488ab2527261",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/doc/applyReviver.js",
+      "bytes": 1950,
+      "sha256": "7271668f41f264e4b9aeb184629cfd11c510b401c5a797fa7194d17a9652976e",
+      "sourceSha256": "7271668f41f264e4b9aeb184629cfd11c510b401c5a797fa7194d17a9652976e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/doc/createNode.js",
+      "bytes": 3138,
+      "sha256": "a39d14026d4cc6ff8d76d90db30c41facc26a146ebed30783bcf28e40b5caa65",
+      "sourceSha256": "a39d14026d4cc6ff8d76d90db30c41facc26a146ebed30783bcf28e40b5caa65",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/doc/directives.js",
+      "bytes": 6237,
+      "sha256": "8f02c3c03571e377e33680b68027d4336234d7a6da3d8c6a8b7f1183c1c428ff",
+      "sourceSha256": "8f02c3c03571e377e33680b68027d4336234d7a6da3d8c6a8b7f1183c1c428ff",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/errors.js",
+      "bytes": 2118,
+      "sha256": "c389d9c448193ce1bcb9641f5eda62cbe56467b2104357d2fc8dd86df88cb07b",
+      "sourceSha256": "c389d9c448193ce1bcb9641f5eda62cbe56467b2104357d2fc8dd86df88cb07b",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/index.js",
+      "bytes": 1769,
+      "sha256": "2d58984e0ae80de4acbd8f009fab332f5ce77d9e1a5f138a3058a0ada6567fb9",
+      "sourceSha256": "2d58984e0ae80de4acbd8f009fab332f5ce77d9e1a5f138a3058a0ada6567fb9",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/log.js",
+      "bytes": 459,
+      "sha256": "f6ccc3593357801851aa1023b202f842733043ac3b25773048d836f89de8108d",
+      "sourceSha256": "f6ccc3593357801851aa1023b202f842733043ac3b25773048d836f89de8108d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/Alias.js",
+      "bytes": 4042,
+      "sha256": "139f5fbb3e7727a9cea89e16b2518f9ffe2e3a37cfb46717e60d23da7d6e739e",
+      "sourceSha256": "139f5fbb3e7727a9cea89e16b2518f9ffe2e3a37cfb46717e60d23da7d6e739e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/Collection.js",
+      "bytes": 5221,
+      "sha256": "e2d3ffdc9a997774602e72b296fba641558bc7355c9f12a3ee0502fb1e541306",
+      "sourceSha256": "e2d3ffdc9a997774602e72b296fba641558bc7355c9f12a3ee0502fb1e541306",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/Node.js",
+      "bytes": 1382,
+      "sha256": "b57b42071f7ebab633626858656ec5187617f2290c272e87edc57467ef591215",
+      "sourceSha256": "b57b42071f7ebab633626858656ec5187617f2290c272e87edc57467ef591215",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/Pair.js",
+      "bytes": 1232,
+      "sha256": "d5dad67916ba0e864a892da63265a062c45c15a191349ef50a540f2ddbae93e5",
+      "sourceSha256": "d5dad67916ba0e864a892da63265a062c45c15a191349ef50a540f2ddbae93e5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/Scalar.js",
+      "bytes": 759,
+      "sha256": "616ac0f6a0a5a6565307a4bb4443691b0dd019c03d6bb8777353750bd3459487",
+      "sourceSha256": "616ac0f6a0a5a6565307a4bb4443691b0dd019c03d6bb8777353750bd3459487",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/YAMLMap.js",
+      "bytes": 5105,
+      "sha256": "d140cfc5aa8d28737bd3c993d977d5a10ab81efe221e36708ac45b3cf18f5dce",
+      "sourceSha256": "d140cfc5aa8d28737bd3c993d977d5a10ab81efe221e36708ac45b3cf18f5dce",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/YAMLSeq.js",
+      "bytes": 3667,
+      "sha256": "9f89417f3cba5f22a4436f67a9ff9dce627344b5874d2ed7957ff9acffb030e4",
+      "sourceSha256": "9f89417f3cba5f22a4436f67a9ff9dce627344b5874d2ed7957ff9acffb030e4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/addPairToJSMap.js",
+      "bytes": 2338,
+      "sha256": "e4977864d75c1fdbf7fc78c9f4329406e153deccfff090fd812dae2b27e6c2c2",
+      "sourceSha256": "e4977864d75c1fdbf7fc78c9f4329406e153deccfff090fd812dae2b27e6c2c2",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/identity.js",
+      "bytes": 1794,
+      "sha256": "1a7cb042ae725ff68d05dc503efbbecbe65281f18b23dfc23f12d1749a440cfe",
+      "sourceSha256": "1a7cb042ae725ff68d05dc503efbbecbe65281f18b23dfc23f12d1749a440cfe",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/nodes/toJS.js",
+      "bytes": 1292,
+      "sha256": "34de93bb4e16abbf317210a7bd1b062ed20acb028cd8395b69b591f433e277b6",
+      "sourceSha256": "34de93bb4e16abbf317210a7bd1b062ed20acb028cd8395b69b591f433e277b6",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/parse/cst-scalar.js",
+      "bytes": 9382,
+      "sha256": "2f72b634348b04b395408ac427fb4f8ee67432244c327561d4b755a28a783b34",
+      "sourceSha256": "2f72b634348b04b395408ac427fb4f8ee67432244c327561d4b755a28a783b34",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/parse/cst-stringify.js",
+      "bytes": 1799,
+      "sha256": "4d14a7a286cff9c1a578ab15839388ea76f77ae79293db25b235394bcc377b51",
+      "sourceSha256": "4d14a7a286cff9c1a578ab15839388ea76f77ae79293db25b235394bcc377b51",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/parse/cst-visit.js",
+      "bytes": 3986,
+      "sha256": "525535fc05841407420be6505804c74d873eb3aaa9319679896f7a24a474ca01",
+      "sourceSha256": "525535fc05841407420be6505804c74d873eb3aaa9319679896f7a24a474ca01",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/parse/cst.js",
+      "bytes": 3242,
+      "sha256": "acc25760d010068844f36f4aefc7fe6f5f6048fd7f8fcc29d4290e154819d1a4",
+      "sourceSha256": "acc25760d010068844f36f4aefc7fe6f5f6048fd7f8fcc29d4290e154819d1a4",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/parse/lexer.js",
+      "bytes": 24149,
+      "sha256": "cb30a2c4628e270ee810530217f3f7bb0f2730ab89f8fbaf1f8a73ccd1883cf5",
+      "sourceSha256": "cb30a2c4628e270ee810530217f3f7bb0f2730ab89f8fbaf1f8a73ccd1883cf5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/parse/line-counter.js",
+      "bytes": 1445,
+      "sha256": "ddfd11ca2cdd42d36bc6c3090a31c21e6bbcc90bf3498bf6aacfbb30c5d79436",
+      "sourceSha256": "ddfd11ca2cdd42d36bc6c3090a31c21e6bbcc90bf3498bf6aacfbb30c5d79436",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/parse/parser.js",
+      "bytes": 35551,
+      "sha256": "0adc5ffa51ffa4c0ceed1f80efa8b188d10f58c7b9389a6d46bc861e6bff34e1",
+      "sourceSha256": "0adc5ffa51ffa4c0ceed1f80efa8b188d10f58c7b9389a6d46bc861e6bff34e1",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/public-api.js",
+      "bytes": 4187,
+      "sha256": "9b318ac7b3a3751127c74f59dd1dd209230a70ca116000348b82faae189f72f0",
+      "sourceSha256": "9b318ac7b3a3751127c74f59dd1dd209230a70ca116000348b82faae189f72f0",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/Schema.js",
+      "bytes": 1547,
+      "sha256": "d3b1bc956a766e2489c36114366f3b3f89762a257ae05ff6271ee3fc8c2a9bf5",
+      "sourceSha256": "d3b1bc956a766e2489c36114366f3b3f89762a257ae05ff6271ee3fc8c2a9bf5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/common/map.js",
+      "bytes": 483,
+      "sha256": "769207eaa56e34c113da10cdc22da845f92b4080ff2b921a72847a38d3ac03d8",
+      "sourceSha256": "769207eaa56e34c113da10cdc22da845f92b4080ff2b921a72847a38d3ac03d8",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/common/null.js",
+      "bytes": 469,
+      "sha256": "f5d5f694ea3a42ef136e0fbcc674dfd7aa0a3da2b8d62183fb750166a12e52bb",
+      "sourceSha256": "f5d5f694ea3a42ef136e0fbcc674dfd7aa0a3da2b8d62183fb750166a12e52bb",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/common/seq.js",
+      "bytes": 484,
+      "sha256": "51fc0e8bfc63d1d9c7c66b0370a069bb33e0dad865080ff76802803597b9909a",
+      "sourceSha256": "51fc0e8bfc63d1d9c7c66b0370a069bb33e0dad865080ff76802803597b9909a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/common/string.js",
+      "bytes": 457,
+      "sha256": "51d0b3aafab2ffa4ad9d86656a3b92c4b4824d0a8806423882ea5f92a1bf8d11",
+      "sourceSha256": "51d0b3aafab2ffa4ad9d86656a3b92c4b4824d0a8806423882ea5f92a1bf8d11",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/core/bool.js",
+      "bytes": 635,
+      "sha256": "9fa696b1efc38cf8c73a398f30d9f9841658aa5afd0b7a6b0822947c3991ba7a",
+      "sourceSha256": "9fa696b1efc38cf8c73a398f30d9f9841658aa5afd0b7a6b0822947c3991ba7a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/core/float.js",
+      "bytes": 1510,
+      "sha256": "139e3964f0e626ad3741500faf51d855ff98eafa2d9e7523cac06260e4515382",
+      "sourceSha256": "139e3964f0e626ad3741500faf51d855ff98eafa2d9e7523cac06260e4515382",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/core/int.js",
+      "bytes": 1407,
+      "sha256": "f0e474254f6877d5dd23bb57017980931ab333a7eaa3d33872247a80d11f754d",
+      "sourceSha256": "f0e474254f6877d5dd23bb57017980931ab333a7eaa3d33872247a80d11f754d",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/core/schema.js",
+      "bytes": 509,
+      "sha256": "481d7c64817b40090d519fb65bd83730dadd4c6baec1440b9bf85d29e52c046e",
+      "sourceSha256": "481d7c64817b40090d519fb65bd83730dadd4c6baec1440b9bf85d29e52c046e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/json/schema.js",
+      "bytes": 1900,
+      "sha256": "9efdd848455f6e0621feb13f3eb762453cb02b09d5e04b6501163cfb26af27ed",
+      "sourceSha256": "9efdd848455f6e0621feb13f3eb762453cb02b09d5e04b6501163cfb26af27ed",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/tags.js",
+      "bytes": 3239,
+      "sha256": "dba2f42d4dbe8cc8b13f662fd97d253da2da5567e71c47115305efede5a888f2",
+      "sourceSha256": "dba2f42d4dbe8cc8b13f662fd97d253da2da5567e71c47115305efede5a888f2",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/binary.js",
+      "bytes": 2800,
+      "sha256": "15d7b0b8516c8190b191ec9a0adaab16808d09751ef534d7829512944072011f",
+      "sourceSha256": "15d7b0b8516c8190b191ec9a0adaab16808d09751ef534d7829512944072011f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/bool.js",
+      "bytes": 841,
+      "sha256": "80a0046224dac3437f22e3b27b0180e1aad82277ab2fee4769094c6d12d67b6f",
+      "sourceSha256": "80a0046224dac3437f22e3b27b0180e1aad82277ab2fee4769094c6d12d67b6f",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/float.js",
+      "bytes": 1626,
+      "sha256": "a90c44db83152e4d902d46f667737dac90aa86b401abdefe89371ac3bd03abfe",
+      "sourceSha256": "a90c44db83152e4d902d46f667737dac90aa86b401abdefe89371ac3bd03abfe",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/int.js",
+      "bytes": 2232,
+      "sha256": "5ff72b08fecc3a924d4a76658a304859db5edb4fadf8893ee837aa06bba60a52",
+      "sourceSha256": "5ff72b08fecc3a924d4a76658a304859db5edb4fadf8893ee837aa06bba60a52",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/merge.js",
+      "bytes": 2616,
+      "sha256": "9c85b5e026e4369a96f3f7b5bc6c05da102dfa2968950b17986201cfe0be542c",
+      "sourceSha256": "9c85b5e026e4369a96f3f7b5bc6c05da102dfa2968950b17986201cfe0be542c",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/omap.js",
+      "bytes": 2581,
+      "sha256": "3174270cd59c0f0e3ffd73b3b44c4de679efd5c681325b7aac8e0935d547bee8",
+      "sourceSha256": "3174270cd59c0f0e3ffd73b3b44c4de679efd5c681325b7aac8e0935d547bee8",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/pairs.js",
+      "bytes": 2854,
+      "sha256": "46ba76da72ad65a6202358c486c6a3084ab7c48a8eb5be60d241d9e198c5a9b5",
+      "sourceSha256": "46ba76da72ad65a6202358c486c6a3084ab7c48a8eb5be60d241d9e198c5a9b5",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/schema.js",
+      "bytes": 912,
+      "sha256": "a7320808484dc6d04817b33b2d09b65ead7ffc1c672ab54e068a80972b17702e",
+      "sourceSha256": "a7320808484dc6d04817b33b2d09b65ead7ffc1c672ab54e068a80972b17702e",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/set.js",
+      "bytes": 3114,
+      "sha256": "e4553b0cbde79090884908f44bb3b4afd04935fc23656a1b87ec1af87f24427a",
+      "sourceSha256": "e4553b0cbde79090884908f44bb3b4afd04935fc23656a1b87ec1af87f24427a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/schema/yaml-1.1/timestamp.js",
+      "bytes": 3775,
+      "sha256": "b157c946dc1b8854aadc4e7994b268ec8afe6d916721cb3580e0752c7d15a5f7",
+      "sourceSha256": "b157c946dc1b8854aadc4e7994b268ec8afe6d916721cb3580e0752c7d15a5f7",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/stringify/foldFlowLines.js",
+      "bytes": 4885,
+      "sha256": "7819679e80222b80c564ea4a9cf3145fa4d5e28a6cfbac248283ac55b0249761",
+      "sourceSha256": "7819679e80222b80c564ea4a9cf3145fa4d5e28a6cfbac248283ac55b0249761",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/stringify/stringify.js",
+      "bytes": 4534,
+      "sha256": "38efb5bc5553e98fee58c825a88131c59184368d8689e3e6f43c652a06e9c167",
+      "sourceSha256": "38efb5bc5553e98fee58c825a88131c59184368d8689e3e6f43c652a06e9c167",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/stringify/stringifyCollection.js",
+      "bytes": 5718,
+      "sha256": "b55fd3b6e3f1346bbcd1fcdc48a59c089b7a4b0e6fac2b46846f7828f9488600",
+      "sourceSha256": "b55fd3b6e3f1346bbcd1fcdc48a59c089b7a4b0e6fac2b46846f7828f9488600",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/stringify/stringifyComment.js",
+      "bytes": 801,
+      "sha256": "490bff57104b7cfdb1893f14528610bb4d0a63c29b314e122233cf308cf96662",
+      "sourceSha256": "490bff57104b7cfdb1893f14528610bb4d0a63c29b314e122233cf308cf96662",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/stringify/stringifyDocument.js",
+      "bytes": 3104,
+      "sha256": "dd5ba1813a16b62955c466bce8d1c16254e90b36d688f863c508dc8fe38f2afe",
+      "sourceSha256": "dd5ba1813a16b62955c466bce8d1c16254e90b36d688f863c508dc8fe38f2afe",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/stringify/stringifyNumber.js",
+      "bytes": 808,
+      "sha256": "26a1980d34a21a80704d356d475a0187a24ebcbeb37a2e3b149d4d791bb65598",
+      "sourceSha256": "26a1980d34a21a80704d356d475a0187a24ebcbeb37a2e3b149d4d791bb65598",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/stringify/stringifyPair.js",
+      "bytes": 5470,
+      "sha256": "bc03ae533d85bf9122e87c0a256c841ae7fbf063499bc3034d49fd9f7b200659",
+      "sourceSha256": "bc03ae533d85bf9122e87c0a256c841ae7fbf063499bc3034d49fd9f7b200659",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/stringify/stringifyString.js",
+      "bytes": 13345,
+      "sha256": "4113b71a9c4c087a197f71452794a6acb9929111f569c973ff4efe7caee8f777",
+      "sourceSha256": "4113b71a9c4c087a197f71452794a6acb9929111f569c973ff4efe7caee8f777",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/test-events.js",
+      "bytes": 4274,
+      "sha256": "5ff5e7f170702d75d4bfd5ef24a35fc95dc2871680c0ae4d714137d4c2cde571",
+      "sourceSha256": "5ff5e7f170702d75d4bfd5ef24a35fc95dc2871680c0ae4d714137d4c2cde571",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/util.js",
+      "bytes": 1008,
+      "sha256": "193b1d92fb7641d78f17a8f560cbe44dd7cdede2eb8935bacd4ca30df2f1a17a",
+      "sourceSha256": "193b1d92fb7641d78f17a8f560cbe44dd7cdede2eb8935bacd4ca30df2f1a17a",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/dist/visit.js",
+      "bytes": 9253,
+      "sha256": "a757e3b924af184b25e2386d1678b1fe341805a516ebf9bccee219b47aebd5e7",
+      "sourceSha256": "a757e3b924af184b25e2386d1678b1fe341805a516ebf9bccee219b47aebd5e7",
+      "adapted": false
+    },
+    {
+      "path": "aiyou/vendor/yaml/package.json",
+      "bytes": 1829,
+      "sha256": "31244b3da44f3ddf3313e74b4e9f493621859997cc5dba2f96d92b7887b4b3f4",
+      "sourceSha256": "31244b3da44f3ddf3313e74b4e9f493621859997cc5dba2f96d92b7887b4b3f4",
+      "adapted": false
+    }
+  ],
+  "adaptations": [
+    "Codex authenticated loopback controller replaces Cordis root integration",
+    "Recovered renderer stays the only graph; original executor and actual durable receipts retained",
+    "Host model naming and metadata use Codex; no second CLI/login flow",
+    "Default media declaration uses unconfigured unavailablePrivateChannel; no APIAI default/Key inherited",
+    "unavailablePrivateChannel production scope allowed in imported provider validation; forbidden suppliers remain blocked",
+    "Original media-preview test accepts injected ffmpeg/ffprobe or PATH instead of DSH fixed paths",
+    "Static original runtime, source fragments and THIRD_PARTY_NOTICES retained",
+    "Timeline canonical original selection uses exact project/session/panel parent message protocol; no DSH application asset-library route remains",
+    "Recovered host shim explicitly rejects legacy independent platform pricing/proxy access; canvas requests stay within its owned protocol",
+    "Verified complete export downloads use HEAD plus bounded sequential Range reads; no partial file is presented as complete and exports above the explicit 512MiB browser limit fail visibly",
+    "Codex keeps private legacy channel identifiers out of the public package; no private default service or DSH configuration is imported",
+    "Timeline originals are selected through the Codex workspace with exact project/session/panel checks",
+    "Export downloads verify all 2 MiB ranges before delivering a complete Blob"
+  ]
+}

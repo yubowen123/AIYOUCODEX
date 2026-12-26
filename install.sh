@@ -147,6 +147,10 @@ if ! "${NODE_PATH}" "${INSTALL_DIR}/scripts/setup-efficiency-hooks.mjs" --apply 
 fi
 printf 'For new hook definitions, review and trust the AIYOUCODEX handlers in native Codex /hooks.\n'
 
+if ! "${NODE_PATH}" "${INSTALL_DIR}/scripts/install-standard-skills.mjs"; then
+  printf 'Could not register the 3D preview skill. Review ~/.agents/skills before retrying.\n' >&2
+fi
+
 THEME_SKILL_SOURCE="${INSTALL_DIR}/skills/aiyoucodex-theme-builder"
 THEME_SKILL_DEST="${CODEX_HOME:-${HOME}/.codex}/skills/aiyoucodex-theme-builder"
 if [[ -f "${THEME_SKILL_SOURCE}/SKILL.md" && ! -e "${THEME_SKILL_DEST}" ]]; then

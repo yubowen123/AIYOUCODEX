@@ -51,6 +51,11 @@ if [[ -n "${HOOK_NODE}" && -f "${INSTALL_DIR}/scripts/install-bundled-plugins.mj
     || printf 'Could not remove bundled plugin registration; review native Plugins.\n' >&2
 fi
 
+if [[ -n "${HOOK_NODE}" && -f "${INSTALL_DIR}/scripts/install-standard-skills.mjs" ]]; then
+  "${HOOK_NODE}" "${INSTALL_DIR}/scripts/install-standard-skills.mjs" --uninstall \
+    || printf 'Could not remove the 3D preview skill. Review ~/.agents/skills.\n' >&2
+fi
+
 for TARGET in \
   "${PLIST_PATH}" \
   "${RESET_PLIST_PATH}" \

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { createCanvasRuntime } from "../lib/canvas-runtime.mjs";
+import { createCodexPrevizRuntime } from "../lib/previz-runtime.mjs";
 import { createMovieWorkspace } from "../lib/movie-workspace.mjs";
 import { modelAdapterEnabled } from '../lib/model-adapter-enabled.mjs';
 import { PREPARE_NATIVE_STARTUP } from '../lib/native-startup.mjs';
@@ -113,8 +115,12 @@ const assetConsoleOptions = {
   logger: (message) => process.stdout.write(`[asset-console] ${message}\n`),
 };
 
+const canvasRuntime = createCanvasRuntime({ repository, assetConsoleOptions, logger: message => process.stderr.write(`[canvas] ${message}\n`) });
+const previzRuntime = createCodexPrevizRuntime({ repository, logger: message => process.stderr.write(`[previz] ${message}\n`) });
+canvasRuntime.start().catch(() => {});
+
 function createAssetConsoleBridge() {
-  return new AssetConsoleBridge({ ...assetConsoleOptions });
+  return new AssetConsoleBridge({ ...assetConsoleOptions, canvasStatus: () => canvasRuntime.descriptor() });
 }
 
 async function disposeRendererSession(session, { destroy = false, disable = false } = {}) {
@@ -133,6 +139,8 @@ async function disposeRendererSession(session, { destroy = false, disable = fals
   session.claudeBridge?.dispose();
   session.agentBridge?.dispose();
   session.layaSearchBridge?.dispose();
+  session.canvasBridge?.dispose();
+  session.previzBridge?.dispose();
   session.openChatCutBridge?.dispose();
   session.appLifecycleBridge?.dispose();
   session.enhancementBridge?.dispose();
@@ -206,6 +214,8 @@ async function attachTarget(target) {
     resolver: "resolveResetMonitorRequest", publicErrorCodes: ["RESET_MONITOR_ERROR"], fallbackError: "监控设置未确认生效，请刷新核对。" });
   const claudeBridge = new EfficiencyBridge(claudeController, { binding: CLAUDE_BINDING,
     resolver: "resolveClaudeRequest", publicErrorCodes: ["CLAUDE_ERROR"], actionPayloadLimits: { "persona-save": 750000 }, fallbackError: "Claude 操作未确认完成；请核对本机连接，输入已保留。" });
+  const canvasBridge = canvasRuntime.bridge({ client, assetConsoleBridge, readContext: () => readActiveConversationContext({ client }) });
+  const previzBridge = previzRuntime.bridge({ assetConsoleBridge, readContext: () => readActiveConversationContext({ client }) });
   const movieWorkspace=createMovieWorkspace(client,assetConsoleBridge);
   const openChatCutBridge=new EfficiencyBridge(movieWorkspace,{binding:"__AIYOUCODEX_OPENCHATCUT_REQUEST__",resolver:"resolveOpenChatCutRequest",
     fallbackError:"AIYOUMOVIE 工作区暂时无法连接。"});
@@ -266,6 +276,10 @@ async function attachTarget(target) {
     await claudeBridge.install(client);
     rendererPhase = "agentBridge";
     await agentBridge.install(client);
+    rendererPhase = "canvasBridge";
+    await canvasBridge.install(client);
+    rendererPhase = "previzBridge";
+    await previzBridge.install(client);
     rendererPhase = "openChatCutBridge";
     await openChatCutBridge.install(client);
     rendererPhase = "appLifecycleBridge";
@@ -295,6 +309,8 @@ async function attachTarget(target) {
       resetMonitorBridge,
       claudeBridge,
       agentBridge,
+      canvasBridge,
+      previzBridge,
       openChatCutBridge,
       appLifecycleBridge,
       enhancementBridge,
@@ -325,6 +341,8 @@ async function attachTarget(target) {
     resetMonitorBridge.dispose();
     claudeBridge.dispose();
     agentBridge.dispose();
+    canvasBridge.dispose();
+    previzBridge.dispose();
     openChatCutBridge.dispose();
     client.close();
     throw error;
@@ -649,6 +667,7 @@ function stop() {
   await Promise.allSettled(closing.map((session) => disposeRendererSession(session, { destroy: !options.watch, disable: disabled })));
   layaSearchController.stop();
   await claudeController.stopAll();
+  await Promise.allSettled([canvasRuntime.dispose(), previzRuntime.dispose()]);
 
   })();
   return stopPromise;

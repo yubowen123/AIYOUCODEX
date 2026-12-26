@@ -57,6 +57,15 @@ if (Test-Path -LiteralPath $hookSetup -PathType Leaf) {
   } catch { Write-Warning "Could not remove AIYOUCODEX hook handlers; review native /hooks." }
 }
 
+$skillSetup = Join-Path $fullInstallDir "scripts\install-standard-skills.mjs"
+if (Test-Path -LiteralPath $skillSetup -PathType Leaf) {
+  try {
+    $runtimeConfig = Get-Content -LiteralPath (Join-Path $fullInstallDir "windows\config.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    & $runtimeConfig.nodePath $skillSetup --uninstall
+    if ($LASTEXITCODE -ne 0) { Write-Warning "Could not remove the 3D preview skill. Review .agents/skills." }
+  } catch { Write-Warning "The 3D preview skill was preserved. Review .agents/skills." }
+}
+
 $targets = @(
   (Join-Path $startupDir "AIYOUcodex.lnk"),
   (Join-Path $startMenuDir "AIYOUcodex.lnk"),

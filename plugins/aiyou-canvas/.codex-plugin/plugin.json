@@ -1,0 +1,16 @@
+{
+  "name": "aiyou-canvas",
+  "version": "1.0.1",
+  "description": "AIYOUcodex local shared creative canvas, driven from the current Codex conversation.",
+  "author": { "name": "AIYOUcodex" },
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "创作画布",
+    "shortDescription": "对话与画布协作的本地创作工作区",
+    "longDescription": "真实项目、节点、连线、素材、剪辑时间线与3D导演台；多对话共享版本与保存回执。",
+    "developerName": "AIYOUcodex",
+    "category": "Productivity",
+    "defaultPrompt": ["打开创作画布的项目列表", "读取当前画布并修改节点"]
+  }
+}
