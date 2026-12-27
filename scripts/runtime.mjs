@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { sharedResetMonitorEnvironment } from "../lib/reset-monitor-store.mjs";
 import { createRuntimePlan } from "../lib/runtime-plan.mjs";
 import { resolveLoopbackPort } from "../lib/runtime-port.mjs";
 import { provisionAssetConsoleState } from "../lib/workspace-enhancements.mjs";
@@ -39,7 +40,7 @@ const preferredTaskboardPort = Number(process.env.CODEX_TASKBOARD_PORT || 47823)
 const taskboardPort = await resolveLoopbackPort(preferredTaskboardPort);
 const preferredAssetConsolePort = Number(process.env.CODEX_ASSET_CONSOLE_PORT || 5177);
 const assetConsolePort = await resolveLoopbackPort(preferredAssetConsolePort);
-runtimeEnvironment = { ...runtimeEnvironment, CODEX_ASSET_CONSOLE_PORT: String(assetConsolePort) };
+runtimeEnvironment = { ...runtimeEnvironment, ...sharedResetMonitorEnvironment(runtimeEnvironment), CODEX_ASSET_CONSOLE_PORT: String(assetConsolePort) };
 const plan = createRuntimePlan({ root, port: options.port, taskboardPort, environment: runtimeEnvironment });
 let stopping = false;
 
@@ -76,6 +77,11 @@ while (!stopping) {
   const enabled = await isEnhancementEnabled();
   if (enabled !== active) {
     active = enabled;
+    if (enabled && process.platform === "darwin") {
+      void import("../lib/reset-monitor-service.mjs")
+        .then(({ startResetMonitor }) => startResetMonitor({ installDir: root }))
+        .catch(error => process.stderr.write("[reset-monitor] startup skipped: " + error.message + "\n"));
+    }
     await supervisor.setEnabled(enabled);
     process.stdout.write(`[runtime] enhancement ${enabled ? 'enabled' : 'paused'}\n`);
   }

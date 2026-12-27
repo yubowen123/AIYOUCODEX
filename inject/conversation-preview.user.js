@@ -2053,29 +2053,24 @@
         opacity: 0.68;
       }
       #${RESET_NOTICE_ID} {
-        display: grid !important; flex: 0 1 122px; grid-template-columns: 6px minmax(0, 1fr); gap: 5px;
-        align-items: center; width: 122px; min-width: 48px; height: 32px; padding: 3px 7px; margin: 0;
-        border: 1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius: 10px;
-        background: color-mix(in srgb, currentColor 6%, Canvas); color: #586273;
+        display: grid !important; position: relative; flex: 0 1 148px; grid-template-columns: minmax(0, 1fr) auto; gap: 7px;
+        align-items: center; box-sizing: border-box; width: 148px; min-width: 132px; height: 28px !important; padding: 3px 8px 6px; margin: 0;
+        border: 1px solid var(--aiyou-card-border, color-mix(in srgb, currentColor 16%, transparent)); border-radius: var(--aiyou-radius-button, 9px);
+        background: var(--aiyou-fill-control, color-mix(in srgb, currentColor 6%, Canvas)); color: var(--aiyou-text, var(--color-text-primary, CanvasText));
         cursor: pointer; -webkit-app-region: no-drag; font-variant-numeric: tabular-nums;
         text-align: left; transition: border-color 120ms ease, background 120ms ease;
       }
-      #${RESET_NOTICE_ID}::before {
-        display: block; grid-column: 1; grid-row: 1 / span 2; align-self: center; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
-        box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent); content: "";
-      }
-      #${RESET_NOTICE_ID}[data-alert-level="yellow"] { border-color: #c17b12; }
-      #${RESET_NOTICE_ID}[data-alert-level="red"] { border-color: #c0392b; }
-      #${RESET_NOTICE_ID} span, #${RESET_NOTICE_ID} strong {
-        grid-column: 2;
-        display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-        font-size: 9px; line-height: 12px; text-align: left;
-      }
-      #${RESET_NOTICE_ID} span { grid-row: 1; }
-      #${RESET_NOTICE_ID} strong { grid-row: 2; }
-      #${RESET_NOTICE_ID} strong { font-size: 11px; font-weight: 700; line-height: 13px; }
+      #${RESET_NOTICE_ID}::before { display:none!important; content:none!important; }
+      #${RESET_NOTICE_ID} > span, #${RESET_NOTICE_ID} > strong { display:block; grid-row:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:16px; }
+      #${RESET_NOTICE_ID} > span { grid-column:1; font-size:10px; font-weight:500; }
+      #${RESET_NOTICE_ID} > strong { grid-column:2; font-size:13px; font-weight:750; text-align:right; }
+      #${RESET_NOTICE_ID} [data-reset-probability-track] { position:absolute; left:8px; right:8px; bottom:3px; height:2px; border-radius:999px; background:color-mix(in srgb,currentColor 16%,transparent); overflow:hidden; }
+      #${RESET_NOTICE_ID} [data-reset-probability-fill] { display:block; width:var(--reset-probability,0%); height:100%; background:var(--aiyou-accent,currentColor); border-radius:inherit; }
       #${RESET_NOTICE_ID}:hover { background: color-mix(in srgb, currentColor 10%, Canvas); }
       #${RESET_NOTICE_ID}:focus-visible { outline: 2px solid #3878ef; outline-offset: 2px; }
+      #app-shell-sidebar:has([data-aiyoucodex-fallback-icon-rail]) #${RESET_NOTICE_ID} {
+        min-width: 78px;
+      }
       #app-shell-sidebar:has([data-aiyoucodex-fallback-icon-rail]) #${USAGE_ID} {
         flex: 0 1 112px !important;
         min-width: 64px !important;
@@ -2087,23 +2082,46 @@
         box-shadow: 0 24px 80px #0003; font-size: 13px;
       }
       #${RESET_DIALOG_ID}::backdrop { background: #0006; }
-      #${RESET_DIALOG_ID} [data-reset-shell] { display: grid; gap: 14px; padding: 22px; }
+      #${RESET_DIALOG_ID} { --reset-ink:var(--aiyou-text,var(--color-text-primary,CanvasText)); --reset-muted:var(--aiyou-muted,var(--color-text-secondary,color-mix(in srgb,CanvasText 70%,Canvas))); --reset-line:var(--aiyou-card-border,var(--color-border-default,color-mix(in srgb,CanvasText 16%,Canvas))); --reset-fill:var(--aiyou-fill-card,var(--color-background-surface,color-mix(in srgb,CanvasText 4%,Canvas))); color:var(--reset-ink); }
+      #${RESET_DIALOG_ID} [data-reset-shell] { display: grid; gap: 18px; padding: 20px; }
       #${RESET_DIALOG_ID} header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
       #${RESET_DIALOG_ID} [data-reset-eyebrow] { margin: 0 0 5px; color: color-mix(in srgb, CanvasText 56%, transparent); font-size: 10px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
       #${RESET_DIALOG_ID} h2 { margin: 0; font-size: 23px; letter-spacing: -.02em; }
       #${RESET_DIALOG_ID} [data-reset-close] { display: inline-grid; place-items: center; flex: 0 0 auto; width: 38px; height: 38px; border: 1px solid color-mix(in srgb, CanvasText 16%, transparent); border-radius: 11px; background: color-mix(in srgb, CanvasText 5%, Canvas); color: inherit; font-size: 21px; line-height: 1; cursor: pointer; }
       #${RESET_DIALOG_ID} [data-reset-close]:hover { background: color-mix(in srgb, CanvasText 10%, Canvas); }
-      #${RESET_DIALOG_ID} [data-reset-hero] { display: grid; gap: 7px; padding: 18px; border: 1px solid color-mix(in srgb, CanvasText 12%, transparent); border-radius: 16px; background: color-mix(in srgb, CanvasText 5%, Canvas); }
+      #${RESET_DIALOG_ID} [data-reset-hero] { display:grid; gap:9px; padding:20px; border:1px solid var(--reset-line); border-radius:var(--aiyou-radius-card,16px); background:var(--reset-fill); }
       #${RESET_DIALOG_ID} [data-reset-hero-question] { color: CanvasText; font-size: 14px; font-weight: 760; letter-spacing: -.01em; }
+      #${RESET_DIALOG_ID} [data-reset-freshness] { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; color:var(--reset-muted); font-size:12px; line-height:1.55; }
+      #${RESET_DIALOG_ID} [data-reset-freshness] span { flex:1 1 230px; }
+      #${RESET_DIALOG_ID} [data-reset-check-now] { flex:0 0 auto; width:auto; min-width:max-content; height:auto; min-height:30px; white-space:nowrap; line-height:1.4; padding:5px 12px; color:var(--reset-ink); border:1px solid var(--reset-line); border-radius:9px; font-size:12px; cursor:pointer; }
+      #${RESET_DIALOG_ID} [data-reset-check-now]:disabled { opacity:.65; cursor:default; }
+      #${RESET_DIALOG_ID} [data-reset-check-now][hidden], #${RESET_DIALOG_ID} [data-reset-deadline]:empty { display:none; }
+      #${RESET_DIALOG_ID} [data-reset-deadline] { font-weight:700; font-size:14px; line-height:1.5; color:var(--reset-ink); }
       #${RESET_DIALOG_ID} [data-reset-hero-status] { color: color-mix(in srgb, CanvasText 62%, transparent); font-size: 12px; }
-      #${RESET_DIALOG_ID} [data-reset-hero-value] { color: CanvasText; font-size: 29px; font-weight: 780; line-height: 1.1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+      #${RESET_DIALOG_ID} [data-reset-hero-value] { color:var(--reset-ink); font-size:38px; font-weight:780; line-height:1.1; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
       #${RESET_DIALOG_ID} [data-reset-hero-summary] { color: color-mix(in srgb, CanvasText 70%, transparent); line-height: 1.5; overflow-wrap: anywhere; }
       #${RESET_DIALOG_ID} [data-reset-hero-delivery] { color: color-mix(in srgb, CanvasText 70%, transparent); font-size: 12px; font-weight: 700; line-height: 1.45; }
       #${RESET_DIALOG_ID} [data-reset-hero-confidence] { color: color-mix(in srgb, CanvasText 56%, transparent); font-size: 11px; }
-      #${RESET_DIALOG_ID} [data-reset-meta] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-      #${RESET_DIALOG_ID} [data-reset-meta-card] { min-width: 0; padding: 11px; border: 1px solid color-mix(in srgb, CanvasText 11%, transparent); border-radius: 12px; background: color-mix(in srgb, CanvasText 3%, Canvas); }
-      #${RESET_DIALOG_ID} [data-reset-meta-card] small { display: block; margin-bottom: 5px; color: color-mix(in srgb, CanvasText 55%, transparent); font-size: 10px; }
-      #${RESET_DIALOG_ID} [data-reset-meta-card] strong { display: block; overflow: hidden; color: CanvasText; font-size: 12px; line-height: 1.35; text-overflow: ellipsis; overflow-wrap: anywhere; }
+      #${RESET_DIALOG_ID} [data-reset-meta] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+      #${RESET_DIALOG_ID} [data-reset-meta-card] { min-width:0; padding:14px; border:1px solid var(--reset-line); border-radius:var(--aiyou-radius-card,12px); background:var(--reset-fill); }
+      #${RESET_DIALOG_ID} [data-reset-meta-card] small { display:block; margin-bottom:7px; color:var(--reset-muted); font-size:11px; }
+      #${RESET_DIALOG_ID} [data-reset-meta-card] strong { display:block; color:var(--reset-ink); font-size:19px; line-height:1.35; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+      #${RESET_DIALOG_ID} [data-reset-meta-card] p { margin:5px 0 0; color:var(--reset-muted); font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
+      #${RESET_DIALOG_ID} [data-reset-quality], #${RESET_DIALOG_ID} [data-reset-range], #${RESET_DIALOG_ID} [data-reset-coverage] { color:var(--reset-muted); font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+      #${RESET_DIALOG_ID} [data-reset-analysis], #${RESET_DIALOG_ID} [data-reset-timeline] { display:grid; gap:10px; }
+      #${RESET_DIALOG_ID} [data-reset-pattern] { margin:0; font-size:12px; line-height:1.7; color:var(--reset-muted); }
+      #${RESET_DIALOG_ID} [data-reset-reasons] { display:grid; gap:8px; }
+      #${RESET_DIALOG_ID} [data-reset-reason] { padding:12px 14px; border:1px solid var(--reset-line); border-radius:var(--aiyou-radius-card,12px); background:var(--reset-fill); }
+      #${RESET_DIALOG_ID} [data-reset-reason] strong { display:block; color:var(--reset-ink); font-size:12px; margin-bottom:5px; }
+      #${RESET_DIALOG_ID} [data-reset-reason] p { margin:0; color:var(--reset-muted); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+      #${RESET_DIALOG_ID} [data-reset-reason] a, #${RESET_DIALOG_ID} [data-reset-timeline] a { color:var(--aiyou-link,var(--aiyou-accent,LinkText)); font-size:11px; text-underline-offset:3px; }
+      #${RESET_DIALOG_ID} [data-reset-round] { display:grid; grid-template-columns:82px minmax(0,1fr); gap:10px; padding:12px 0; border-bottom:1px solid var(--reset-line); }
+      #${RESET_DIALOG_ID} [data-reset-round] time { color:var(--reset-muted); font-size:11px; line-height:1.6; }
+      #${RESET_DIALOG_ID} [data-reset-round] strong { color:var(--reset-ink); font-size:12px; }
+      #${RESET_DIALOG_ID} [data-reset-round] p { color:var(--reset-muted); font-size:12px; line-height:1.6; margin:4px 0; overflow-wrap:anywhere; }
+      #${RESET_DIALOG_ID} [data-reset-hero-summary] { color:var(--reset-ink); }
+      #${RESET_DIALOG_ID} details > summary { color:var(--reset-muted); }
+      #${RESET_DIALOG_ID} details[open] > summary { margin-bottom:12px; }
       #${RESET_DIALOG_ID} [data-reset-feed] { display: grid; gap: 8px; }
       #${RESET_DIALOG_ID} [data-reset-section-title] { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 750; }
       #${RESET_DIALOG_ID} [data-reset-section-title] span { color: color-mix(in srgb, CanvasText 52%, transparent); font-size: 11px; font-weight: 500; }
@@ -3525,7 +3543,7 @@
       html[data-aiyou-panel-resizing] { cursor:ew-resize!important;user-select:none!important; }
       html[data-aiyou-panel-resizing] iframe { pointer-events:none!important; }
 
-      #${RESET_DIALOG_ID} [data-reset-meta], #${RESET_DIALOG_ID} [data-reset-history], #${RESET_DIALOG_ID} [data-reset-scope], #${RESET_DIALOG_ID} [data-reset-time], #${RESET_DIALOG_ID} [data-reset-hero-confidence] { display:none; }
+      #${RESET_DIALOG_ID} [data-reset-meta] { display:grid; }
       #aiyoucodex-skill-details:not([hidden]) { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
       #aiyou-conversation-settings[data-codex-workspace-side-panel] {
         --conversation-ink:var(--aiyou-text,var(--color-text-primary,CanvasText));
@@ -7245,7 +7263,9 @@
 
   function requestResetMonitor(action, fields = {}) {
     if (destroyed || resetMonitorPending) return;
-    const message = document.querySelector("[data-reset-monitor-message]");
+    const message = action === "refresh" ? document.querySelector("[data-reset-freshness] span")
+      : document.querySelector("[data-reset-monitor-message]");
+    if (!message) return;
     const binding = window.__aiyoucodexResetMonitorRequest__;
     if (typeof binding !== "function") {
       clearModuleLoadingState(message); message.textContent = "本地监控连接尚未就绪，请稍后刷新。"; message.dataset.error = "true"; return;
@@ -7254,7 +7274,11 @@
     const timer = setTimeout(() => resolveResetMonitorRequest({ requestId, ok: false,
       error: "请求结果尚未确认，请刷新实际计划。输入内容已保留。" }), 20000);
     resetMonitorPending = { requestId, action, timer };
-    renderModuleLoadingState(message, { title: action === "save" ? "正在保存并核对定时计划…" : "正在读取定时计划…" });
+    if (action === "refresh") {
+      const dialog = document.getElementById(RESET_DIALOG_ID);
+      delete dialog.dataset.resetError;
+      renderResetNoticeDetails(dialog);
+    } else renderModuleLoadingState(message, { title: action === "save" ? "正在保存并核对定时计划…" : "正在读取定时计划…" });
     message.dataset.error = "false";
     renderResetMonitorSettings();
     const failed = () => resolveResetMonitorRequest({ requestId, ok: false, error: "本地连接失败，请刷新后重试。" });
@@ -7266,6 +7290,13 @@
     if (!pending || response?.requestId !== pending.requestId || destroyed) return false;
     clearTimeout(pending.timer); resetMonitorPending = null;
     const valid = response.ok && response.data?.available === true;
+    if (pending.action === "refresh") {
+      const dialog = document.getElementById(RESET_DIALOG_ID);
+      if (dialog && !valid) {
+        dialog.dataset.resetError = response.error || "未能确认检查请求，请稍后重试";
+        renderResetNoticeDetails(dialog);
+      }
+    }
     if (response.ok) resetMonitorSnapshot = response.data;
     if (valid && pending.action === "save") resetMonitorDirty = false;
     if (valid) {
@@ -10007,72 +10038,31 @@
   }
 
   function resetNoticePresentation() {
-    const notice = usage.resetNotice || {};
-    const event = ["scheduled", "tentative"].includes(notice.active?.status)
-      && notice.active?.deliveryStatus !== "delivered" ? notice.active : null;
-    const now = Date.now();
-    const interval = notice.monitor?.intervalMinutes ?? notice.intervalMinutes ?? (notice.intervalHours || 0.25) * 60;
-    const stale = notice.checkStatus !== "ok" || !notice.lastSuccessAt || now - Date.parse(notice.lastSuccessAt) > Math.max(5, interval * 2) * 60000;
-    const confidence = notice.confidence || {};
-    const score = event ? Number(confidence.value) : NaN;
-    const alertLevel = event ? confidence.alertLevel || (score >= 90 ? "red" : score >= 70 ? "yellow" : "none") : "none";
-    let label = "下次重置", value = "暂无可信预告", color = "#586273";
-    if (notice.checkStatus === "never" || !notice.checkStatus) value = "等待首次检查";
-    else if (notice.checkStatus === "error" || notice.checkStatus === "partial") value = "信息待核验";
-    else if (stale) value = "公告待更新";
-    if (event) {
-      if (!["original", "rss"].includes(event.verification)) value = "线索待核验";
-      else if (event.status === "tentative") {
-        value = score >= 70 ? "有预告 · 时间待确认" : "暂无可信预告";
-        color = alertLevel === "red" ? "#c0392b" : alertLevel === "yellow" ? "#c17b12" : "#586273";
-      }
-      else if (event.status === "scheduled" && Number.isFinite(Date.parse(event.targetAt))) {
-        if (score < 70) {
-          label = "下次重置";
-          value = "暂无可信预告";
-          color = "#667085";
-        } else {
-          const remaining = Date.parse(event.targetAt) - now;
-          label = event.precision === "window" ? "预计窗口截止" : event.precision === "deadline" ? "预计最晚重置" : "预计重置倒计时";
-          if (remaining <= 0) {
-            value = "已到时 · 待核验";
-            color = "#b93832";
-          } else {
-            const minutes = Math.ceil(remaining / 60000);
-            const days = Math.floor(minutes / 1440), hours = Math.floor(minutes % 1440 / 60);
-            value = `${days ? `${days}天 ` : ""}${String(hours).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-            color = alertLevel === "red" ? "#c0392b" : "#c17b12";
-          }
-        }
-        if (stale) label += " · 待复核";
-      }
-    }
-    if (notice.monitor?.enabled === false) label = "下次重置 · 监控暂停";
-    else if (notice.monitor?.running === false) label = "下次重置 · 后台未连接";
-    else if (stale && !label.includes("待复核")) label += " · 待更新";
-    const forecast = notice.probability;
-    label = "24h 重置概率";
-    value = forecast?.value != null ? `${forecast.stale ? "≈ " : ""}${forecast.value}%` : "待估计";
-    color = "var(--color-text-primary, CanvasText)";
-    return { label, value, color, stale, score, alertLevel };
+    const notice = usage.resetNotice || {}, forecast = notice.probability || {};
+    const numeric = typeof forecast.value === "number" && Number.isFinite(forecast.value) && forecast.value >= 0 && forecast.value <= 100;
+    const interval = notice.monitor?.intervalMinutes ?? notice.intervalMinutes ?? 15;
+    const stale = Boolean(forecast.stale) || notice.checkStatus !== "ok" || !notice.lastSuccessAt
+      || Date.now() - Date.parse(notice.lastSuccessAt) > Math.max(5, interval * 2) * 60000;
+    const approximate = numeric && (Boolean(forecast.estimated) || stale || Boolean(forecast.baseline));
+    return { label: "Tibo 重置概率", value: numeric ? `${approximate ? "≈" : ""}${Math.round(forecast.value)}%` : "样本不足",
+      probability: numeric ? forecast.value : null, stale, approximate,
+      alertLevel: numeric && forecast.value >= 90 ? "red" : numeric && forecast.value >= 70 ? "yellow" : "none" };
   }
 
   function updateResetNotice() {
     const button = document.getElementById(RESET_NOTICE_ID);
     if (!button) return;
-    const view = resetNoticePresentation();
-    setTextIfChanged(button.querySelector("span"), view.label);
-    setTextIfChanged(button.querySelector("strong"), view.value);
-    button.style.color = view.color;
+    const view = resetNoticePresentation(), notice = usage.resetNotice || {};
+    setTextIfChanged(button.querySelector(":scope > span"), view.label);
+    setTextIfChanged(button.querySelector(":scope > strong"), view.value);
+    button.style.removeProperty("color");
+    button.style.setProperty("--reset-probability", `${view.probability ?? 0}%`);
     button.dataset.stale = String(view.stale);
     button.dataset.alertLevel = view.alertLevel;
-    button.dataset.state = ["scheduled", "tentative"].includes(usage.resetNotice?.active?.status)
-      && usage.resetNotice.active?.deliveryStatus !== "delivered"
-      ? usage.resetNotice.active.status : "empty";
-    const notice = usage.resetNotice || {};
-    const active = ["scheduled", "tentative"].includes(notice.active?.status)
-      && notice.active?.deliveryStatus !== "delivered" ? notice.active : null;
-    const title = `${view.label}：${view.value}。${active?.summary || "点击查看最近信号和监控计划。"}\n预告发布：${resetLocalTime(active?.publishedAt)}\n最近检查：${resetLocalTime(notice.lastCheckAt)} · ${resetMonitorIntervalLabel(notice.monitor || notice)}（RSS 转发可能延迟）`;
+    button.dataset.state = view.probability == null ? "insufficient" : "estimated";
+    const track = button.querySelector("[data-reset-probability-track]");
+    if (track) track.hidden = view.probability == null;
+    const title = `${view.label}：${view.value}（未来 24 小时）。${notice.probability?.reason || "历史样本不足，暂不提供数字估计。"}${view.stale ? " 当前数据未完全更新，仅供历史参考。" : ""}\n最近检查：${resetLocalTime(notice.lastCheckAt)} · ${notice.monitor?.enabled === false ? "已暂停" : resetMonitorIntervalLabel(notice.monitor || notice)}`;
     button.title = title;
     button.setAttribute("aria-label", title);
     const dialog = document.getElementById(RESET_DIALOG_ID);
@@ -10185,102 +10175,123 @@
     if (caption) caption.textContent = "最近 12 周 · " + resetTimeZoneLabel() + " · " + history.length + " 条本地记录";
   }
 
+  function resetEvidenceLink(url, label = "原帖 ↗") {
+    if (!/^https:\/\/(?:x\.com|twitter\.com)\/thsottiaux\/status\/\d{16,22}\/?$/.test(url || "")) return null;
+    const link = document.createElement("a"); link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = label;
+    return link;
+  }
+
   function renderResetNoticeDetails(dialog) {
-    const notice = usage.resetNotice || {}, event = ["scheduled", "tentative"].includes(notice.active?.status)
-      && notice.active?.deliveryStatus !== "delivered" ? notice.active : null;
-    const view = resetNoticePresentation();
-    const delivery = resetDeliveryPresentation(event, notice);
+    const notice = usage.resetNotice || {}, forecast = notice.probability || {}, analysis = notice.analysis || {};
+    const metrics = analysis.metrics || {}, accuracy = analysis.accuracy || {}, fulfillment = analysis.announcementFulfillment || {};
+    const view = resetNoticePresentation(), timeMode = dialog.dataset.resetTimeMode || "absolute";
     const set = (selector, value) => setTextIfChanged(dialog.querySelector(selector), value == null ? "" : String(value));
-    const history = Array.isArray(notice.recent) ? notice.recent.slice(0, 5) : [];
-    const completed = history.find((candidate) => candidate?.status === "completed");
-    const analysis = notice.analysis || {};
-    const confidence = event ? notice.confidence || event.confidence : null;
-    const timeMode = dialog.dataset.resetTimeMode || "absolute";
-    const monitorLabel = notice.monitor?.available === false ? "计划暂不可读"
-      : notice.monitor?.configured === false ? "尚未配置"
-        : notice.monitor?.enabled === false ? "已暂停" : `${resetMonitorIntervalLabel(notice.monitor || notice)} · ${notice.monitor?.running === false ? "后台未连接" : "内置后台"}`;
-    const heroStatus = event ? `${resetEventLabel(event)} · ${resetVerificationLabel(event)}` : notice.checkStatus === "error" ? "检查失败 · 保留上次记录" : "下次重置";
-    const scoreValue = Number(confidence?.value);
-    const alertLevel = confidence?.alertLevel || (scoreValue >= 90 ? "red" : scoreValue >= 70 ? "yellow" : "none");
-    const heroValue = event?.status === "scheduled" && event.verification !== "unverified"
-      ? (alertLevel === "none" ? "未达到 70% 预警阈值" : view.value)
-      : event?.status === "tentative" ? "有预告 · 时间待确认" : "暂无可信的下次重置预告";
-    const heroSummary = event?.summary || (notice.checkStatus === "error" ? "本次采集未完成，保留历史记录；无法确认是否有新预告。" : "最近检查没有发现可信的下一次重置预告；已完成公告保留在历史信号中。");
-    const forecast = notice.probability;
-    const done = forecast?.latestCompleted || completed;
-    const today = done && new Date(done.publishedAt).toLocaleDateString("en-CA", {timeZone: "Asia/Shanghai"}) === new Date().toLocaleDateString("en-CA", {timeZone: "Asia/Shanghai"});
-    set("[data-reset-hero-status]", today ? `今日已重置 · ${resetLocalTime(done.publishedAt)}` : "未来 24 小时重置概率");
+    const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+    const percent = value => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100 ? `${Math.round(value)}%` : "暂无样本";
+    const metric = (key, value, note) => { set(`[data-reset-meta-card='${key}'] strong`, value); set(`[data-reset-meta-card='${key}'] p`, note); };
+    const done = forecast.latestCompleted || (notice.recent || []).find(row => row.status === "completed");
+    set("[data-reset-hero-status]", "未来 24 小时 · 公开重置可能性");
     set("[data-reset-hero-value]", view.value);
-    set("[data-reset-hero-summary]", forecast?.reason || heroSummary);
-    set("[data-reset-hero-question]", "未来 24 小时会再次重置吗？");
-    set("[data-reset-hero-delivery]", today ? "作者已宣布处理完成；当前账号是否到账仍以实际额度为准。" : "根据 Tibo 帖子与回复估计；概率未经统计校准。");
-    set("[data-reset-hero-confidence]", confidence?.value != null ? `证据置信度 ${confidence.value}% · ${alertLevel === "red" ? "红色预警" : alertLevel === "yellow" ? "黄色预警" : "低于 70% 不预警"}（非账号重置概率）` : "下一次预告：暂无可预警证据；历史信号不代表重置概率");
-    const confidenceNode = dialog.querySelector("[data-reset-hero-confidence]");
-    if (confidenceNode) confidenceNode.style.color = alertLevel === "red" ? "#c0392b" : alertLevel === "yellow" ? "#c17b12" : "#667085";
-    set("[data-reset-meta-card='completed'] strong", analysis.latestCompletedAt ? resetLocalTime(analysis.latestCompletedAt) : completed ? resetLocalTime(completed.publishedAt) : "暂无记录");
-    set("[data-reset-meta-card='checked'] strong", resetLocalTime(notice.lastCheckAt));
-    set("[data-reset-meta-card='schedule'] strong", monitorLabel);
-    const historyCount = analysis?.history?.length ?? analysis?.counts?.historyTotal ?? analysis?.counts?.total;
-    set("[data-reset-meta-card='history'] strong", historyCount != null ? `${historyCount} 条信号` : "暂无");
-    const range = event?.targetAt && alertLevel !== "none" ? `${event.windowStartAt ? `${resetLocalTime(event.windowStartAt)} — ` : ""}${resetLocalTime(event.targetAt)}`
-      : event?.publishedAt ? "公告时间：" + resetLocalTime(event.publishedAt) : "未提供明确时间";
-    set("[data-reset-time]", range);
-    set("[data-reset-scope]", event ? `适用范围：${event.scope || "未说明"}` : "适用范围：未说明");
-    set("[data-reset-local-time]", resetLocalTime(new Date().toISOString()) + " · " + resetTimeZoneLabel());
-    renderResetHistoryHeatmap(dialog, analysis);
-    dialog.querySelectorAll("[data-reset-time-mode]").forEach((button) => {
-      const active = button.dataset.resetTimeMode === timeMode;
-      button.setAttribute("aria-pressed", String(active));
-      button.dataset.active = String(active);
-    });
-    const feed = dialog.querySelector("[data-reset-feed-list]");
-    set("[data-reset-history-summary]", analysis.summary || "暂无历史重置信号可供分析。");
-    feed?.replaceChildren();
-    if (!history.length) {
-      const empty = document.createElement("div"); empty.setAttribute("data-reset-signal", ""); empty.textContent = "暂无已记录的重置信号。"; feed?.appendChild(empty);
-    } else history.forEach((candidate) => {
+    const monitor = notice.monitor || {};
+    const refresh = dialog.querySelector("[data-reset-check-now]");
+    const waiting = monitor.checking || resetMonitorPending?.action === "refresh";
+    refresh.hidden = !monitor.supportsRefresh;
+    refresh.disabled = monitor.enabled === false || Boolean(waiting || resetMonitorPending);
+    set("[data-reset-check-now]", waiting ? "检查中…" : "立即检查");
+    const next = Number.isFinite(monitor.nextRunAt) && monitor.nextRunAt > Date.now()
+      ? " · 下次 " + resetLocalTime(new Date(monitor.nextRunAt).toISOString()) : "";
+    const schedule = monitor.enabled === false ? "已暂停自动检查"
+      : monitor.running === false ? "等待后台连接"
+      : waiting ? "正在检查新公告" : resetMonitorIntervalLabel(notice.monitor || notice) + "自动检查" + next;
+    const last = notice.lastSuccessAt ? "上次成功 " + resetLocalTime(notice.lastSuccessAt) : "等待首次成功采集";
+    set("[data-reset-freshness] span", dialog.dataset.resetError || [schedule, last].join(" · "));
+    const active = notice.active;
+    const upcoming = active?.status === "scheduled" && Date.parse(active.targetAt) > Date.now()
+      && (!forecast.activePromiseId || forecast.activePromiseId === active.id);
+    set("[data-reset-deadline]", upcoming ? (active.precision === "deadline" ? "预告截止 " : "预告时间 ")
+      + resetLocalTime(active.targetAt) + "（" + resetTimeZoneLabel() + "）" : "");
+    set("[data-reset-hero-summary]", forecast.reason || "还没有足够历史记录判断下一次重置，保留已核验事实。");
+    set("[data-reset-hero-question]", forecast.label || (view.probability == null ? "下一次是否重置？" : view.probability >= 70 ? "重置可能性较高" : view.probability >= 35 ? "存在重置可能，仍需观察" : "目前重置可能性较低"));
+    const range = forecast.range;
+    const validRange = typeof range?.low === "number" && typeof range?.high === "number" && range.low >= 0 && range.high <= 100 && range.low <= range.high;
+    set("[data-reset-range]", validRange ? `参考范围 ${Math.round(range.low)}%–${Math.round(range.high)}% · ${forecast.confidence === "high" ? "较充分依据" : forecast.confidence === "medium" ? "中等依据" : "有限依据"}` : "公开信息估计，不能保证实际发生");
+    set("[data-reset-quality]", view.stale ? "近期信息覆盖不完整：当前数值主要供历史参考，未采到新帖不等于没有重置。" : "结合历史重置轮次与近期帖子、回复判断；估计尚未经统计校准。");
+    const lastAnnouncement = metrics.latestAnnouncedResetAt && metrics.latestAnnouncedResetAt !== done?.publishedAt
+      ? "最近公开声明 " + resetLocalTime(metrics.latestAnnouncedResetAt) + "。 " : "";
+    const scopeLabel = done?.scope && done.scope !== "未说明" ? done.scope + " " : "";
+    set("[data-reset-hero-delivery]", lastAnnouncement + (done ? scopeLabel + "最近确认完成 " + resetLocalTime(done.publishedAt) + "。" : "暂无关联完成声明。") + "当前账号到账仍以实际额度为准。");
+    const total = count(metrics.confirmedResets) ?? count(analysis.counts?.completed);
+    const announced = count(metrics.announcedResets);
+    metric("resets", total == null ? "暂无记录" : `${total} 次`, announced == null ? "按公开完成声明去重" : `共记录 ${announced} 轮公开声明，包含以上完成轮次`);
+    const monthly = count(metrics.monthResets);
+    metric("month", monthly == null ? "暂无记录" : `${monthly} 次`, `${metrics.monthLabel || "本月"} · ${count(metrics.monthAnnouncedResets) == null ? "仅统计已记录的完成声明" : `共记录 ${metrics.monthAnnouncedResets} 轮公开声明`}`);
+    metric("accuracy", percent(accuracy.value), accuracy.total > 0 ? `可核验 ${accuracy.total} 次 · 命中 ${accuracy.hits || 0} 次${accuracy.unresolved ? ` · ${accuracy.unresolved} 次结果未知，未计入` : ""}${accuracy.pending ? ` · 待验证 ${accuracy.pending} 次` : ""}${accuracy.overlappingWindows ? "。窗口可能重叠，尚非统计校准" : ""}` : accuracy.pending > 0 ? `待验证 ${accuracy.pending} 次${accuracy.unresolved ? " · 另有 " + accuracy.unresolved + " 次覆盖不足，未计入" : "，满 24 小时且有可核验结果后更新"}` : accuracy.reason || "需事前预测与后续结果配对，不能补造准确率");
+    metric("fulfillment", percent(fulfillment.value), fulfillment.total > 0 ? `可关联 ${fulfillment.total} 次预告 · 兑现 ${fulfillment.hits || 0} 次${fulfillment.unresolved ? ` · ${fulfillment.unresolved} 次未结案，未计入` : ""}` : fulfillment.reason || "只统计能明确关联的预告与完成记录");
+    metric("latest-reset", metrics.latestResetAt || analysis.latestCompletedAt ? resetLocalTime(metrics.latestResetAt || analysis.latestCompletedAt) : "暂无完成记录", "公开完成时间，非本账号到账时间");
+    metric("latest-post", resetLocalTime(metrics.latestPostAt || analysis.latestPublishedAt), metrics.latestReplyAt ? `最近回复 ${resetLocalTime(metrics.latestReplyAt)}` : "最近回复：当前记录未覆盖");
+    const coverage = analysis.coverage || {};
+    const posts = count(coverage.posts) ?? count(coverage.postCount) ?? count(metrics.postCount), replies = count(coverage.replies) ?? count(coverage.replyCount) ?? count(metrics.replyCount);
+    const coverageStart = coverage.firstPostAt || coverage.startAt || metrics.coverageStartAt;
+    const latestCollection = metrics.latestCollection;
+    set("[data-reset-coverage]", posts != null || replies != null ? `${latestCollection ? `最近采集 ${latestCollection.posts} 篇主帖、${latestCollection.replies} 条回复。` : ""}累计相关记录：${posts ?? 0} 篇主帖 · ${replies ?? 0} 条回复${coverageStart ? ` · 自 ${resetLocalTime(coverageStart)}` : ""}。${coverage.complete === true || metrics.completeHistory === true ? "" : "历史来源为有限窗口，不代表完整账号历史。"}` : analysis.summary || "历史来源为有限窗口，不代表完整账号历史。");
+    const pattern = analysis.patternSummary;
+    set("[data-reset-pattern]", Array.isArray(pattern) ? pattern.join("；") : pattern || (forecast.baseline?.medianIntervalHours ? `已记录轮次间隔中位数约 ${(forecast.baseline.medianIntervalHours / 24).toFixed(1)} 天；只作参考，不是固定周期。` : "历史间隔样本仍有限，不据此承诺固定周期。"));
+    const reasons = dialog.querySelector("[data-reset-reasons]"); reasons.replaceChildren();
+    const rows = Array.isArray(forecast.reasons) ? forecast.reasons.slice(0, 5) : [];
+    for (const row of rows.length ? rows : [{ label: "当前依据", detail: forecast.reason || "暂无可核验的近期承诺，继续积累历史记录。" }]) {
+      const card = document.createElement("article"); card.setAttribute("data-reset-reason", "");
+      const heading = document.createElement("strong"); heading.textContent = row.label || row.kind || "判断依据";
+      const detail = document.createElement("p"); detail.textContent = row.detail || "";
+      card.append(heading, detail);
+      if (row.publishedAt) { const date=document.createElement("p");date.textContent=`发布于 ${resetLocalTime(row.publishedAt)}${row.targetAt ? ` · 公告窗口截至 ${resetLocalTime(row.targetAt)}` : ""}`;card.append(date); }
+      const excerpt=row.evidenceTranslation || row.sourceExcerpt || row.evidence;
+      if(excerpt){const quote=document.createElement("p");quote.textContent=`原帖依据：${String(excerpt).slice(0,300)}`;card.append(quote);}
+      const link = resetEvidenceLink(row.sourceUrl); if (link) card.append(link); reasons.append(card);
+    }
+    const timeline = dialog.querySelector("[data-reset-rounds]"); timeline.replaceChildren();
+    const rounds = Array.isArray(analysis.resetHistory) ? analysis.resetHistory.slice(0, 8) : [];
+    if (!rounds.length) { const empty = document.createElement("p"); empty.textContent = "暂无可核验的重置轮次。"; timeline.append(empty); }
+    for (const round of rounds) {
+      const card = document.createElement("article"); card.setAttribute("data-reset-round", "");
+      const date = document.createElement("time"); date.textContent = resetSignalTime(round.at || round.resetAt || round.completedAt || round.publishedAt, timeMode);
+      const content = document.createElement("div"), heading = document.createElement("strong"), detail = document.createElement("p");
+      heading.textContent = round.status === "completed" ? "作者确认完成" : "作者公开宣布";
+      detail.textContent = round.summary || (round.resetType === "banked" ? "重置次数发放相关记录" : "直接重置相关记录");
+      content.append(heading, detail); const link = resetEvidenceLink(round.sourceUrl || round.sources?.[0]?.sourceUrl); if (link) content.append(link); card.append(date, content); timeline.append(card);
+    }
+    if (dialog.querySelector("[data-reset-posts]").open) renderResetHistoryHeatmap(dialog, analysis);
+    const history = Array.isArray(notice.recent) ? notice.recent.slice(0, 8) : [];
+    const feed = dialog.querySelector("[data-reset-feed-list]"); feed.replaceChildren();
+    set("[data-reset-history-summary]", analysis.summary || "保留原帖、回复及其中文分析，按发布时间倒序。");
+    for (const candidate of history) {
       const card = document.createElement("article"); card.setAttribute("data-reset-signal", "");
-      const head = document.createElement("div"); head.setAttribute("data-reset-signal-head", "");
-      const badge = document.createElement("strong"); badge.setAttribute("data-reset-signal-badge", ""); badge.style.color = resetEventColor(candidate); badge.textContent = resetEventLabel(candidate);
-      const date = document.createElement("span"); date.setAttribute("data-reset-signal-date", ""); date.textContent = resetSignalTime(candidate.publishedAt, timeMode);
-      head.append(badge, date);
-      if (candidate.confidence?.value != null) {
-        const score = document.createElement("span"); score.setAttribute("data-reset-signal-confidence", "");
-        score.textContent = `证据 ${candidate.confidence.value}%`;
-        score.dataset.band = candidate.confidence.band || "";
-        score.dataset.alertLevel = candidate.confidence.alertLevel || "none";
-        head.appendChild(score);
-      }
-      const summary = document.createElement("div"); summary.setAttribute("data-reset-signal-summary", ""); summary.textContent = candidate.summary || "未提供摘要";
-      const source = document.createElement("div"); source.setAttribute("data-reset-signal-source", ""); source.textContent = `${resetVerificationLabel(candidate)} · ${resetDeliveryTypeLabel(candidate)} · ${resetDeliveryPresentation(candidate, notice).text.replace(/^到账状态：/u, "")}`;
-      const evidence = document.createElement("div"); evidence.setAttribute("data-reset-signal-evidence", ""); evidence.textContent = candidate.evidenceTranslation ? `中文译文：${candidate.evidenceTranslation}` : candidate.evidence ? `原文依据（翻译待完成）：${candidate.evidence}` : "原文依据：未提供";
-      if (candidate.evidenceTranslation && candidate.evidence) { const original = document.createElement("details"); const label = document.createElement("summary"); label.textContent = "查看英文原文"; original.append(label, document.createTextNode(candidate.translationSource || candidate.evidence)); evidence.appendChild(original); }
-      card.append(head, summary, source, evidence); feed?.appendChild(card);
-    });
-    const diagnostics = [
-      `检查状态：${notice.checkStatus || "never"}`,
-      `最近成功采集：${resetLocalTime(notice.lastSuccessAt)}`,
-      `采集来源：FxEmbed RSS 转发原帖（第三方转发，非 X 官方 API）`,
-      `检查频率：${resetMonitorIntervalLabel(notice.monitor || notice)}；时间展示：${timeMode === "relative" ? "相对时间" : "本机绝对时间"}。RSS 转发可能有缓存延迟，非 X 实时推送。`,
-      confidence ? `证据置信度：${confidence.value}%（${confidence.alertLevel === "red" ? "红色预警" : confidence.alertLevel === "yellow" ? "黄色预警" : "低于70%不预警"}）\n评分依据：${confidence.reasons.join("、")}` : "证据置信度：暂无足够记录",
-      analysis.summary ? `历史通盘分析：${analysis.summary}` : "",
-      notice.probability?.method || "公开信号规则估计，未经统计校准",
-      "采集维度：Tibo 原帖与回复；转发与其他作者不计入。",
-      notice.checkMessage || "等待自动检查。",
-      event?.timeBasis ? `时间依据：${event.timeBasis}` : "",
-      event?.evidence ? `当前公告原文摘要：${event.evidence}` : "",
-      `重置类型：${resetDeliveryTypeLabel(event)}；${delivery.text}`,
-      notice.accountReset
-        ? `当前账号重置次数：直接 ${notice.accountReset.directCount ?? "--"} · 重置次数 ${notice.accountReset.bankedCount ?? "--"} · 来源 ${notice.accountReset.source || "本地读取"}`
-        : "当前账号重置次数：当前 Codex 数据未提供，无法确认本次增量是否到账",
-      "这是公开公告的预计时间；“已到账”仅在账号次数增加或明确到账证据支持时显示。",
-    ].filter(Boolean).join("\n");
-    set("[data-reset-details]", diagnostics);
-    const link = dialog.querySelector("a");
-    const source = /^https:\/\/x\.com\/thsottiaux\/status\/\d{16,22}$/.test((event || done)?.sourceUrl || "") ? (event || done).sourceUrl : "https://x.com/thsottiaux";
-    if (link.href !== source) link.href = source;
-    setTextIfChanged(link, event || done ? "查看原始公告 ↗" : "查看 @thsottiaux 主页 ↗");
-    set("[data-reset-footer] span", event?.targetAt && alertLevel !== "none" ? `公告时间：${range}` : event?.publishedAt ? `已记录：${resetLocalTime(event.publishedAt)}` : "规则估计 · 未经统计校准");
+      const heading = document.createElement("div"); heading.setAttribute("data-reset-signal-head", "");
+      const badge = document.createElement("strong"); badge.style.color = resetEventColor(candidate); badge.textContent = `${candidate.postKind === "reply" ? "回复" : "主帖"} · ${resetEventLabel(candidate)}`;
+      const date = document.createElement("span"); date.setAttribute("data-reset-signal-date", ""); date.textContent = resetSignalTime(candidate.publishedAt, timeMode); heading.append(badge,date);
+      const content = document.createElement("p"); content.setAttribute("data-reset-signal-summary", ""); content.textContent = candidate.summary || candidate.evidenceTranslation || "未提供摘要";
+      const source = document.createElement("div");
+      source.setAttribute("data-reset-signal-source", "");
+      source.textContent = resetVerificationLabel(candidate);
+      if (candidate.resetType) source.textContent += " · " + resetDeliveryPresentation(candidate, notice).text;
+      card.append(heading,content,source); const link = resetEvidenceLink(candidate.sourceUrl,"查看原帖 ↗"); if(link) card.append(link);
+      const originalText = candidate.translationSource || candidate.evidence;
+      if (originalText) { const original = document.createElement("details"), summary = document.createElement("summary"); summary.textContent = "查看原文"; original.append(summary,document.createTextNode(originalText)); card.append(original); }
+      feed.append(card);
+    }
+    if (!history.length) feed.textContent = "暂无已记录的原帖与回复。";
+    dialog.querySelectorAll("[data-reset-time-mode]").forEach(button => button.setAttribute("aria-pressed",String(button.dataset.resetTimeMode===timeMode)));
+    const interval = resetMonitorIntervalLabel(notice.monitor || notice);
+    set("[data-reset-details]", [
+      `检查状态：${notice.checkStatus || "never"}；${notice.checkMessage || ""}`,
+      `最近成功采集：${resetLocalTime(notice.lastSuccessAt)} · ${interval}`,
+      `采集来源：FxEmbed RSS 转发原帖与回复（第三方有限窗口，非 X 官方 API）`,
+      notice.confidence?.value != null ? "来源证据置信度 " + percent(notice.confidence.value) : "暂无当前预告的证据评分",
+      forecast.method || "公开信息启发式估计，未经统计校准",
+      "概率代表未来24小时的公开重置可能性；证据置信度、账号到账与预测准确率分别统计。",
+      notice.accountReset ? `当前账号可读次数：直接 ${notice.accountReset.directCount ?? "--"}，banked ${notice.accountReset.bankedCount ?? "--"}` : "当前账号未提供显式到账次数，无法据此确认到账。",
+    ].join("\n"));
+    const footerLink = dialog.querySelector("[data-reset-footer] a"); footerLink.href="https://x.com/thsottiaux";
+    set("[data-reset-footer] span", `最近检查 ${resetLocalTime(notice.lastCheckAt)} · ${resetTimeZoneLabel()}`);
   }
 
   function openResetNotice() {
@@ -10288,22 +10299,22 @@
     if (!dialog) {
       dialog = createWorkspaceSection(RESET_DIALOG_ID, "reset");
       dialog.setAttribute("aria-labelledby", "aiyoucodex-reset-dialog-title");
-      dialog.innerHTML = '<div data-reset-shell><header><div><p data-reset-eyebrow>CODEX RESET MONITOR</p><h2 id="aiyoucodex-reset-dialog-title">重置公告</h2></div><button type="button" data-reset-close aria-label="关闭重置公告">×</button></header><section data-reset-hero><div data-reset-hero-status></div><strong data-reset-hero-value></strong><div data-reset-hero-summary></div><div data-reset-hero-delivery></div><div data-reset-hero-confidence></div><div data-reset-scope></div><div data-reset-time></div></section><section data-reset-meta><div data-reset-meta-card="history"><small>历史信号</small><strong></strong></div><div data-reset-meta-card="completed"><small>最近完成</small><strong></strong></div><div data-reset-meta-card="checked"><small>最近检查</small><strong></strong></div><div data-reset-meta-card="schedule"><small>监控频率</small><strong></strong></div></section><section data-reset-feed><div data-reset-section-title>最近信号<span>按发布时间倒序</span></div><div data-reset-history-summary></div><div data-reset-feed-list></div></section><details><summary>查看采集状态与口径</summary><div data-reset-details></div></details><footer data-reset-footer><a target="_blank" rel="noopener noreferrer"></a><span></span></footer></div>';
-      dialog.querySelector("[data-reset-hero]")?.insertAdjacentHTML("afterbegin", '<div data-reset-hero-question>接下来会有 Codex 重置吗？</div>');
-      dialog.querySelector("[data-reset-meta]")?.insertAdjacentHTML("beforeend", '<div data-reset-meta-card="local"><small>当前本机时间</small><strong data-reset-local-time></strong></div>');
-      dialog.querySelector("[data-reset-meta]")?.insertAdjacentHTML("afterend", '<section data-reset-history><div data-reset-section-title><span>历史信号热力</span><span>完整记录概览</span></div><div data-reset-history-caption></div><div data-reset-history-grid role="img" aria-label="最近十二周重置信号热力图"></div><div data-reset-history-legend><span data-level="0">少</span><span data-level="1"></span><span data-level="2"></span><span data-level="3"></span><span data-level="4">多</span></div></section>');
-      dialog.querySelector("[data-reset-feed] [data-reset-section-title]")?.insertAdjacentHTML("afterend", '<div data-reset-time-switch role="group" aria-label="信号时间显示"><button type="button" data-reset-time-mode="absolute" aria-pressed="true">精确</button><button type="button" data-reset-time-mode="relative" aria-pressed="false">相对</button></div>');
-      dialog.querySelectorAll("[data-reset-time-mode]").forEach((button) => {
-        button.onclick = () => { dialog.dataset.resetTimeMode = button.dataset.resetTimeMode || "absolute"; renderResetNoticeDetails(dialog); };
-      });
-      const archive = document.createElement("details");
-      archive.innerHTML = "<summary>历史信号与原文</summary>";
-      archive.append(dialog.querySelector("[data-reset-feed]"));
-      dialog.querySelector("[data-reset-shell]").insertBefore(archive, dialog.querySelector("[data-reset-footer]"));
-      dialog.querySelector("[data-reset-close]").onclick = () => dialog.close();
+      dialog.innerHTML = '<div data-reset-shell><header><div><p data-reset-eyebrow>TIBO · CODEX</p><h2 id="aiyoucodex-reset-dialog-title">Tibo 重置分析</h2></div><button type="button" data-reset-close aria-label="关闭重置公告">×</button></header><section data-reset-hero><div data-reset-hero-status></div><strong data-reset-hero-value></strong><div data-reset-hero-question></div><div data-reset-range></div><div data-reset-hero-summary></div><div data-reset-deadline></div><div data-reset-quality></div><div data-reset-hero-delivery></div><div data-reset-freshness><span role="status"></span><button type="button" data-reset-check-now hidden>立即检查</button></div></section><section data-reset-meta aria-label="重置关键数据"></section><section data-reset-analysis><div data-reset-section-title>为什么这样判断</div><p data-reset-pattern></p><div data-reset-reasons></div><div data-reset-coverage></div></section><section data-reset-timeline><div data-reset-section-title>最近重置记录<span>公开轮次去重</span></div><div data-reset-rounds></div></section><details data-reset-posts><summary>最近帖子、回复与原文</summary><section data-reset-history><div data-reset-history-caption></div><div data-reset-history-grid role="img" aria-label="最近十二周重置信号热力图"></div></section><section data-reset-feed><div data-reset-history-summary></div><div data-reset-time-switch role="group" aria-label="信号时间显示"><button type="button" data-reset-time-mode="absolute" aria-pressed="true">精确</button><button type="button" data-reset-time-mode="relative" aria-pressed="false">相对</button></div><div data-reset-feed-list></div></section></details><details data-reset-diagnostics><summary>数据来源与采集诊断</summary><div data-reset-details></div></details><footer data-reset-footer><a target="_blank" rel="noopener noreferrer">查看 Tibo 主页 ↗</a><span></span></footer></div>';
+      const metrics = dialog.querySelector("[data-reset-meta]");
+      for (const [key,label] of [["resets","累计确认重置"],["month","本月确认重置"],["fulfillment","预告兑现率"],["accuracy","预测准确率"],["latest-reset","最近重置"],["latest-post","最近发帖"]]) {
+        const card=document.createElement("div"); card.dataset.resetMetaCard=key;
+        const caption=document.createElement("small"),value=document.createElement("strong"),note=document.createElement("p");caption.textContent=label;card.append(caption,value,note);metrics.append(card);
+      }
+      dialog.querySelectorAll("[data-reset-time-mode]").forEach(button => { button.onclick=()=>{dialog.dataset.resetTimeMode=button.dataset.resetTimeMode;renderResetNoticeDetails(dialog);}; });
+      dialog.querySelector("[data-reset-posts]").ontoggle = event => {
+        if (event.currentTarget.open) renderResetHistoryHeatmap(dialog, usage.resetNotice?.analysis);
+      };
+      dialog.querySelector("[data-reset-check-now]").onclick=()=>requestResetMonitor("refresh");
+      dialog.querySelector("[data-reset-close]").onclick=()=>dialog.close();
       document.body.appendChild(dialog);
     }
     if (dialog.open) { dialog.close(); return; }
+    delete dialog.dataset.resetError;
     renderResetNoticeDetails(dialog);
     showWorkspaceSection(dialog);
   }
@@ -10312,7 +10323,7 @@
     let button = document.getElementById(RESET_NOTICE_ID);
     if (!button) {
       button = document.createElement("button"); button.id = RESET_NOTICE_ID; button.type = "button";
-      button.innerHTML = "<span></span><strong></strong>";
+      button.innerHTML = '<span></span><strong></strong><i data-reset-probability-track aria-hidden="true"><i data-reset-probability-fill></i></i>';
       button.setAttribute("aria-haspopup", "dialog");
       button.onpointerdown = (event) => { if (event.button === 0) { event.preventDefault(); event.stopPropagation(); openResetNotice(); } };
       button.onclick = (event) => { event.preventDefault(); event.stopPropagation(); if (event.detail === 0) openResetNotice(); };

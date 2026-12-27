@@ -40,25 +40,30 @@ test("reset notice fits header, opens once, updates locally, and never rewrites 
   await client.evaluate(source);
   const api = "window.__codexConversationPreviewInjection__";
   await waitForBrowserState(client, "!!document.getElementById('aiyoucodex-reset-notice')", "Header notice mounted");
-  const initialNow = Date.parse("2026-09-13T10:00:00Z");
-  await client.evaluate(`window.__clock=${initialNow};Date.now=()=>window.__clock;window.__notifyClicks=0;document.getElementById('notify').onclick=()=>window.__notifyClicks++;`);
-  const usage = { available: true, text: "本周剩余 94%", remainingPercent: 94, tone: "normal", ariaLabel: "本周剩余 94%",
-    resetNotice: { checkStatus: "ok", lastSuccessAt: new Date(initialNow).toISOString(), lastCheckAt: new Date(initialNow).toISOString(),
-      probability: {value:90,reason:"作者已预告重置",stale:false}, confidence: { value: 84, band: "高", reasons: ["RSS 已核验"] }, analysis: { counts: { total: 2 }, latestCompletedAt: null, summary: "已记录 2 条公开信号。" }, active: {
-      status: "scheduled", verification: "rss", precision: "exact", targetAt: "2026-09-14T12:00:00Z", scope: "所有付费用户",
-      summary: '<img src=x onerror="window.__unsafe=true">', sourceUrl: "https://x.com/thsottiaux/status/2099000000000000001",
-    } } };
+  const initialNow = Date.parse("2026-11-02T02:00:00Z");
+  await client.evaluate(`window.__clock=${initialNow};Date.now=()=>window.__clock;window.__notifyClicks=0;document.getElementById('notify').onclick=()=>window.__notifyClicks++`);
+  const usage = { text:"本周剩余 94%",remainingPercent:94,tone:"normal",ariaLabel:"本周剩余 94%",resetNotice:{
+    checkStatus:"ok",lastSuccessAt:new Date(initialNow).toISOString(),lastCheckAt:new Date(initialNow).toISOString(),
+    probability:{value:18,estimated:true,range:{low:6,high:35},confidence:"low",stale:false,reason:"近期没有新的明确承诺，历史间隔仅提供参考。",method:"历史间隔与公开帖子规则估计",asOf:new Date(initialNow).toISOString(),baseline:{medianIntervalHours:168},
+      reasons:[{kind:"baseline",label:"历史间隔",detail:"记录内轮次间隔约7天，当前距离上次重置3天。"},{kind:"reply",label:"最近回复",detail:'<img src=x onerror="window.__unsafe=true">',sourceUrl:"https://x.com/thsottiaux/status/2116405414921384099"},{label:"无效外部来源",detail:"不接受危险地址",sourceUrl:"javascript:window.__unsafe=true"}]},
+    analysis:{counts:{completed:7},metrics:{confirmedResets:7,announcedResets:3,monthResets:1,monthAnnouncedResets:1,monthLabel:"2026年11月",latestResetAt:"2026-10-30T12:00:00Z",latestPostAt:"2026-11-01T12:00:00Z",latestReplyAt:"2026-11-01T13:00:00Z"},
+      accuracy:{value:null,total:0,hits:0,reason:"尚无成熟的事前预测样本"},announcementFulfillment:{value:67,hits:2,total:3},coverage:{posts:30,replies:12,startAt:"2026-09-01T00:00:00Z",complete:false},patternSummary:"已有7次公开完成记录；重复声明合并为同一轮次。",
+      resetHistory:[{status:"completed",publishedAt:"2026-10-30T12:00:00Z",summary:"作者确认处理完成",sourceUrl:"https://x.com/thsottiaux/status/2116405414921384099"}]},
+    recent:[{status:"completed",postKind:"post",publishedAt:"2026-10-30T12:00:00Z",summary:"作者确认处理完成",evidence:"All resets processed.",sourceUrl:"https://x.com/thsottiaux/status/2116405414921384099"}],monitor:{enabled:true,running:true,intervalMinutes:15}
+  }};
   await client.evaluate(`${api}.setUsage(${JSON.stringify(usage)});${api}.refresh()`);
-  for (const width of [510, 450, 420]) {
+  for (const width of [510,450,420]) {
     await client.evaluate(`document.getElementById('header').style.width='${width}px'`);
-    const boxes = await client.evaluate(`['title','aiyoucodex-reset-notice','codex-conversation-usage-status','notify'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return{id,x:r.x,right:r.right,width:r.width}})`);
-    for (let i = 1; i < boxes.length; i++) assert.ok(boxes[i].x >= boxes[i - 1].right - 1, `No overlaps at ${width}px: ${JSON.stringify(boxes)}`);
-    assert.ok(boxes.at(-1).right <= width, `Header stays within sidebar at ${width}: ${JSON.stringify(boxes)}`);
+    const boxes=await client.evaluate(`['title','aiyoucodex-reset-notice','codex-conversation-usage-status','notify'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return{id,x:r.x,right:r.right,width:r.width}})`);
+    for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].x>=boxes[i-1].right-1,`No overlaps at ${width}px: ${JSON.stringify(boxes)}`);
+    assert.ok(boxes.at(-1).right<=width,`Header fits ${width}px: ${JSON.stringify(boxes)}`);
+    const row=await client.evaluate(`(()=>{const b=document.getElementById('aiyoucodex-reset-notice'),a=b.querySelector(':scope > span'),v=b.querySelector(':scope > strong');return{label:a.textContent,value:v.textContent,top:a.getBoundingClientRect().top,valueTop:v.getBoundingClientRect().top,labelFits:a.scrollWidth<=a.clientWidth}})()`);
+    assert.equal(row.label,"Tibo 重置概率");assert.equal(row.value,"≈18%");assert.ok(Math.abs(row.top-row.valueTop)<1,"Label and probability share one row");assert.equal(row.labelFits,true,"Label is not truncated");
   }
   async function click(selector) {
     // Additional settings sections can put monitor actions below the viewport.
     // Scroll those controls into view before issuing an actual mouse click.
-    if (selector.includes("data-reset-monitor")) {
+    if (selector.includes("data-reset-monitor") || selector.includes("data-reset-time-mode") || selector.includes("data-reset-check-now") || selector.includes("关闭重置公告")) {
       await client.evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:"center",inline:"nearest"})`);
       assert.equal(await client.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})()`), true, `Monitor action receives the mouse click: ${selector}`);
     }
@@ -67,62 +72,97 @@ test("reset notice fits header, opens once, updates locally, and never rewrites 
     await client.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
   }
   await click("#aiyoucodex-reset-notice");
-  assert.equal(await client.evaluate("document.getElementById('aiyoucodex-reset-dialog').open"), true);
-  assert.equal(await client.evaluate("document.getElementById('aiyoucodex-reset-dialog').tagName"), "SECTION");
-  assert.equal(await client.evaluate("(()=>{const chat=document.getElementById('chat').getBoundingClientRect(),p=document.getElementById('aiyoucodex-reset-dialog').getBoundingClientRect();return chat.right<=p.left+.5})()"), true);
-  assert.equal(await client.evaluate("document.querySelector('[data-reset-hero-value]').textContent"), "90%");
-  assert.match(await client.evaluate("document.querySelector('[data-reset-hero-confidence]').textContent"), /84%/);
-  assert.match(await client.evaluate("document.querySelector('[data-reset-hero-delivery]').textContent"), /根据 Tibo 帖子与回复估计/);
-  assert.match(await client.evaluate("document.querySelector('[data-reset-history-summary]').textContent"), /2 条/);
-  assert.equal(await client.evaluate("document.querySelector('[data-reset-feed-list] [data-reset-signal]').textContent"), "暂无已记录的重置信号。");
-  assert.equal(await client.evaluate("document.querySelector('#aiyoucodex-reset-dialog details').open"), false);
-  assert.equal(await client.evaluate("window.__unsafe===true||!!document.querySelector('#aiyoucodex-reset-dialog img')"), false);
+  assert.equal(await client.evaluate("document.getElementById('aiyoucodex-reset-dialog').open"),true);
+  assert.equal(await client.evaluate("document.getElementById('aiyoucodex-reset-dialog').tagName"),"SECTION");
+  assert.equal(await client.evaluate("(()=>{const chat=document.getElementById('chat').getBoundingClientRect(),p=document.getElementById('aiyoucodex-reset-dialog').getBoundingClientRect();return chat.right<=p.left+.5})()"),true);
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-hero-value]').textContent"),"≈18%");
+  assert.match(await client.evaluate("document.querySelector('[data-reset-range]').textContent"),/6%–35%/);
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-meta-card=resets] strong').textContent"),"7 次");
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-meta-card=month] strong').textContent"),"1 次");
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-meta-card=fulfillment] strong').textContent"),"67%");
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-meta-card=accuracy] strong').textContent"),"暂无样本","No fabricated accuracy");
+  assert.match(await client.evaluate("document.querySelector('[data-reset-meta-card=latest-post] strong').textContent"),/11.*1/);
+  assert.match(await client.evaluate("document.querySelector('[data-reset-coverage]').textContent"),/30.*12/);
+  assert.equal(await client.evaluate("getComputedStyle(document.querySelector('[data-reset-meta]')).display"),"grid","Dock stylesheet must not hide core statistics");
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-diagnostics]').open"),false);
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-posts]').open"),false);
+  assert.match(await client.evaluate("document.querySelector('[data-reset-rounds]').textContent"),/作者确认完成/);
+  assert.equal(await client.evaluate("window.__unsafe===true||!!document.querySelector('#aiyoucodex-reset-dialog img')||!!document.querySelector('#aiyoucodex-reset-dialog a[href^=javascript]')"),false);
+  for(const [theme,ink,muted,fill] of [["mecha-control","#edf4fc","#afbfce","#192b38"],["pink-candy","#44313a","#725b67","#fff3f7"],["default","#171717","#626262","#ffffff"]]){
+    await client.evaluate(`document.documentElement.dataset.aiyouTheme=${JSON.stringify(theme)};document.documentElement.style.setProperty('--aiyou-text',${JSON.stringify(ink)});document.documentElement.style.setProperty('--aiyou-muted',${JSON.stringify(muted)});document.documentElement.style.setProperty('--aiyou-fill-card',${JSON.stringify(fill)});`);
+    const colors=await client.evaluate("(()=>{const e=document.querySelector('[data-reset-meta-card=resets]');return{card:getComputedStyle(e).backgroundColor,ink:getComputedStyle(e.querySelector('strong')).color}})()");
+    assert.notEqual(colors.ink,colors.card,`${theme} keeps readable themed metrics`);
+  }
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-check-now]').hidden"),true);
   assert.match(await client.evaluate("document.querySelector('[data-reset-details]').textContent"), /RSS 转发原帖/);
+  usage.resetNotice.monitor.supportsRefresh = true;
+  usage.resetNotice.confidence = { value: 84 };
+  usage.resetNotice.active = {status:"scheduled",precision:"deadline",targetAt:new Date(initialNow+3600000).toISOString()};
+  await client.evaluate(`${api}.setUsage(${JSON.stringify(usage)});${api}.refresh();
+    window.__checks=[]; window.__aiyoucodexResetMonitorRequest__=raw=>window.__checks.push(JSON.parse(raw));`);
+  assert.match(await client.evaluate("document.querySelector('[data-reset-freshness]').textContent"), /每 15 分钟自动检查.*上次成功/);
+  assert.match(await client.evaluate("document.querySelector('[data-reset-deadline]').textContent"), /预告截止/);
+  assert.equal(await client.evaluate("(()=>{const b=document.querySelector('[data-reset-check-now]');return b.clientWidth >= b.scrollWidth && b.clientHeight >= b.scrollHeight})()"),true,"Button stays on one line under host button width limits");
+  assert.match(await client.evaluate("document.querySelector('[data-reset-details]').textContent"), /来源证据置信度 84%/);
+  await click("[data-reset-check-now]");
+  await client.evaluate("document.querySelector('[data-reset-check-now]').click()");
+  assert.deepEqual(await client.evaluate("window.__checks.map(r=>r.action)"), ["refresh"]);
+  await client.evaluate(`${api}.resolveResetMonitorRequest({requestId:window.__checks[0].requestId,ok:true,data:{available:true,configured:true,enabled:true,running:true,supportsRefresh:true,checking:true}})`);
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-check-now]').disabled"),true);
+  usage.resetNotice.monitor.enabled=false;
+  await client.evaluate(`${api}.setUsage(${JSON.stringify(usage)});${api}.refresh()`);
+  assert.match(await client.evaluate("document.querySelector('[data-reset-freshness]').textContent"), /已暂停/);
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-check-now]').disabled"),true);
+  usage.resetNotice.monitor.enabled=true;
+  delete usage.resetNotice.active;
+  await client.evaluate(`${api}.setUsage(${JSON.stringify(usage)});${api}.refresh()`);
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-check-now]').disabled"),false);
+  await client.evaluate("document.querySelector('[data-reset-posts]').open=true");await click("button[data-reset-time-mode=relative]");
+  assert.equal(await client.evaluate("document.querySelector('button[data-reset-time-mode=relative]').getAttribute('aria-pressed')"),"true");
   assert.equal(await client.evaluate("document.querySelectorAll('[data-reset-history-cell]').length"), 84);
   assert.match(await client.evaluate("document.querySelector('[data-reset-history-caption]').textContent"), /最近 12 周/);
-  assert.match(await client.evaluate("document.querySelector('[data-reset-local-time]').textContent"), /\d/);
-  await client.evaluate("document.querySelector('#aiyoucodex-reset-dialog details').open=true");
-  await click("[data-reset-time-mode='relative']");
-  const modeState = await client.evaluate("JSON.stringify([...document.querySelectorAll('[data-reset-time-mode]')].map(node=>({mode:node.dataset.resetTimeMode,pressed:node.getAttribute('aria-pressed')})))");
-  assert.match(modeState, /relative/);
-  assert.match(modeState, /true/);
   const dialogBounds = await client.evaluate("(()=>{const r=document.getElementById('aiyoucodex-reset-dialog').getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom}})()");
   assert.ok(dialogBounds.x >= 0 && dialogBounds.y >= 0 && dialogBounds.right <= 1200 && dialogBounds.bottom <= 900, `Reset dialog fits viewport: ${JSON.stringify(dialogBounds)}`);
   await click("[aria-label='关闭重置公告']");
   assert.equal(await client.evaluate("document.getElementById('aiyoucodex-reset-dialog').open"), false);
+  usage.resetNotice.probability={...usage.resetNotice.probability,stale:true};usage.resetNotice.checkStatus="partial";
+  await client.evaluate(`${api}.setUsage(${JSON.stringify(usage)});${api}.refresh()`);await click("#aiyoucodex-reset-notice");
+  assert.match(await client.evaluate("document.querySelector('[data-reset-quality]').textContent"),/未采到新帖不等于没有重置/);
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-hero-value]').textContent"),"≈18%","Historical estimate survives a collection failure without pretending fresh evidence");
+  await click("[aria-label='关闭重置公告']");
   usage.resetNotice.active = { ...usage.resetNotice.active, status: "tentative", resetType: "banked", deliveryStatus: "delivered" };
   usage.resetNotice.probability = {value:null,reason:"最近重置已完成"};
   usage.resetNotice.accountReset = { source: "codex-rate-limits", directCount: 0, bankedCount: 2, totalCount: 2 };
   await client.evaluate(`${api}.setUsage(${JSON.stringify(usage)});${api}.refresh()`);
-  assert.match(await client.evaluate("document.getElementById('aiyoucodex-reset-notice').textContent"), /待估计/);
+  assert.match(await client.evaluate("document.getElementById('aiyoucodex-reset-notice').textContent"), /样本不足/);
   await click("#aiyoucodex-reset-notice");
-  assert.equal(await client.evaluate("document.querySelector('[data-reset-hero-value]').textContent"), "待估计");
-  assert.match(await client.evaluate("document.querySelector('[data-reset-hero-confidence]').textContent"), /非账号重置概率|历史信号不代表重置概率/);
+  assert.equal(await client.evaluate("document.querySelector('[data-reset-hero-value]').textContent"), "样本不足");
+  assert.match(await client.evaluate("document.querySelector('[data-reset-details]').textContent"), /当前账号可读次数.*banked 2/);
   await click("[aria-label='关闭重置公告']");
   usage.resetNotice.accountReset = null;
-  usage.resetNotice.active = { ...usage.resetNotice.active, status: "scheduled", resetType: "direct", deliveryStatus: "unknown" };
+  usage.resetNotice.active = { ...usage.resetNotice.active, status: "scheduled", targetAt:new Date(initialNow + 26*3600000).toISOString(), resetType: "direct", deliveryStatus: "unknown" };
   await client.evaluate(`${api}.setUsage(${JSON.stringify(usage)});${api}.refresh()`);
   const colors = [];
   for (const remainingHours of [26, 12, 3, 0.25, 0]) {
     await client.evaluate(`window.__clock=${Date.parse(usage.resetNotice.active.targetAt)}-${remainingHours}*3600000;document.dispatchEvent(new Event('visibilitychange'))`);
     colors.push(await client.evaluate("document.getElementById('aiyoucodex-reset-notice').style.color"));
   }
-  assert.equal(new Set(colors).size, 1, `Threshold colors should remain distinguishable: ${JSON.stringify(colors)}`);
-  assert.match(await client.evaluate("document.getElementById('aiyoucodex-reset-notice').textContent"), /待估计/);
+  assert.equal(new Set(colors).size, 1, `No alert based on elapsed time alone: ${JSON.stringify(colors)}`);
+  assert.match(await client.evaluate("document.getElementById('aiyoucodex-reset-notice').textContent"), /样本不足/);
   assert.equal(await client.evaluate("document.querySelector('.codex-conversation-usage-value').textContent"), "94%");
   await click("#notify");
   assert.equal(await client.evaluate("window.__notifyClicks"), 1);
   assert.equal(await client.evaluate("document.getElementById('composer').textContent"), "用户未发送的草稿");
   usage.resetNotice.active = { status: "tentative", verification: "rss", targetAt: null };
   await client.evaluate(`${api}.setUsage(${JSON.stringify(usage)});${api}.refresh()`);
-  assert.match(await client.evaluate("document.getElementById('aiyoucodex-reset-notice').textContent"), /待估计/);
+  assert.match(await client.evaluate("document.getElementById('aiyoucodex-reset-notice').textContent"), /样本不足/);
   const completed = {...usage, resetNotice: {...usage.resetNotice, monitor:{enabled:true,running:true,intervalMinutes:1}, active:{status:"completed",verification:"rss",resetType:"direct",publishedAt:"2026-09-13T02:17:54Z",sourceUrl:"https://x.com/thsottiaux/status/2103911959544610829",summary:"作者宣布重置完成"}}};
   await client.evaluate(`window.__clock=${initialNow};${api}.setUsage(${JSON.stringify(completed)});${api}.refresh()`);
-  assert.equal(await client.evaluate("document.querySelector('#aiyoucodex-reset-notice strong').textContent"), "待估计");
+  assert.equal(await client.evaluate("document.querySelector('#aiyoucodex-reset-notice strong').textContent"), "样本不足");
   assert.equal(await client.evaluate("document.querySelector('#aiyoucodex-reset-notice').dataset.alertLevel"), "none");
   assert.match(await client.evaluate("document.querySelector('#aiyoucodex-reset-notice').title"), /最近检查：.*每 1 分钟/);
   await click("#aiyoucodex-reset-notice");
-  assert.match(await client.evaluate("document.querySelector('[data-reset-meta-card=schedule] strong').textContent"), /每 1 分钟/);
+  assert.match(await client.evaluate("document.querySelector('[data-reset-freshness]').textContent"), /每 1 分钟/);
   await click("#aiyoucodex-reset-dialog button[aria-label='关闭重置公告']");
   await client.evaluate(`${api}.destroy()`);
   assert.equal(await client.evaluate("document.querySelectorAll('#aiyoucodex-reset-notice,#aiyoucodex-reset-dialog').length"), 0);

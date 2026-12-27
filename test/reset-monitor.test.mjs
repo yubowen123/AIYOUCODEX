@@ -4,7 +4,7 @@ import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createResetMonitorController, resetIntervalHours } from '../lib/reset-monitor.mjs';
-import { acquireMonitorLock, readResetMonitorStatus, resetIntervalMinutes } from '../lib/reset-monitor-store.mjs';
+import { acquireMonitorLock, acquireResetWorkerLock, readResetMonitorStatus, resetIntervalMinutes } from '../lib/reset-monitor-store.mjs';
 import { tickResetMonitor } from '../lib/reset-monitor-worker.mjs';
 import { readResetAnnouncements } from '../lib/reset-announcements.mjs';
 import { classifyResetPost, extractResetTime } from '../lib/reset-classifier.mjs';
@@ -42,6 +42,17 @@ test('worker lock allows a single live owner and can reclaim dead owners', async
   await release();
   await writeFile(lock,JSON.stringify({pid:2147483647,token:'dead'}));
   const recovered=await acquireMonitorLock(lock); assert.ok(recovered); await recovered();
+});
+test('macOS worker ignores legacy reused PIDs while retaining exclusive ownership', { skip: process.platform !== 'darwin' }, async t => {
+  const {filePath} = await fixture(t);
+  await writeFile(`${filePath}.worker.lock`, JSON.stringify({pid:process.pid,token:'legacy'}));
+  const release = await acquireResetWorkerLock(filePath);
+  assert.ok(release);
+  try { assert.equal(await acquireResetWorkerLock(filePath), null); }
+  finally { await release(); }
+  const next = await acquireResetWorkerLock(filePath);
+  assert.ok(next);
+  await next();
 });
 test('rules recognize explicit reset types/times, not speculation, quotes or API feature announcements', () => {
   const classify=text=>classifyResetPost({...POST,text},[],NOW);
