@@ -89,25 +89,122 @@
     try{return window.__codexConversationPreviewInjection__?.getActiveTaskContext?.()?.threadId || null;}
     catch{return null;}
   }
-  // The desktop query key contains the host but not the execution login.
-  // Reset just this picker so a late response cannot repopulate the old list.
-  async function refreshPicker(){
+  // Share the host query lookup without traversing private account data.
+  function desktopQueryClient(accept){
     const root=document.getElementById?.("root");
     const queue=[root?.[Object.keys(root||{}).find(k=>k.startsWith("__reactContainer"))]];
-    const filters={queryKey:["models","list","local"]};
     for(let i=0;i<300 && queue.length;i++){
       const node=queue.shift(),props=node?.memoizedProps;
       for(const q of [props?.client,props?.value]){
-        if(typeof q?.getQueryCache!=="function" || typeof q?.resetQueries!=="function")continue;
-        if(!q.getQueryCache().findAll(filters).length)continue;
-        await q.resetQueries(filters,{cancelRefetch:true,throwOnError:true});
-        return true;
+        if(typeof q?.getQueryCache==="function"&&accept(q))return q;
       }
       if(node?.child)queue.push(node.child);
       if(node?.sibling)queue.push(node.sibling);
     }
-    return false;
   }
+  // The desktop query key contains the host but not the execution login.
+  // Reset just this picker so a late response cannot repopulate the old list.
+  async function refreshPicker(){
+    const filters={queryKey:["models","list","local"]};
+    const qc=desktopQueryClient(q=>typeof q.resetQueries==="function"&&q.getQueryCache().findAll(filters).length);
+    if(!qc)return false;
+    await qc.resetQueries(filters,{cancelRefetch:true,throwOnError:true});
+    return true;
+  }
+  // Project folders are local. Starting a desktop conversation can still
+  // require the host's own account check. Never supply policy/usage data
+  // ourselves, change permissions, or dispatch a composer action.
+  function workspaceNotice(){
+    let client,unsubscribe,note,frame=0,disposed=false;
+    const recovered=new WeakSet();
+    const titles=["无法加载工作空间设置","无法加载工作区设置","Couldn’t load workspace settings","Couldn't load workspace settings"];
+    function activeCheck(){
+      const list=client?.getQueryCache().findAll({queryKey:["usage-settings","accounts-check"],type:"active"})||[];
+      return list.length===1?list[0]:null;
+    }
+    function warning(){
+      for(const el of document.querySelectorAll('main [role="status"]')){
+        if(!el.getClientRects().length||el.closest('[hidden],[inert],dialog,[contenteditable=true],[data-user-message-bubble],[data-markdown-text-style],article,pre'))continue;
+        const text=el.textContent||"";
+        if(!titles.some(t=>text.includes(t)))continue;
+        if(![...el.querySelectorAll('button')].some(b=>/^(重试|Retry)$/.test(b.textContent.trim())))continue;
+        return el;
+      }
+    }
+    function clear(){note?.remove();note=null;}
+    function render(){
+      frame=0;
+      if(disposed||document.hidden)return;
+      const q=activeCheck(),s=q?.state;
+      if(!s||s.status!=="error"||s.data!=null)return clear();
+      const banner=warning();
+      if(!banner)return clear();
+      const english=/Retry to continue chatting/.test(banner.textContent);
+      const error=s.error,code=Number(error?.status??error?.response?.status);
+      const text=code===403?
+        (english?"Account check returned 403. Retry when access is restored.":"桌面账号校验被拒绝（403），访问恢复后可重试。"):
+        code===401?(english?"Check your desktop sign-in, then retry.":"请检查桌面账号的登录状态后重试。"):
+        (english?"Desktop account check failed. Retry after reconnecting.":"桌面账号校验未完成，连接恢复后可重试。");
+      if(note?.isConnected&&banner.contains(note)&&note.textContent===text)return;
+      clear();
+      const parent=[...banner.querySelectorAll("span,div,p,small")].find(e=>!e.querySelector("button")&&
+        /^(请重试以继续聊天[。.]?|Retry to continue chatting\.?)$/.test(e.textContent.trim()));
+      if(!parent)return;
+      note=document.createElement("span");
+      note.dataset.aiyouWorkspaceHint="";
+      note.style.cssText="display:block;color:inherit;font:inherit;white-space:normal;overflow-wrap:anywhere;pointer-events:none";
+      note.textContent=text;
+      parent.append(note);
+    }
+    function schedule(){
+      if(!frame&&!disposed&&!document.hidden)frame=window.requestAnimationFrame(()=>{try{render();}catch{clear();}});
+    }
+    // Only after a genuine reconnection or a successful account refresh.
+    // Reuse the exact active read, once per error episode, without resetting
+    // the query or retrying a rejected policy, auth, or message operation.
+    function onRecovery(){
+      try{
+        if(disposed||document.hidden||!client||window.navigator?.onLine===false)return;
+        const q=activeCheck(),s=q?.state;
+        if(!s||recovered.has(q)||s.status!=="error"||s.data!=null||s.fetchStatus!=="idle")return;
+        const code=Number(s.error?.status??s.error?.response?.status);
+        if(code===401||code===429)return;
+        if(!warning()?.querySelector('button:not(:disabled)'))return;
+        recovered.add(q);
+        void client.refetchQueries({queryKey:q.queryKey,exact:true,type:"active"},{cancelRefetch:false}).catch(()=>{});
+      }catch{}
+    }
+    function attach(){
+      if(disposed||document.hidden||!window.requestAnimationFrame||!document.getElementById)return;
+      try{
+        if(!client){
+          const qc=desktopQueryClient(q=>typeof q.refetchQueries==="function"&&typeof q.getQueryCache()?.subscribe==="function");
+          if(!qc)return;
+          unsubscribe=qc.getQueryCache().subscribe(({query:q,type,action})=>{
+            if(disposed||type!=="updated"||!q)return;
+            const [a,b]=q.queryKey||[];
+            if(a==="usage-settings"&&b==="accounts-check"){
+              if(action?.type==="success"&&q.state.data!=null)recovered.delete(q);
+              schedule();
+            }else if(a==="accounts"&&b==="check"&&action?.type==="success"&&!action.manual&&q.state.data!=null){
+              onRecovery();
+            }
+          });
+          client=qc;
+        }
+        if(note||activeCheck()?.state?.status==="error")schedule();
+      }catch{}
+    }
+    window.addEventListener("online",onRecovery);
+    attach();
+    return {attach,destroy(){
+      disposed=true;
+      window.removeEventListener("online",onRecovery);
+      if(frame)window.cancelAnimationFrame(frame);
+      unsubscribe?.();clear();
+    }};
+  }
+
   function bind({sync,identity,feedback,connect=localClient}) {
     let client,activeId,version=0,signature="",model,disposed=false,changing=false,reading,adding;
     let execution, revision, nextProbe=0, probeDelay=12000;
@@ -537,13 +634,16 @@
         if(!disposed && !execution && type!=="refresh" && type!=="reset")void refresh();
       }
     }
-    const tick=()=>{if(!disposed&&!changing&&!document.hidden)void refresh();};
+    // The strip renders execution quotas from the host snapshot. Never poll,
+    // seed or overwrite the native rate-limit cache on empty/error responses.
+    const notice=workspaceNotice();
+    const tick=()=>{if(!disposed&&!changing&&!document.hidden){notice.attach();void refresh();}};
     document.addEventListener?.("visibilitychange",tick);
     timer=setInterval(tick,12000);
     window.addEventListener("focus",tick);
     void refresh();
     return {action,adding:()=>!!adding,inspect:tick,destroy(){
-      disposed=true;clearTimeout(startupRetry);clearInterval(timer);clearInterval(loginTimer);
+      disposed=true;notice.destroy();clearTimeout(startupRetry);clearInterval(timer);clearInterval(loginTimer);
       if(opening)resolveAccountAuthorization({requestId:opening.id});
       if(host?.resolveAccountAuthorization===resolveAccountAuthorization)delete host.resolveAccountAuthorization;
       window.removeEventListener("focus",tick);
