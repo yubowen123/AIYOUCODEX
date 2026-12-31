@@ -20,7 +20,9 @@ run_isolated() {
     AIYOU_INSTALL_NONINTERACTIVE=1 AIYOU_INSTALL_TEST_MODE=1 "$@"
 }
 
+[[ ! -e "$package/payload/mobile" ]]
 run_isolated /bin/bash "$package/安装 AIYOUcodex.command"
+[[ ! -e "$installed/mobile" ]]
 node="$installed/runtime/node/bin/node"
 [[ "$("$node" -p 'process.platform + "/" + process.arch')" == "darwin/$target" ]]
 run_isolated "$installed/node_modules/@anthropic-ai/claude-agent-sdk-darwin-$target/claude" --version

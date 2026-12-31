@@ -84,6 +84,7 @@ mkdir -p "${STAGING_DIR}"
   --exclude-from "${SOURCE_DIR}/.npmignore" \
   --exclude '.git' \
   --exclude 'node_modules' \
+  --exclude '/mobile/' \
   --exclude '/output/' \
   --exclude '/*.png' \
   "${SOURCE_DIR}/" "${STAGING_DIR}/"

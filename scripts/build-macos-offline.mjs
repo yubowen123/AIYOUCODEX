@@ -37,7 +37,7 @@ try { await access(destination); throw new Error("Output already exists; use a n
 catch (error) { if (error.code !== "ENOENT") throw error; }
 const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const paths = [...new Set(execFileSync("git", ["ls-files", "-z", "--cached"], { cwd: root }).toString().split("\0").filter(Boolean))]
-  .filter(name => !name.startsWith(".github/") && !name.startsWith(".githooks/") && !name.endsWith(".log"));
+  .filter(name => !name.startsWith("mobile/") && !name.startsWith(".github/") && !name.startsWith(".githooks/") && !name.endsWith(".log"));
 assertNoPrivateConfigPaths(paths, "Offline source");
 assertNoPrivateContent(root, paths, "Offline source");
 await mkdir(payload, { recursive: true });
