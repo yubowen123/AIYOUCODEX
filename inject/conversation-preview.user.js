@@ -6884,8 +6884,9 @@
     dialog.querySelector('[data-aiyou-screenshot-settings]').addEventListener('aiyou:settings-visible', refreshScreenshotConfig);
     window.addEventListener('focus', refreshScreenshotConfig);
     dialog.close = () => {
+      if (window.__AIYOU_SETTINGS_HUB__?.beforeClose?.(dialog) === false) return;
       clearTimeout(screenshotModelTimer);
-      window.__AIYOU_SETTINGS_HUB__?.beforeClose?.(dialog); deepSeekForm.reset(); closeSettings();
+      deepSeekForm.reset(); closeSettings();
     };
     deepSeekForm.onsubmit = event => {
       event.preventDefault(); event.stopPropagation();
@@ -10864,7 +10865,7 @@
     if (event.key === "Escape") {
       if (event.isComposing || event.keyCode === 229) return;
       const settings = document.getElementById(SHORTCUT_SETTINGS_ID);
-      if (document.querySelector('#aiyou-theme-settings[open]')) return;
+      if (document.querySelector('#aiyou-theme-settings[open]:not([data-aiyou-settings-embedded])')) return;
       if (settings?.open && window.__AIYOU_SETTINGS_HUB__?.back?.(settings)) {
         event.preventDefault(); event.stopImmediatePropagation(); return;
       }

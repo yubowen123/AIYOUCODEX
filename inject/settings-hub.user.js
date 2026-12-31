@@ -1,7 +1,8 @@
 (() => {
   const KEY = '__AIYOU_SETTINGS_HUB__';
-  const VERSION = '2.3.1';
+  const VERSION = '2.4.0';
   if (window[KEY]?.version === VERSION) { window[KEY].refresh(); return; }
+  const existing = document.querySelector('[data-aiyou-settings-hub]');
   window[KEY]?.dispose?.();
   const states = new Map(), listeners = [], requests = new Map();
   let activeDialog = null, disposed = false;
@@ -75,10 +76,10 @@
     .aiyou-settings-card strong,[data-aiyou-settings-hub] [data-aiyou-settings-group]>h3{font-size:14px;font-weight:620;line-height:1.5}
     .aiyou-settings-content button{max-width:100%;white-space:normal}
     .aiyou-settings-content :is(input:not([type=checkbox]):not([type=radio]),select){box-sizing:border-box;max-width:100%;min-width:0}
-    .aiyou-settings-content :is(.aiyou-settings-card>button,[data-aiyou-screenshot-settings] button){
+    .aiyou-settings-content :is(.aiyou-settings-card>button,[data-aiyou-screenshot-settings] button,[data-aiyou-settings-detail]>button){
       padding:7px 12px;font:inherit;font-weight:550;border:1px solid var(--hub-line);background:var(--hub-hover);border-radius:var(--hub-r);color:inherit;cursor:pointer
     }
-    .aiyou-settings-content :is(.aiyou-settings-card>button,[data-aiyou-screenshot-settings] button):hover{border-color:var(--hub-accent);background:var(--hub-selected)}
+    .aiyou-settings-content :is(.aiyou-settings-card>button,[data-aiyou-screenshot-settings] button,[data-aiyou-settings-detail]>button):hover{border-color:var(--hub-accent);background:var(--hub-selected)}
     .aiyou-settings-content [data-aiyou-screenshot-settings]{display:grid;align-items:center;gap:0 14px;grid-template-columns:minmax(0,1fr) auto}
     .aiyou-settings-content [data-aiyou-screenshot-settings]>p{grid-column:1;grid-row:2}
     .aiyou-settings-content [data-aiyou-screenshot-start]{grid-column:2;grid-row:1/3;background:var(--hub-selected);border-color:color-mix(in srgb,var(--hub-accent) 48%,transparent)}
@@ -131,11 +132,48 @@
     [data-aiyou-settings-panel=api] [data-deepseek-settings-form] input{width:100%;height:34px;color:var(--hub-text);background:var(--hub-control);border:1px solid var(--hub-line);border-radius:var(--hub-r);padding:6px 9px}
     [data-aiyou-settings-panel=api] [data-deepseek-settings-form] button{font:inherit;color:inherit;border:1px solid var(--hub-line);border-radius:var(--hub-r);padding:6px 10px;background:var(--hub-control);cursor:pointer}
     .aiyou-global-services>iframe{display:block;width:100%;height:100%;border:0;border-radius:var(--aiyou-ui-radius-card,12px);background:transparent}
-    /* Themes mount their modal on body and recreate it on each preview.
-       Scope layout to an open settings hub, preserving the standalone dialog. */
-    body:has([data-aiyou-settings-hub][open]) > #aiyou-theme-settings[open]{
+    /* Keep actions in the shell header, outside the scrolling theme editor. */
+    #codex-sidebar-shortcut-settings-dialog[data-aiyou-settings-hub] {
+      .codex-shortcut-settings-header:has(.aiyou-theme-actions){flex-wrap:wrap;gap:8px}
+      .aiyou-theme-actions,.aiyou-theme-choices{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-left:auto}
+      .aiyou-theme-actions+[data-aiyou-panel-header-actions]{margin-left:0}
+      :is(.aiyou-theme-actions,.aiyou-theme-choices) button{
+        min-height:34px;width:auto;padding:6px 12px;white-space:nowrap;cursor:pointer;
+        border:1px solid var(--hub-line)!important;border-radius:var(--hub-r)!important;
+        background:var(--hub-control)!important;color:var(--hub-text)!important;font:500 13px/1.4 system-ui
+      }
+      :is(.aiyou-theme-actions,.aiyou-theme-choices) button:first-child{background:transparent!important;border-color:transparent!important}
+      :is(.aiyou-theme-actions,.aiyou-theme-choices) button[data-action=save]{
+        color:var(--aiyou-ink-inverse,var(--aiyou-inverse,#fff))!important;text-shadow:none!important;
+        background:var(--hub-accent)!important;border-color:var(--hub-accent)!important;font-weight:650
+      }
+      :is(.aiyou-theme-actions,.aiyou-theme-choices) button:hover:not(:disabled){filter:brightness(1.1);box-shadow:0 0 0 2px var(--hub-selected)}
+      :is(.aiyou-theme-actions,.aiyou-theme-choices) button:disabled{opacity:.55;cursor:wait}
+      .aiyou-theme-error{order:3;flex-basis:100%;color:var(--hub-danger);font-size:13px;text-align:right}
+      .aiyou-theme-error:empty{display:none}
+      #aiyou-theme-settings[data-header-actions]>footer{display:none!important}
+      .aiyou-theme-confirm[open]{
+        position:fixed!important;inset:0!important;margin:auto!important;box-sizing:border-box;
+        width:min(400px,calc(100vw - 32px));max-width:100%;height:fit-content;
+        padding:22px!important;border-radius:16px;border:1px solid var(--hub-line);
+        color:var(--hub-text)!important;background:linear-gradient(var(--aiyou-ui-panel,var(--hub-base)),var(--aiyou-ui-panel,var(--hub-base))),Canvas!important;
+        box-shadow:0 16px 60px rgb(0 0 0 / .26)
+      }
+      .aiyou-theme-confirm::backdrop{background:rgb(4 10 20 / .46);backdrop-filter:blur(4px)}
+      .aiyou-theme-confirm strong{display:block;font:650 17px/1.5 system-ui}
+      .aiyou-theme-confirm p{margin:7px 0 20px;color:var(--hub-muted);font:13px/1.6 system-ui}
+      @container settings (max-width:540px){
+        .aiyou-theme-actions{order:2;flex-basis:100%;justify-content:flex-end}
+        .aiyou-theme-actions+[data-aiyou-panel-header-actions]{margin-left:auto}
+        :is(.aiyou-theme-actions,.aiyou-theme-choices) button{padding-inline:8px}
+      }
+    }
+    [data-aiyou-settings-detail=theme]>button{margin-bottom:12px}
+    [data-aiyou-settings-detail=theme] #aiyou-theme-settings[data-aiyou-settings-embedded]{
+      overflow:visible!important;box-shadow:none!important;box-sizing:border-box;
+      .aiyou-settings-scroll{max-height:none!important;overflow:visible!important;padding-right:0!important}
       container:theme-editor / inline-size;
-      padding:clamp(14px,3.5vw,22px);
+      padding:clamp(14px,2.5cqi,22px)!important;
       --editor-field:min(57%,360px);
       --editor-line:color-mix(in srgb,currentColor 16%,transparent);
       font-size:14px;line-height:1.5;overflow-wrap:anywhere;
@@ -221,7 +259,180 @@
     if (state.searchScroll != null) { state.content.scrollTop = state.searchScroll; state.searchScroll = null; }
   }
 
+  // The catalog replaces the owner dialog on theme changes. Keep the initial
+  // normalized preferences until the entire preview transaction ends.
+  function themeSnapshot() {
+    const theme = window.__AIYOUCODEX_THEME__?.getState?.();
+    const selected = window.__AIYOUCODEX_THEME_CATALOG__?.getState?.().selected;
+    return JSON.stringify([selected ?? theme?.themeId, theme?.prefs]);
+  }
+  function themeDirty(editor) {
+    return editor.owner.open && (editor.save.disabled || !!editor.owner.querySelector('input:invalid') || themeSnapshot() !== editor.initial);
+  }
+  function actionButton(parent, action, label, click) {
+    const button = node('button', label);
+    button.type = 'button'; button.dataset.action = action; button.onclick = click;
+    parent.append(button); return button;
+  }
+  function saveTheme(editor, next) {
+    if (editor.saving || editor.save.disabled || !editor.owner.open) return;
+    editor.error.textContent = '';
+    // Let the owner validate, persist and finish pending media cleanup. A
+    // rejected save leaves its preview active and must never trigger navigation.
+    const catalog = window.__AIYOUCODEX_THEME_CATALOG__;
+    const inPreview = catalog?.getState?.().preview;
+    editor.save.click();
+    if (editor.owner.open && (editor.owner.querySelector('input:invalid') || (inPreview && catalog.getState().preview))) {
+      editor.error.textContent = editor.owner.querySelector('input:invalid')
+        ? '请修正标出的输入后再保存。' : '保存未完成，请检查背景素材或本机存储空间。';
+      return;
+    }
+    editor.saving = true;
+    editor.next = next;
+    editor.sync();
+    // A legacy owner may reject a write without reporting preview state.
+    // Never navigate on a timer; only an actual close can resume the action.
+    editor.timeout = setTimeout(() => {
+      if (!editor.owner.open) return;
+      editor.saving = false; editor.next = null; editor.sync();
+      editor.error.textContent = '保存尚未完成，请检查后重试。';
+    }, 3000);
+  }
+  function guardThemeExit(state, next = () => {}) {
+    const editor = state?.themeEditor;
+    if (!editor) return false;
+    if (editor.prompt || editor.saving) return true;
+    if (!themeDirty(editor)) return false;
+    const prompt = node('dialog', '', 'aiyou-theme-confirm');
+    prompt.setAttribute('aria-labelledby', 'aiyou-theme-confirm-title');
+    prompt.setAttribute('aria-describedby', 'aiyou-theme-confirm-info');
+    const title = node('strong', '当前配置未保存，是否保存？');
+    title.id = 'aiyou-theme-confirm-title';
+    const info = node('p', '不保存将撤销本次修改，恢复上次保存的主题。');
+    info.id = 'aiyou-theme-confirm-info';
+    const choices = node('div', '', 'aiyou-theme-choices');
+    const dismiss = () => {
+      editor.prompt = null;
+      prompt.close(); prompt.remove();
+    };
+    const stay = actionButton(choices, 'stay', '继续编辑', dismiss);
+    actionButton(choices, 'discard', '不保存', () => { dismiss(); closeDetail(state); next(); });
+    const save = actionButton(choices, 'save', '保存并关闭', () => { dismiss(); saveTheme(editor, next); });
+    prompt.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+    prompt.append(title, info, choices); state.dialog.append(prompt);
+    editor.prompt = {dismiss,save}; editor.sync();
+    prompt.showModal(); stay.focus();
+    return true;
+  }
+  function mountThemeActions(state, owner, initial) {
+    const header = state.dialog.querySelector('.codex-shortcut-settings-header');
+    const save = owner?.querySelector('[data-theme-close]'), reset = owner?.querySelector('[data-reset]');
+    if (!header || !save || !reset) return;
+    const actions = node('div', '', 'aiyou-theme-actions'), error = node('div', '', 'aiyou-theme-error');
+    actions.setAttribute('role', 'group'); actions.setAttribute('aria-label','主题设置操作');
+    error.setAttribute('role','alert');
+    const editor = state.themeEditor = {initial, owner, save, error};
+    const cancel = () => { if (!guardThemeExit(state)) closeDetail(state); };
+    const resetButton = actionButton(actions, 'reset', '恢复默认', () => {
+      error.textContent = ''; reset.click();
+      // Reset can re-enable the active theme when 系统默认 was selected.
+      const selector = owner.querySelector('[data-theme-select]');
+      const selected = window.__AIYOUCODEX_THEME_CATALOG__?.getState?.().selected;
+      if (selected && selector?.value && selector.value !== selected) selector.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    actionButton(actions, 'cancel', '取消', cancel);
+    const saveButton = actionButton(actions, 'save', '保存并完成', () => saveTheme(editor));
+    header.insertBefore(actions, header.querySelector(':scope > [data-aiyou-panel-header-actions],:scope > [data-codex-shortcut-settings-close]'));
+    header.append(error);
+    // Native buttons must stay in the owner. Its upload and validation logic
+    // looks them up by selector on every refresh.
+    owner.dataset.headerActions = '';
+    editor.sync = () => {
+      saveButton.disabled = save.disabled || !!editor.saving;
+      resetButton.disabled = reset.disabled || !!editor.saving;
+      if (editor.prompt) editor.prompt.save.disabled = saveButton.disabled;
+    };
+    const observer = new MutationObserver(editor.sync);
+    for (const control of [save,reset]) observer.observe(control,{attributes:true,attributeFilter:['disabled']});
+    editor.sync();
+    const controller = new AbortController();
+    const capture = {capture:true,signal:controller.signal};
+    owner.addEventListener('input', () => { error.textContent = ''; }, capture);
+    owner.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault(); event.stopImmediatePropagation(); cancel();
+    }, capture);
+    owner.addEventListener('click', event => {
+      if (!event.target.closest('[data-cancel]')) return;
+      event.preventDefault(); event.stopImmediatePropagation(); cancel();
+    }, capture);
+    // A workspace shortcut would otherwise open on top of the unsaved panel.
+    document.addEventListener('click', event => {
+      const target = event.target.closest?.('[data-codex-sidebar-shortcut-card][data-codex-shortcut-sort-key^="enhancement:"]');
+      if (!target || target.dataset.codexShortcutSortKey === 'enhancement:screenshot') return;
+      if (guardThemeExit(state, () => { if (target.isConnected) target.click(); })) {
+        event.preventDefault(); event.stopImmediatePropagation();
+      }
+    }, capture);
+    editor.dispose = () => {
+      clearTimeout(editor.timeout); controller.abort(); observer.disconnect(); editor.prompt?.dismiss();
+      actions.remove(); error.remove(); delete owner.dataset.headerActions;
+    };
+  }
+
+
+  function closeDetail(state) {
+    const view = state.themeView;
+    if (!view) return;
+    const editor = state.themeEditor;
+    state.themeView = state.themeEditor = null;
+    editor?.dispose();
+    if (view.owner?.open) view.owner.close();
+    view.detail.remove();
+    for (const child of view.parked) child.hidden = false;
+    state.content.scrollTop = view.scroll;
+    view.focus?.focus({preventScroll:true});
+  }
+  function openDetail(id) {
+    if (id !== 'theme') return false;
+    const theme = window.__AIYOUCODEX_THEME__;
+    if (!theme?.openSettings) throw new Error('主题尚未载入，请先启用主题。');
+    const current = states.get(activeDialog);
+    if (!current?.themeView && !open('appearance')) throw new Error('请先打开 AIYOUcodex 设置。');
+    const state = states.get(activeDialog);
+    let view = state.themeView;
+    if (view?.owner?.open && view.owner.isConnected) return true;
+    if (!view) {
+      const panel = state.panels.get('appearance');
+      const detail = node('section'), back = node('button','← 返回外观与布局');
+      detail.dataset.aiyouSettingsDetail = 'theme'; back.type = 'button';
+      back.onclick = () => { if (!guardThemeExit(state)) closeDetail(state); };
+      view = state.themeView = {detail, initial:themeSnapshot(), scroll:state.content.scrollTop,
+        focus:document.activeElement, parked:[...panel.children].filter(child => !child.hidden)};
+      for (const child of view.parked) child.hidden = true;
+      detail.append(back); panel.append(detail); state.content.scrollTop = 0;
+    }
+    // Preview switches replace the native dialog but share one baseline.
+    state.themeEditor?.dispose(); state.themeEditor = null;
+    try {
+      const owner = view.owner = theme.openSettings({container:view.detail});
+      if (!owner?.open || !view.detail.contains(owner)) { closeDetail(state); return false; }
+      mountThemeActions(state, owner, view.initial);
+      owner.addEventListener('close', () => {
+        if (state.themeView?.owner !== owner) return;
+        const next = state.themeEditor?.next;
+        closeDetail(state);
+        next?.();
+      }, {once:true});
+      return true;
+    } catch (error) {
+      closeDetail(state); throw error;
+    }
+  }
+
   function jump(state, id, target) {
+    if (guardThemeExit(state, () => jump(state, id, target))) return;
+    closeDetail(state);
     select(state,id);
     if (target?.tagName === 'DETAILS') target.open = true;
     if (target && target === state.addShortcut?.form) state.addShortcut.reveal(true);
@@ -309,7 +520,9 @@
 
   function back(dialog) {
     const state = states.get(dialog); if (!state) return false;
+    if (state.themeEditor?.prompt) { state.themeEditor.prompt.dismiss(); return true; }
     if (!state.results.hidden) { clearSearch(state); state.input.focus(); return true; }
+    if (state.themeView) { if (!guardThemeExit(state)) closeDetail(state); return true; }
     if (state.group === 'appearance' && state.addShortcut && !state.addShortcut.form.hidden) {
       state.addShortcut.reveal(false); state.addShortcut.button.focus(); return true;
     }
@@ -317,6 +530,7 @@
   }
 
   function release(state) {
+    closeDetail(state);
     clearTimeout(state.highlight); state.api?.controller?.abort(); state.api?.frame?.remove();
     if (state.addShortcut) { state.addShortcut.button.remove(); state.addShortcut.form.hidden = false; state.addShortcut.form.removeAttribute('id'); }
     if (state.footer) { state.footer.removeAttribute('data-aiyou-settings-owner'); state.body.after(state.footer); }
@@ -365,9 +579,11 @@
   }
   function select(state, id) {
     if (!state.panels.has(id)) return false;
+    if (state.group !== id && guardThemeExit(state, () => select(state, id))) return true;
     if (!state.results.hidden) clearSearch(state);
     const changed = state.group !== id;
     if (changed && state.group) {
+      closeDetail(state);
       if (id === 'api') state.api.previous = state.group;
       state.scroll.set(state.group,state.content.scrollTop);
     }
@@ -479,7 +695,8 @@
     states.set(dialog, state); activeDialog = dialog;
     for (const button of nav.querySelectorAll('button')) button.onclick = () => {
       if (state.group === button.dataset.aiyouSettingsCategory) {
-        state.content.scrollTop = 0;
+        if (guardThemeExit(state, () => button.click())) return;
+        closeDetail(state); state.content.scrollTop = 0;
       }
       select(state, button.dataset.aiyouSettingsCategory);
     };
@@ -491,17 +708,14 @@
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length-1 : (index + move + buttons.length) % buttons.length;
       event.preventDefault(); buttons[next].click(); buttons[next].focus();
     };
-    const onClose = () => { clearSearch(state); }; dialog.addEventListener('close', onClose); listeners.push(() => dialog.removeEventListener('close', onClose));
+    const onClose = () => { clearSearch(state); closeDetail(state); }; dialog.addEventListener('close', onClose); listeners.push(() => dialog.removeEventListener('close', onClose));
     const agentActions = [
       ['Agent 工作区', '连接与管理不同平台 Agent，查看上下文接力、资源迁移和回执。', () => window.__aiyouAgentWorkspace__],
       ['Claude 连接', '使用本机 Claude Code 的登录与模型配置，不复制宿主凭证。', () => window.__aiyouClaudeInjection__],
     ];
     for (const [label, description, getter] of agentActions) panels.get('agents').append(card(label, description, async () => { const owner = getter(); if (typeof owner?.open !== 'function' || await owner.open() === false) throw new Error('Agent 模块尚未连接'); }, '打开'));
     const servicesContainer = node('div', '', 'aiyou-global-services'); servicesContainer.dataset.aiyouGlobalServices = ''; panels.get('api').append(servicesContainer); state.api = {container: servicesContainer, pending: false, mounted: false, dirty: false, generation: 0};
-    const theme = card('主题与开机动画','调整配色、透明度、对话气泡和开机动画。',() => {
-      if (typeof window.__AIYOUCODEX_THEME__?.openSettings !== 'function') throw new Error('主题尚未载入，请先启用主题。');
-      window.__AIYOUCODEX_THEME__.openSettings();
-    });
+    const theme = card('主题与开机动画','调整配色、透明度、对话气泡和开机动画。',() => openDetail('theme'));
     theme.dataset.aiyouSettingsAdapter = 'theme';
     if (shot) shot.after(theme); else appearance.prepend(theme);
     // Keep the original DeepSeek owner available even when the model service is offline.
@@ -545,8 +759,13 @@
   servicesThemeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-aiyou-theme','style','class']});
   servicesThemeObserver.observe(document.head,{childList:true,subtree:true});
   window[KEY] = {
-    version:VERSION, mount, open, refresh, resolveModuleSettings, back,
-    beforeClose(dialog) { const state = states.get(dialog); if (state) clearSearch(state); },
+    version:VERSION, mount, open, openDetail, refresh, resolveModuleSettings, back,
+    beforeClose(dialog) {
+      const state = states.get(dialog);
+      if (!state) return true;
+      if (guardThemeExit(state, () => dialog.close())) return false;
+      clearSearch(state); closeDetail(state); return true;
+    },
     dispose() {
       disposed = true; servicesThemeObserver.disconnect();
       for (const state of states.values()) release(state);
@@ -555,6 +774,5 @@
       if (window[KEY]?.mount === mount) delete window[KEY];
     }
   };
-  const existing = document.querySelector('[data-aiyou-settings-hub]');
   if (existing) mount(existing);
 })();
