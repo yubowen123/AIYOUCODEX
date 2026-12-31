@@ -60,3 +60,11 @@ hooks.json.lock.*
 **/agent-workspace/
 **/openchatcut/runtime-processes.json
 **/openchatcut/runtime-processes.json.*
+
+# Never bundle the separate mobile distribution in desktop packages.
+**/mobile/*
+/.github/workflows/mobile.yml
+*.mobileconfig
+*.ipa
+*.apk
+*.aab

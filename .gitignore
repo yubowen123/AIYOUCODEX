@@ -60,3 +60,13 @@ hooks.json.lock.*
 **/agent-workspace/
 **/openchatcut/runtime-processes.json
 **/openchatcut/runtime-processes.json.*
+
+# Mobile development lives outside the public desktop checkout.
+**/mobile/*
+!/mobile/USAGE.md
+!/mobile/AIYOUcodex-iOS-WebClip.7z
+/.github/workflows/mobile.yml
+*.mobileconfig
+*.ipa
+*.apk
+*.aab

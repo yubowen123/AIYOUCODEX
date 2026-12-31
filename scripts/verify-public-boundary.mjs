@@ -2,14 +2,24 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const defaultRoot = path.resolve(path.dirname(scriptPath), "..");
 
+// Review a new installer outside this checkout before updating its digest.
+const mobileInstaller = "mobile/AIYOUcodex-iOS-WebClip.7z";
+const mobileInstallerDigest = "f19f91c22eb5bc91ddbb7a6aef006bd10e4b01b1f4d67dfe8f7583818cbb6279";
+
 export const REQUIRED_PRIVATE_IGNORE_RULES = Object.freeze([
+  "**/mobile/*",
+  "/.github/workflows/mobile.yml",
+  "*.mobileconfig",
+  "*.ipa",
+  "*.apk",
+  "*.aab",
   "managed-shortcuts.json",
   "*.private.json",
   "*.private.mjs",
@@ -126,8 +136,13 @@ export function isPrivateConfigPath(filePath) {
   if (!normalized) return false;
   const segments = normalized.split("/").filter(Boolean);
   const basename = segments.at(-1) || "";
+  if (segments.some(segment => segment.toLowerCase() === "mobile")) {
+    return normalized !== mobileInstaller && normalized !== "mobile/USAGE.md";
+  }
   return (
-    /^managed-shortcuts(?:\.[a-z0-9_-]+)*\.json$/iu.test(basename)
+    /^\.github\/workflows\/mobile\.ya?ml$/iu.test(normalized)
+    || /\.(?:mobileconfig|ipa|apk|aab)$/iu.test(basename)
+    || /^managed-shortcuts(?:\.[a-z0-9_-]+)*\.json$/iu.test(basename)
     || /\.(?:private|local)\.json$/iu.test(basename)
     || /\.private\.mjs$/iu.test(basename)
     || segments.includes(".aiyoucodex-private")
@@ -208,9 +223,16 @@ export function verifyPublicBoundary(root = defaultRoot, options = {}) {
 
   const tracked = trackedPaths(root);
   if (tracked) assertNoPrivateConfigPaths(tracked, "Git tracked files");
+  if (tracked?.includes(mobileInstaller)) {
+    const file = path.join(root, mobileInstaller);
+    if (!lstatSync(file).isFile() || createHash("sha256").update(readFileSync(file)).digest("hex") !== mobileInstallerDigest) {
+      throw new Error("Unreviewed mobile installer. Verify the encrypted archive before publishing.");
+    }
+  }
 
   const packed = packedPaths(root);
   assertNoPrivateConfigPaths(packed, "npm package");
+  if (packed.some(file => /^mobile\//iu.test(file))) throw new Error("Mobile distribution in desktop npm package");
 
   // npm includes non-ignored untracked files too. Inspect the union so an
   // internal draft document cannot leak via a package before it enters Git.

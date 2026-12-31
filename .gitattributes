@@ -5,3 +5,7 @@ themes/crayon-shinchan-four-scenes-xixi/** -text whitespace=cr-at-eol
 # Preserve the exact bytes covered by the canvas and 3D bundle manifests.
 vendor/aiyou-canvas/** -text
 vendor/previz-codex/** -text
+
+# Keep the phone distribution out of desktop source archives.
+/mobile export-ignore
+/mobile/*.7z binary

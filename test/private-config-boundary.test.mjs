@@ -19,6 +19,19 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("local shortcut profiles and private overrides are recognized at any depth", () => {
   const privatePaths = [
+    "mobile/web/app.js",
+    "mobile/ios/App.swift",
+    "mobile/android/app/build.gradle",
+    "mobile/speech/build.py",
+    "mobile/other.7z",
+    "mobile/keys.txt",
+    "lib/mobile/adapter.mjs",
+    "other\\Mobile\\web\\index.html",
+    ".github/workflows/mobile.yml",
+    "download/phone.mobileconfig",
+    "release/app.APK",
+    "app.ipa",
+    "phone.aab",
     "managed-shortcuts.json",
     "config/managed-shortcuts.local.json",
     "nested/account.private.json",
@@ -65,6 +78,9 @@ test("local shortcut profiles and private overrides are recognized at any depth"
   for (const filePath of privatePaths) assert.equal(isPrivateConfigPath(filePath), true, filePath);
 
   const publicPaths = [
+    "mobile/USAGE.md",
+    "mobile/AIYOUcodex-iOS-WebClip.7z",
+    "packaging/macos/ScreenshotMenu.swift",
     "lib/managed-shortcuts.mjs",
     "test/managed-shortcuts.test.mjs",
     "asset-browser/asset-browser.config.example.json",
@@ -126,6 +142,8 @@ test("npm ignore rules physically exclude local-only profiles from a package", a
     await writeFile(path.join(fixture, ".aiyoucodex-private", "profile.json"), "{}\n");
     await writeFile(path.join(fixture, "public.json"), "{}\n");
     for (const relative of [
+      "mobile/USAGE.md", "mobile/AIYOUcodex-iOS-WebClip.7z", "mobile/web/index.html",
+      "lib/mobile/adapter.mjs", "app.mobileconfig", "dist/app.ipa", "dist/test.apk",
       "efficiency/state.json", "nested/efficiency/state.json", "efficiency/state.json.lock/owner.json",
       "efficiency/state.json.tmp-123", "efficiency/hook-events.json", "hook-events.json",
       "agent-workspace/plans/one.json", "agent-workspace/backups/private.json", "nested/agent-workspace/profiles/state.json",
@@ -154,6 +172,7 @@ test("npm ignore rules physically exclude local-only profiles from a package", a
     }))[0].files.map((entry) => entry.path);
 
     assert.ok(packed.includes("public.json"));
+    assert.ok(!packed.some(file => file.startsWith("mobile/")));
     assert.ok(packed.includes("vendor/state.json"), "ordinary vendor state.json must not be globally excluded");
     assert.ok(packed.includes("model-arena/public/app.js"), "arena UI must remain packaged");
     assert.ok(packed.includes("lib/model-arena/media.mjs"), "media implementation is not runtime media");
@@ -161,6 +180,25 @@ test("npm ignore rules physically exclude local-only profiles from a package", a
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
+});
+
+test("an encrypted filename cannot conceal unreviewed mobile code", async () => {
+  const fixture = await mkdtemp(path.join(os.tmpdir(), "aiyou-mobile-boundary-"));
+  try {
+    for (const ignore of [".gitignore", ".npmignore"]) {
+      await writeFile(path.join(fixture, ignore), await readFile(path.join(root, ignore)));
+    }
+    const git = (...args) => execFileSync("git", args, {cwd: fixture, stdio: "ignore"});
+    git("init", "--quiet");
+    await mkdir(path.join(fixture, "mobile"));
+    const name = "mobile/AIYOUcodex-iOS-WebClip.7z";
+    await writeFile(path.join(fixture, name), "unreviewed payload");
+    git("add", name);
+    assert.throws(() => verifyPublicBoundary(fixture), /Unreviewed mobile installer/u);
+    await writeFile(path.join(fixture, "mobile", "app.js"), "test");
+    git("add", "-f", "mobile/app.js");
+    assert.throws(() => verifyPublicBoundary(fixture), /mobile\/app\.js/u);
+  } finally { await rm(fixture, { recursive: true, force: true }); }
 });
 
 test("content fingerprints catch case variants, domains and identifiers without reporting matches", async () => {

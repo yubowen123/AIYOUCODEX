@@ -4,7 +4,15 @@
 
 AIYOUcodex 是一套面向 macOS 与 Windows Codex 桌面体验的本地交互工作台。它为对话增加摘要、最近消息预览、双列卡片、项目标签搜索、最近使用排序和额度展示，并默认集成本地项目管理看板、Skills 分组和多媒体资产库，同时不修改应用包或对话正文。
 
-GitHub 开源地址：[https://github.com/yubowen123/AIYOUCODEX](https://github.com/yubowen123/AIYOUCODEX)
+桌面端开源地址：[https://github.com/yubowen123/AIYOUCODEX](https://github.com/yubowen123/AIYOUCODEX)
+
+### 手机工作台 · 安装与使用
+
+[打开手机端](https://account.aiyou.love/mobile/) · [官网安装与二维码](https://aiyou.love/install/?client=codex#ios) · [安装说明](mobile/USAGE.md) · [下载加密安装包](https://github.com/yubowen123/AIYOUCODEX/raw/refs/heads/main/mobile/AIYOUcodex-iOS-WebClip.7z)
+
+手机和电脑登录同一个 AIYOU 账号，即可在手机上查看进度、新建任务或继续对话。长按说话，松手发送本地识别的文字。也可用「仅听写」先修改文字。对话右上角可选择可用的执行模型。
+
+手机端后续版本闭源分发。本仓库只提供加密的 iPhone Web Clip 安装包和安装说明。直接从官网安装无需解压口令。
 
 ![AIYOUcodex 当前原生机甲动态实录](.github/assets/20261006/mecha-native-v1.4.2.gif)
 
